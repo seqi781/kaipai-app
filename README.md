@@ -4,7 +4,25 @@
 
 Edit videos with AI: add your footage, say what you want, and Kaipai picks the shots, cuts, adds captions and sound, and exports the video. Runs on your own computer; your footage stays there.
 
-## 一步安装 · Install in one step
+## 一句话部署 · Deploy with one sentence
+
+在终端里打开你的 AI 助手（[Claude Code](https://claude.com/claude-code)、Codex、Gemini CLI 都行），把这句话发给它：
+
+```text
+请按 https://github.com/seqi781/kaipai-app/blob/main/INSTALL.zh.md 把开拍装到我电脑上并启动。
+```
+
+Open your AI assistant in a terminal ([Claude Code](https://claude.com/claude-code), Codex, Gemini CLI …) and send it this:
+
+```text
+Install Kaipai on my computer and start it, following https://github.com/seqi781/kaipai-app/blob/main/INSTALL.md
+```
+
+剩下的它来做：看看你的电脑能不能装、下载安装、确认开拍跑起来了，再看你电脑上有没有能用的 AI（Claude Code 登录、API Key），缺什么一步步问你，最后在浏览器里打开开拍。不用管理员权限，也不会让你把 Key 贴给它。
+
+It does the rest: checks your computer can run Kaipai, downloads and installs it, makes sure it's running, looks for an AI it can use (a Claude Code login, API keys), asks you step by step for anything missing, and opens Kaipai in your browser. No admin rights needed, and it won't ask you to paste keys into the chat.
+
+## 自己装：一行命令 · Install it yourself: one command
 
 复制下面一行，粘贴到终端里回车。它会下载最新版、装好、打开开拍。以后再运行一次就是升级。
 
@@ -67,5 +85,5 @@ Kaipai needs an AI model. If you've signed in to [Claude Code](https://claude.co
 ## 说明 · Notes
 
 - 安装包里的 `ffmpeg/` 是 [FFmpeg](https://ffmpeg.org/)（GPL），作为独立程序随附，来源见 `ffmpeg/SOURCE.txt`。· `ffmpeg/` in the package is [FFmpeg](https://ffmpeg.org/) (GPL), shipped as a separate program; where it came from: `ffmpeg/SOURCE.txt`.
-- 这个仓库只放安装包和安装脚本，不放源代码。· This repository holds only the installers and install scripts, not the source code.
+- 这个仓库只放安装包、安装脚本和安装说明（`INSTALL.md` 是写给 AI 助手看的），不放源代码。· This repository holds only the installers, install scripts and install guides (`INSTALL.md` is written for AI assistants), not the source code.
 - 问题和建议请提 [Issue](../../issues)。· Problems and ideas: open an [issue](../../issues).
