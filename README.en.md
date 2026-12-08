@@ -12,64 +12,44 @@ Open your AI assistant in a terminal ([Claude Code](https://claude.com/claude-co
 Install Kaipai on my computer and start it, following https://github.com/seqi781/kaipai-app/blob/main/INSTALL.md
 ```
 
-It does the rest: checks your computer can run Kaipai, downloads and installs it, makes sure it's running, looks for an AI it can use (a Claude Code login, API keys), asks you step by step for anything missing, and opens Kaipai in your browser. No admin rights needed, and it won't ask you to paste keys into the chat.
+It does the rest: checks your computer can run Kaipai, installs it with npm, sets up its runtime, makes sure it's running, looks for an AI it can use (a Claude Code login, API keys), asks you step by step for anything missing, and opens Kaipai in your browser. No admin rights needed, and it won't ask you to paste keys into the chat.
 
-## Install it yourself: one command
+## Install it yourself
 
-Copy the line for your system, paste it into a terminal and press Enter. It downloads the latest version, installs it and opens Kaipai. Run it again any time to upgrade.
-
-**macOS** (Apple Silicon, M1–M4) — open Terminal:
+Install [Node.js](https://nodejs.org) 18 or newer (the LTS is fine), then run in a terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/seqi781/kaipai-app/main/install.sh | sh
+npm install -g https://github.com/seqi781/kaipai-app/releases/latest/download/kaipai-npm.tgz
+kaipai setup
+kaipai
 ```
 
-**Windows 10 / 11** — press `Win + R`, type `powershell`, press Enter, then paste:
+- The first `kaipai setup` downloads Python 3.12 and Kaipai's libraries (and ffmpeg if your computer has none); it takes a few minutes.
+- `kaipai` starts Kaipai and opens it in your browser; only this computer can reach it. Keep the terminal open — closing it stops Kaipai. Run `kaipai` each time you want to use it.
+- On a permission error don't use sudo; use `npm install -g --prefix ~/.local https://github.com/seqi781/kaipai-app/releases/latest/download/kaipai-npm.tgz` and add `~/.local/bin` to your PATH.
 
-```powershell
-irm https://raw.githubusercontent.com/seqi781/kaipai-app/main/install.ps1 | iex
-```
-
-**Linux** (x86-64):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/seqi781/kaipai-app/main/install.sh | sh
-```
-
-Afterwards: on macOS open Kaipai from Applications; on Windows open "开拍 Kaipai" from the Start menu or desktop; on Linux open "Kaipai" from the app menu. Kaipai opens in your browser; only this computer can reach it.
-
-Needs: 4 GB RAM or more (8 GB recommended) and 3 GB of disk; the download is about 400–600 MB.
+Supports macOS (Apple Silicon, Intel), Windows 10 / 11 64-bit, Linux x86-64 / arm64. Needs 4 GB RAM or more (8 GB recommended) and 3 GB of disk. On an Intel Mac, `brew install ffmpeg` first.
 
 ## First run
 
-Kaipai needs an AI model. If you've signed in to [Claude Code](https://claude.com/claude-code) on this computer, it just works; or enter an API key for a model (Anthropic, OpenAI, DeepSeek, OpenRouter …) in Kaipai's settings. The plugins page finds the tools and keys already on your computer and sets them up in one click.
+Kaipai needs an AI model. If you've signed in to [Claude Code](https://claude.com/claude-code) on this computer, it just works; or enter an API key for a model (Anthropic, OpenAI, DeepSeek, OpenRouter …) in Kaipai. The plugins page finds the tools and keys already on your computer and sets them up in one click.
 
 Projects and settings live in `lev/` in your home folder; upgrading or reinstalling leaves them alone.
 
-## Install by hand
+## Upgrade
 
-If you'd rather not use a command, download from [Releases](../../releases/latest):
-
-| System | File |
-|---|---|
-| Windows 10 / 11 (64-bit) | `Kaipai-Setup-<version>-windows-x64.exe` |
-| macOS 11+ (Apple Silicon) | `Kaipai-<version>-macos-arm64.dmg` |
-| Linux (x86-64, glibc 2.35+) | `Kaipai-<version>-linux-x64.tar.gz` |
-
-- **Windows**: run the installer. It isn't signed yet, so Windows may say "Windows protected your PC": click "More info" → "Run anyway".
-- **macOS**: open the dmg and drag Kaipai into Applications. It isn't signed yet, so the first time macOS blocks it: open System Settings → Privacy & Security and click "Open Anyway".
-- **Linux**: `tar xzf Kaipai-*-linux-x64.tar.gz && ./Kaipai/install.sh`
+Click "Update now" when the web page shows "Update available", or run `kaipai update` in a terminal.
 
 ## Uninstall
 
-- **Windows**: Settings → Apps → 开拍 Kaipai → Uninstall
-- **macOS**: drag Kaipai from Applications to the Trash
-- **Linux**: `rm -rf ~/.local/share/kaipai ~/.local/bin/lev ~/.local/share/applications/kaipai.desktop`
+```sh
+npm uninstall -g kaipai
+```
 
-To delete your projects too, also remove `lev/` in your home folder.
+Then delete `lev/runtime/` (the runtime) in your home folder. Delete all of `lev/` to remove your projects too.
 
 ## Notes
 
-- `ffmpeg/` in the package is [FFmpeg](https://ffmpeg.org/) (GPL), shipped as a separate program; where it came from: `ffmpeg/SOURCE.txt`.
-- This repository holds only the installers, install scripts and install guides (`INSTALL.md` is written for AI assistants), not the source code.
+- Kaipai downloads [FFmpeg](https://ffmpeg.org/) (GPL) and uses it as a separate program (or uses the one already on your computer); where it came from: `lev/runtime/ffmpeg/SOURCE.txt`.
+- This repository holds only the released program and install guides (`INSTALL.md` is written for AI assistants), not the source code.
 - Problems and ideas: open an [issue](../../issues).
