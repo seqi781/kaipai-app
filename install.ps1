@@ -2,6 +2,7 @@
 #   powershell -c "irm https://raw.githubusercontent.com/seqi781/kaipai-app/main/install.ps1 | iex"
 # 下载最新版、装好（只给当前用户装，不要管理员）、打开。再运行一次 = 升级；项目和设置（%USERPROFILE%\lev）不受影响。
 # Downloads the latest version, installs it for this user (no admin) and opens it. Run again to upgrade.
+# $env:KAIPAI_NO_OPEN = 1: install only, don't open (the npm package uses this).
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'  # the progress bar makes big downloads very slow in Windows PowerShell
@@ -30,8 +31,10 @@ Remove-Item $setup -ErrorAction SilentlyContinue
 if ($p.ExitCode -ne 0) { throw "安装没成功（代码 $($p.ExitCode)）· Install failed (code $($p.ExitCode))" }
 
 $app = Join-Path $env:LOCALAPPDATA 'Programs\Kaipai\Kaipai.cmd'
-Say '打开开拍 · Opening Kaipai'
-Start-Process $app
+if (-not $env:KAIPAI_NO_OPEN) {
+  Say '打开开拍 · Opening Kaipai'
+  Start-Process $app
+}
 Write-Host ''
 Write-Host '开拍装好了：以后从开始菜单或桌面打开「开拍 Kaipai」。'
 Write-Host 'Kaipai is installed: open "开拍 Kaipai" from the Start menu or desktop from now on.'

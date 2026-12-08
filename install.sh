@@ -3,6 +3,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/seqi781/kaipai-app/main/install.sh | sh
 # 下载最新版、装好、打开。再运行一次 = 升级到最新版；项目和设置（~/lev）不受影响。
 # Downloads the latest version, installs it and opens it. Run it again to upgrade; ~/lev is left alone.
+# KAIPAI_NO_OPEN=1: install only, don't open (the npm package uses this).
 set -eu
 
 REPO="seqi781/kaipai-app"
@@ -41,8 +42,10 @@ case "$OS" in
     cp -R "$MNT/Kaipai.app" "$DEST/"
     hdiutil detach "$MNT" -quiet || true
     xattr -dr com.apple.quarantine "$DEST/Kaipai.app" 2>/dev/null || true
-    say "打开开拍 · Opening Kaipai"
-    open "$DEST/Kaipai.app"
+    if [ -z "${KAIPAI_NO_OPEN:-}" ]; then
+      say "打开开拍 · Opening Kaipai"
+      open "$DEST/Kaipai.app"
+    fi
     printf '\n开拍装好了：以后在「应用程序」里打开 Kaipai。\nKaipai is installed: open Kaipai from Applications from now on.\n'
     ;;
   Linux)
