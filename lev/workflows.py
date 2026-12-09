@@ -5,10 +5,13 @@
     ~/lev/workflows/<名字>/workflow.json   工作流（lev.workflow@1）
     ~/lev/workflows/<名字>/assets/         每次运行都用的文件（logo、片头、音乐），保存时从项目的 media/ 复制来
     ~/lev/workflows/<名字>/old/<时间>/     改之前的版本（连同 assets）
+    ~/lev/workflows/<名字>/feedback.jsonl  用户的改进意见，一条一行，只追加：智能体按意见改了步骤就记一条（improve）
     ~/lev/workflows/.deleted/              删掉的工作流（挪到这里，不真删）
     ~/lev/runs/<编号>.json                 一次运行：输入、状态（queued → running → done / failed）、输出、花费
     ~/lev/runs/<编号>.log                  后台运行时智能体做了什么
     ~/lev/runs/uploads/<随机>/<文件>       网页上传的运行输入（sweep_uploads 清掉 3 天前的）
+用户看了成片提意见：智能体当场改这一条，同时用 improve() 把意见改进工作流的步骤，之后开始的运行（排着队还没开始的
+也算，每次运行开始时才读工作流）都照新步骤做。跑完的项目知道自己是哪个工作流做的（made_by），工作流插件据此提醒智能体。
 一次运行 = 一个新项目（工作流名 + 第一个输入）：输入和 assets 放进 media/，智能体收到一个请求——工作流的步骤
 加上这次的输入，没人可问；它用 workflow_done 交付输出，或者用 workflow_fail 说明做不了的原因。项目里的
 .lev/run.json 记着这次运行（插件靠它知道自己在运行里）。同时跑几个看这台电脑（take_slot：名额数是
@@ -46,6 +49,8 @@ EXTS = {
 }
 EXTS["media"] = EXTS["video"] | EXTS["audio"] | EXTS["image"]
 DEFAULT_COST, MAX_COST = 2.0, 20.0
+MAX_STEPS = 20000  # steps 最长这么多字
+FEEDBACK = "feedback.jsonl"  # 旧版本的开拍不认识它，也不会动它（改工作流只换 workflow.json 和 assets）
 MAX_RUNS = 50  # 一次最多排这么多
 
 
@@ -133,7 +138,7 @@ def check(wf) -> dict:
     if not out["description"]:
         errs.append("description: one line on what it makes.")
     out["inputs"] = _items(wf.get("inputs"), KINDS_IN, "media", "inputs", errs)
-    out["steps"] = str(wf.get("steps") or "").strip()[:20000]
+    out["steps"] = str(wf.get("steps") or "").strip()[:MAX_STEPS]
     if len(out["steps"]) < 20:
         errs.append("steps: the method, written for an agent that has never seen this conversation.")
     out["outputs"] = _items(wf.get("outputs"), KINDS_OUT, "video", "outputs", errs)
@@ -213,8 +218,84 @@ def save(wf, workdir: str | Path | None = None, project: str | None = None) -> d
     wf["updated"] = _now()
     if project:
         wf["from_project"] = project
+    elif (old or {}).get("from_project"):
+        wf["from_project"] = old["from_project"]
     _write(d / "workflow.json", wf)
     return wf
+
+
+def made_by(work: str | Path) -> dict | None:
+    """这个项目是不是工作流做出来的（已经跑完）：返回 {"workflow": 名字, "run": 编号}，不是就 None。
+    还在跑的、后台任务的项目、工作流已经删掉的，都是 None。"""
+    state = _read(Path(work) / ".lev" / "run.json")
+    if not state or not state.get("finished") or not state.get("workflow"):
+        return None
+    try:
+        wf = load(state["workflow"])
+    except WorkflowError:
+        return None
+    return {"workflow": wf["name"], "run": state.get("id")}
+
+
+def feedback(name: str, last: int = 0) -> list[dict]:
+    """一个工作流收到过的意见，早的在前（last：只要最后几条）。"""
+    try:
+        lines = (WORKFLOWS_DIR / name / FEEDBACK).read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        try:
+            x = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(x, dict) and x.get("text"):
+            out.append(x)
+    return out[-last:] if last else out
+
+
+def improve(name: str, text: str, changes, project: str | None = None, run: str | None = None) -> tuple[dict, list]:
+    """按用户的一条意见改工作流的步骤（steps）。changes：[{"old": 步骤里原样的一段, "new": 改成什么}]，old 为空就是
+    在最后加一段；一处不对就一处都不改。改之前的版本照常放进 old/<时间>/，意见记进 feedback.jsonl。"""
+    wf = load(name)
+    if _version(wf) > FORMAT_VERSION:
+        raise WorkflowError(f"{wf['name']!r} was saved by a newer version of 开拍; update 开拍 before changing it.")
+    text = str(text or "").strip()
+    if not text:
+        raise WorkflowError("feedback: what the user said, in their words.")
+    if isinstance(changes, dict):
+        changes = [changes]
+    if not isinstance(changes, list) or not changes:
+        raise WorkflowError('changes: at least one, e.g. [{"old": "exact words from the steps", "new": "what they become"}].')
+    steps, done, errs = wf["steps"], [], []
+    for i, c in enumerate(changes, 1):
+        if not isinstance(c, dict):
+            errs.append(f"changes[{i}]: an object {{old, new}}.")
+            continue
+        old, new = str(c.get("old") or ""), str(c.get("new") or "")
+        if not old.strip():
+            if not new.strip():
+                errs.append(f"changes[{i}]: both old and new are empty.")
+                continue
+            steps = steps.rstrip() + "\n\n" + new.strip()
+        else:
+            n = steps.count(old)
+            if n != 1:
+                errs.append(f"changes[{i}]: old is " + ("not in the steps" if n == 0 else f"in the steps {n} times")
+                            + "; copy it exactly from the steps (workflow_list name: …), long enough to be unique.")
+                continue
+            steps = steps.replace(old, new)
+        done.append({"old": old, "new": new})
+    if len(steps.strip()) > MAX_STEPS:
+        errs.append(f"The steps would pass {MAX_STEPS} characters: work the comment into what's there instead of adding.")
+    if errs:
+        raise WorkflowError("\n".join(errs) + "\nNothing was changed.")
+    # assets: the workflow's own (there is no media/ in its folder, so save() keeps them)
+    saved = save({**wf, "steps": steps}, workdir=WORKFLOWS_DIR / wf["name"])
+    entry = {"at": _now(), "text": text[:2000], "project": project, "run": run, "changes": done}
+    with open(WORKFLOWS_DIR / saved["name"] / FEEDBACK, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    return saved, done
 
 
 def list_all() -> list[dict]:
@@ -260,6 +341,10 @@ def describe(wf: dict) -> str:
     if wf.get("plugins"):
         lines.append("  plugins: " + ", ".join(wf["plugins"]))
     lines.append(f"  spending limit per run: ${wf['max_cost_usd']:g}")
+    fb = feedback(wf["name"])
+    if fb:
+        lines.append(f"  improved after feedback {len(fb)} time(s), last {fb[-1].get('at', '')[:16]}: "
+                     + fb[-1]["text"][:100].replace("\n", " "))
     return "\n".join(lines)
 
 

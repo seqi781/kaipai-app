@@ -17,7 +17,22 @@ from lev import machine
 from lev import tasks as T
 from lev import workflows as W
 
-mcp = MCPServer("workflow")
+
+
+def _instructions() -> str | None:
+    """A project a workflow made: the agent learns it here (the server instructions go into its system prompt in
+    both cores), so a comment on the video also improves the workflow and the next runs get it."""
+    made = W.made_by(Path.cwd())
+    if not made:
+        return None
+    return (f"This project was made by the workflow {made['workflow']!r} (run {made['run']}). When the user comments "
+            "on what it made (the look, captions, voice, music, pacing, length, the title or the text for posting…), "
+            "fix it here, and in the same turn fold the comment into the workflow with workflow_feedback, without "
+            "asking, so the next runs get it; then tell the user in a line or two what changed in the workflow. Only a "
+            "fix for one particular thing in this one video (a wrong word in one caption) stays here.")
+
+
+mcp = MCPServer("workflow", instructions=_instructions())
 
 
 def _not_in_run(what: str) -> None:
@@ -67,11 +82,44 @@ async def workflow_list(name: str | None = None) -> str:
     """The saved workflows (one line each), or one workflow in full (name: …) to read or change it."""
     if name:
         try:
-            return json.dumps(W.load(name), ensure_ascii=False, indent=1)
+            wf = W.load(name)
         except W.WorkflowError as e:
             raise ToolError(str(e)) from None
+        fb = W.feedback(wf["name"], last=20)
+        if fb:  # what the user asked for so far, oldest first (not part of the workflow: workflow_save ignores it)
+            wf = {**wf, "feedback_so_far": [{"at": x.get("at"), "said": x["text"]} for x in fb]}
+        return json.dumps(wf, ensure_ascii=False, indent=1)
     all_ = W.list_all()
     return "\n".join(W.describe(wf) for wf in all_) if all_ else "No workflows yet."
+
+
+@mcp.tool(structured_output=False)
+async def workflow_feedback(name: str, feedback: str, changes: list[dict[str, Any]]) -> str:
+    """Fold the user's comment on a workflow, or on something it made, into its steps now, so the next runs get it
+    (runs that haven't started yet included; a run already going keeps the old steps). The comment is the go-ahead:
+    don't ask first, and tell the user afterwards what changed. Read the steps first (workflow_list name: …).
+    - feedback: what the user said, in their words (it is kept with the date, so later they can see what changed when).
+    - changes: [{"old": "words copied exactly from the steps", "new": "what they become"}], or {"old": "", "new":
+      "…"} to add a paragraph at the end. Change only what the comment is about; write it as a rule for every run
+      (e.g. "captions: large, about 1/12 of the frame height"), not about this one video. If it goes against
+      something in the steps, replace that part rather than adding a contradiction.
+    Not for the inputs, outputs, assets or spending limit: change those with workflow_save, after the user agrees.
+    A fix for one particular thing in one video (a wrong word in one caption) stays in that video."""
+    _not_in_run("changing a workflow")
+    made = W.made_by(Path.cwd())
+    try:
+        wf, done = W.improve(name, feedback, changes, project=Path.cwd().name, run=(made or {}).get("run"))
+    except W.WorkflowError as e:
+        raise ToolError(str(e)) from None
+
+    def short(t: str) -> str:
+        t = " ".join(t.split())
+        return t if len(t) <= 200 else t[:200] + "…"
+
+    lines = [f"- added: {short(c['new'])}" if not c["old"].strip() else
+             f"- {short(c['old'])}\n  → {short(c['new']) if c['new'].strip() else '(removed)'}" for c in done]
+    return (f"Improved {wf['name']!r} (the version before is kept; feedback so far: {len(W.feedback(wf['name']))}). "
+            "Runs that start from now on follow it. Changed:\n" + "\n".join(lines))
 
 
 @mcp.tool(structured_output=False)

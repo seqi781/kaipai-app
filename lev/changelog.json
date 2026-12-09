@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-09T15:35",
+    "date": "2026-12-09",
+    "zh": [
+      "工作流会听意见了：看了工作流做出来的视频，在那条视频的项目里直接说哪里不好（比如「字幕太小」），开拍会改好这一条，同时把意见改进工作流，之后做的每一条都照着做，排着队还没开始的也算。不用先确认，改完会告诉你改了哪几句，旧版本也留着。"
+    ],
+    "en": [
+      "Workflows take feedback now: watch a video a workflow made and say what to change in that video's project (\"the captions are too small\"). Kaipai fixes that video and improves the workflow, so every run after that follows it, including the ones waiting in line. No need to confirm: it tells you which lines changed, and the version before is kept."
+    ]
+  },
+  {
     "id": "2026-12-09T14:46",
     "date": "2026-12-09",
     "zh": [
