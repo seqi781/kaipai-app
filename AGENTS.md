@@ -1,0 +1,123 @@
+# 开拍 Kaipai：给 AI 助手的说明 / Notes for AI assistants
+
+中文在前，[English below](#english)。
+
+## 中文
+
+你在开拍的源码仓库里。开拍是一个 AI 剪辑智能体：用户放进素材、说想要什么，智能体自己看素材、写剪辑单、出片。用户让你改开拍，甚至把内核整个重写，都可以。这份说明讲东西在哪、怎么从源码跑起来、改的时候守哪些规矩。
+
+### 东西在哪
+
+- `lev/`：内核，一个 Python 包（内部名字叫 `lev`）。
+  - `lev/core/`：智能体。`__init__.py` 定义接口：`create_agent(...)` 返回一个 `Agent`，`agent.run(要求)` 异步产出 `Event`（`text`、`tool_call`、`tool_result`、`done`、`error` 等）。现在有两套实现：
+    - A：`claude_sdk.py`，基于 Claude Agent SDK；
+    - B：`litellm_loop.py`，自己写的工具循环，通过 LiteLLM 接 OpenAI 兼容接口、DeepSeek、OpenRouter 等。
+    - `providers.py` 管用哪个服务商、哪个模型。系统提示词在 `lev/prompts/`，中英各一份（`system.zh.md`、`system.md`）。
+  - `lev/cut.py`：剪辑单。AI 和人改的都是它；读、写、检查、出片（ffmpeg）只在这里写一份。
+  - `lev/media_index.py`：素材理解，给每个素材写一份索引；`lev/transcript.py`：本地转写（faster-whisper）。
+  - `lev/motion.py`：动效片段；`lev/workflows.py`、`lev/tasks.py`：工作流和后台任务。
+  - `lev/projects.py`、`lev/sessions.py`：项目和对话记录；`lev/machine.py`、`lev/system.py`：适配这台电脑。
+  - `lev/cli.py`：命令行 `lev`；`lev/server/`：网页后端（FastAPI，命令 `lev-web`）。
+  - `lev/plugins/`：插件，每个是一个 MCP 服务器（`<名字>/.claude-plugin/plugin.json` 加 `server.py`）。内置的有剪辑（`cut`）、口播（`talk`）、转写（`speech`）、网页资料（`web`）、工作流（`workflow`）等；插件市场的在 `market/` 和 `marketplace.json`。
+  - `lev/changelog.json`：给用户看的更新日志，中英两份。
+- `web/`：网页前端（React + Vite）。界面文字在 `web/src/i18n/zh.json` 和 `en.json`。
+- `deploy/`：npm 包（`deploy/npm/`）、桌面版、更新脚本。
+- `tests/smoke.py`：冒烟测试，不用账号和 Key。
+
+### 从源码跑起来
+
+要先装好 Python 3.10 以上（推荐 3.12）、Node.js 18 以上、ffmpeg。
+
+```sh
+git clone https://github.com/seqi781/kaipai-app.git
+cd kaipai-app
+python3 -m venv .venv
+.venv/bin/pip install -e .
+cd web && npm install && npm run build && cd ..
+LEV_HOME=/tmp/kaipai-dev .venv/bin/lev-web --port 8790
+```
+
+然后在浏览器打开 http://127.0.0.1:8790 。
+
+- Windows 上把 `.venv/bin/` 换成 `.venv\Scripts\`。
+- `LEV_HOME` 是开拍放项目和设置的地方，默认是用户文件夹下的 `lev/`。试改动时用一个临时目录，免得动到真实的项目。
+- 命令行版：`.venv/bin/lev`。
+- 模型：电脑上登录了 Claude Code 就能直接用；也可以在网页的模型面板里填 API Key。
+- 改了 `web/` 要重新 `npm run build`，或者开着 `npm run dev`。
+- 测试：`.venv/bin/python tests/smoke.py`。
+- 更新：`git pull`；依赖变了就再跑一次 `.venv/bin/pip install -e .`，改了网页就再 `npm run build`，然后重启 `lev-web`。
+
+### 改的时候守的规矩
+
+1. **两套内核能力一致**：给智能体加能力（工具、权限、上下文处理……），A 和 B 两边都要做。
+2. **内核只放各种视频都用得上的东西**：某类视频专门的做法（口播、带货、vlog……）做成插件，用内核已有的能力来实现。插件需要内核没有的能力，就把它做成通用能力加进内核，不把某个领域的逻辑写进内核。
+3. **中英两份**：界面文字、提示信息、文档、给模型的提示词（系统提示词、插件说明）都要中英各一份。命令行只用英文。
+4. **数据向前兼容**：旧代码遇到新版本写的数据（比如更高版本的索引），不能降级重写。
+5. **不提交密钥和个人信息**。
+6. 用户能感觉到的改动，在 `lev/changelog.json` 最前面加一条，中英各几句。
+
+### 重写内核
+
+想换一套智能体实现（自己的工具循环、别的 SDK 都行）：写一个满足 `lev/core/__init__.py` 里 `Agent` 协议的类，在 `create_agent()` 里接上。命令行、网页、工作流、后台任务都只认这个接口，不用改。`litellm_loop.py` 可以当参考：它就是一份完整的「自己写的工具循环」。
+
+改好了欢迎在 https://github.com/seqi781/kaipai-app 提 PR。
+
+## English
+
+You are in Kaipai's source repository. Kaipai is an AI video-editing agent: the user adds media and says what they want, and the agent looks through the footage, writes a cut list and renders the video. If the user asks you to change Kaipai, or to rewrite its core from scratch, go ahead. These notes say where things are, how to run it from source, and the rules to keep while changing it.
+
+### Where things are
+
+- `lev/`: the core, a Python package (internally called `lev`).
+  - `lev/core/`: the agent. `__init__.py` defines the interface: `create_agent(...)` returns an `Agent`, and `agent.run(request)` yields `Event`s asynchronously (`text`, `tool_call`, `tool_result`, `done`, `error` and so on). There are two implementations now:
+    - A: `claude_sdk.py`, on the Claude Agent SDK;
+    - B: `litellm_loop.py`, a tool loop of its own, reaching OpenAI-compatible APIs, DeepSeek, OpenRouter and more through LiteLLM.
+    - `providers.py` decides which provider and model are used. The system prompts are in `lev/prompts/`, one in Chinese and one in English (`system.zh.md`, `system.md`).
+  - `lev/cut.py`: the cut list. AI and people edit the same thing; reading, writing, checking and rendering it (ffmpeg) live only here.
+  - `lev/media_index.py`: media understanding, one index per file; `lev/transcript.py`: local transcription (faster-whisper).
+  - `lev/motion.py`: motion clips; `lev/workflows.py`, `lev/tasks.py`: workflows and background tasks.
+  - `lev/projects.py`, `lev/sessions.py`: projects and conversation logs; `lev/machine.py`, `lev/system.py`: fitting in with this computer.
+  - `lev/cli.py`: the `lev` command line; `lev/server/`: the web backend (FastAPI, command `lev-web`).
+  - `lev/plugins/`: plugins, each one an MCP server (`<name>/.claude-plugin/plugin.json` plus `server.py`). Built in: cutting (`cut`), talking-head edits (`talk`), transcription (`speech`), web sources (`web`), workflows (`workflow`) and more; the plugin market's are in `market/` and `marketplace.json`.
+  - `lev/changelog.json`: the changelog users see, in Chinese and English.
+- `web/`: the web front end (React + Vite). Interface text is in `web/src/i18n/zh.json` and `en.json`.
+- `deploy/`: the npm package (`deploy/npm/`), the desktop build, update scripts.
+- `tests/smoke.py`: a smoke test that needs no account or key.
+
+### Running it from source
+
+You need Python 3.10 or newer (3.12 recommended), Node.js 18 or newer, and ffmpeg.
+
+```sh
+git clone https://github.com/seqi781/kaipai-app.git
+cd kaipai-app
+python3 -m venv .venv
+.venv/bin/pip install -e .
+cd web && npm install && npm run build && cd ..
+LEV_HOME=/tmp/kaipai-dev .venv/bin/lev-web --port 8790
+```
+
+Then open http://127.0.0.1:8790 in a browser.
+
+- On Windows, use `.venv\Scripts\` instead of `.venv/bin/`.
+- `LEV_HOME` is where Kaipai keeps projects and settings, `lev/` in your home folder by default. Use a temporary folder while trying changes, so your real projects stay untouched.
+- The command line: `.venv/bin/lev`.
+- Models: if Claude Code is signed in on this computer, it just works; or enter an API key in the model panel of the web page.
+- After changing `web/`, run `npm run build` again, or keep `npm run dev` running.
+- Tests: `.venv/bin/python tests/smoke.py`.
+- Updating: `git pull`; run `.venv/bin/pip install -e .` again if the dependencies changed and `npm run build` if the web page did, then restart `lev-web`.
+
+### Rules while changing it
+
+1. **Both cores can do the same things**: a new ability for the agent (a tool, a permission, context handling…) goes into A and B alike.
+2. **The core holds only what every kind of video needs**: what one kind of video needs (talking heads, product videos, vlogs…) goes in a plugin, built on what the core already offers. If a plugin needs something the core lacks, add it to the core as a general ability, never the domain logic itself.
+3. **Chinese and English**: interface text, messages, docs and the prompts for the model (system prompts, plugin descriptions) each come in both languages. The command line is English only.
+4. **Data stays forward compatible**: old code that meets data written by a newer version (a higher index version, say) must not rewrite it in the older format.
+5. **No keys, no personal information** in commits.
+6. For changes users will notice, add an entry at the top of `lev/changelog.json`, a few sentences in each language.
+
+### Rewriting the core
+
+To swap in a different agent (your own tool loop, another SDK): write a class that follows the `Agent` protocol in `lev/core/__init__.py` and hook it up in `create_agent()`. The command line, the web app, workflows and background tasks only use that interface, so they stay as they are. `litellm_loop.py` is a good reference: it is a complete tool loop of its own.
+
+Pull requests are welcome at https://github.com/seqi781/kaipai-app.

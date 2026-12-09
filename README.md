@@ -57,6 +57,21 @@
 - `web/`：网页（React）。
 - `deploy/`：打包、发布、部署。
 
+仓库里的 [AGENTS.md](AGENTS.md) 是写给 AI 看的说明：东西在哪、怎么从源码跑起来、改的时候守哪些规矩、怎么换一套内核。Claude Code、Codex 打开仓库时会自己读到它。
+
+从源码跑起来（要 Python 3.10 以上、Node.js 18 以上、ffmpeg）：
+
+```sh
+git clone https://github.com/seqi781/kaipai-app.git
+cd kaipai-app
+python3 -m venv .venv
+.venv/bin/pip install -e .
+cd web && npm install && npm run build && cd ..
+.venv/bin/lev-web
+```
+
+然后在浏览器打开 http://127.0.0.1:8790 。改好了欢迎提 PR。
+
 ## 自己装
 
 先装好 [Node.js](https://nodejs.org) 18 以上（LTS 版就行），然后在终端里运行：

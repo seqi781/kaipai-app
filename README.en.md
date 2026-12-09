@@ -55,6 +55,21 @@ All of Kaipai's source is in this repository, under the MIT license: anyone can 
 - `web/`: the web app (React).
 - `deploy/`: packaging, releases, deployment.
 
+[AGENTS.md](AGENTS.md) in this repository is written for AI assistants: where things are, how to run it from source, the rules to keep while changing it, and how to swap in another core. Claude Code and Codex read it by themselves when they open the repository.
+
+To run it from source (you need Python 3.10+, Node.js 18+ and ffmpeg):
+
+```sh
+git clone https://github.com/seqi781/kaipai-app.git
+cd kaipai-app
+python3 -m venv .venv
+.venv/bin/pip install -e .
+cd web && npm install && npm run build && cd ..
+.venv/bin/lev-web
+```
+
+Then open http://127.0.0.1:8790 in a browser. Pull requests are welcome.
+
 ## Install it yourself
 
 Install [Node.js](https://nodejs.org) 18 or newer (the LTS is fine), then run in a terminal:
