@@ -1,6 +1,6 @@
 #!/bin/sh
 # 开拍 Kaipai — 一步安装 / one-step install (macOS, Linux)
-#   curl -fsSL https://raw.githubusercontent.com/seqi781/kaipai-app/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/seqi781/kaipai-app/master/install.sh | sh
 # 下载最新版、装好、打开。再运行一次 = 升级到最新版；项目和设置（~/lev）不受影响。
 # Downloads the latest version, installs it and opens it. Run it again to upgrade; ~/lev is left alone.
 # KAIPAI_NO_OPEN=1: install only, don't open (the npm package uses this).

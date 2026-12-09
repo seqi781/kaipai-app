@@ -1,0 +1,1167 @@
+"""开拍 command line (the first entry plugin).
+
+Usage:
+    lev                                   start in a new project
+    lev -c                                continue the last project
+    lev --resume NAME                     open project NAME (or /resume inside lev)
+    lev "trim the first 10s of media/a.mp4"   run once and exit
+    lev run WORKFLOW video=a.mp4          run a saved workflow with nobody watching (lev/workflows.py)
+
+Projects live in ~/lev/projects/<name>/ (media/, output/, .lev/); see lev/projects.py.
+Like Claude Code sessions: each launch starts a new project; empty ones are removed on exit.
+
+Layout (similar to Claude Code):
+    ...conversation scrolls above...
+    ✻ Working… 12s                         <- spinner while the agent works
+    ──────────────────────────────────────
+    > your input                           <- input box
+    ──────────────────────────────────────
+      ▣ project · model · auto · ctx 3% · $0.08          <- status line
+"""
+
+import asyncio
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+from prompt_toolkit.application import Application
+from prompt_toolkit.buffer import Buffer
+from prompt_toolkit.filters import Condition
+from prompt_toolkit.formatted_text import FormattedText
+from prompt_toolkit.history import FileHistory
+from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.layout import ConditionalContainer, HSplit, Layout, VSplit, Window
+from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
+from prompt_toolkit.layout.dimension import Dimension
+from prompt_toolkit.styles import Style
+
+from . import machine, media_index, plugins, projects, system, sessions
+from .naming import AutoNamer, name_from_output
+from .core import create_agent
+from .display import format_call, format_result, short_tool
+
+DIM, CYAN, RED, YELLOW, BOLD, ORANGE, RESET = (
+    "\033[2m", "\033[36m", "\033[31m", "\033[33m", "\033[1m", "\033[38;5;209m", "\033[0m",
+)
+VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".avi", ".webm", ".m4v", ".flv"}
+
+COMMANDS = {
+    "/help": "Show this help",
+    "/resume": "List past projects · /resume N or NAME to open one",
+    "/media": "List source videos in media/",
+    "/output": "List finished videos in output/",
+    "/sessions": "Conversations saved in this project · /sessions ID shows one",
+    "/plugins": "List plugins · market · install|remove|on|off NAME · key NAME VAR",
+    "/setup": "What this computer has (hardware, tools, logins, keys) · /setup apply [ID…] uses what it found",
+    "/model": "Choose the model from a list · /model PROVIDER [MODEL] · /model MODEL · key|add|models|test|remove",
+    "/new": "Clear the conversation and start a new task",
+    "/cost": "Show total cost of this session",
+    "/exit": "Quit",
+}
+HELP = (
+    f"{BOLD}Commands{RESET}\n"
+    + "\n".join(f"  {name:<10} {desc}" for name, desc in COMMANDS.items())
+    + "\nAnything else is sent to 开拍 as a request."
+    + "\nNew line: Ctrl+J, Option+Enter, or end the line with \\ and press Enter."
+)
+
+STYLE = Style.from_dict({
+    "rule": "#666666",
+    "prompt": "bold",
+    "status": "#888888",
+    "status.mode": "#d7875f",
+    "menu": "#888888",
+    "menu.current": "#d7875f bold",
+    "menu.title": "bold",
+    "menu.head": "bold",
+})
+
+
+def command_matches(text: str) -> list[tuple[str, str]]:
+    """Commands matching what's typed so far ("/h" -> /help). Only after "/"."""
+    if not text.startswith("/") or " " in text or "\n" in text:
+        return []
+    return [(n, d) for n, d in COMMANDS.items() if n.startswith(text.lower())]
+
+
+def show_sessions(workdir: Path, sid: str) -> None:
+    """/sessions: the conversations saved in .lev/sessions/; /sessions ID: what happened in each turn."""
+    if not sid:
+        rows = sessions.list_sessions(workdir)
+        if not rows:
+            print("No saved conversations in this project yet.")
+        for r in rows:
+            first = r["first"].splitlines()[0] if r["first"] else ""
+            print(f"  {r['id']}  {r['turns']:>3} turn(s)  {DIM}{first[:70]}{RESET}")
+        return
+    s = sessions.load(workdir, sid)
+    if not s:
+        print(f"{RED}No conversation {sid}. Try /sessions.{RESET}")
+        return
+    for t in s["turns"]:
+        print(f"{BOLD}#{t.get('n')} > {t.get('request', '')}{RESET}")
+        tools = [i for i in t.get("items", []) if i.get("kind") == "tool"]
+        texts = [i["text"] for i in t.get("items", []) if i.get("kind") == "text"]
+        if tools:
+            print(f"{DIM}  {len(tools)} tool call(s): {', '.join(short_tool(i['name']) for i in tools[:6])}"
+                  f"{'…' if len(tools) > 6 else ''}{RESET}")
+        if texts:
+            print(f"  {texts[-1].strip()[:300]}")
+        made = t.get("made") or {}
+        got = [*made.get("cuts", []), *made.get("outputs", []), *made.get("media", [])]
+        if got:
+            print(f"{CYAN}  made: {', '.join(got)}{RESET}")
+        if t.get("status") != "done":
+            print(f"{RED}  {t.get('status')}{': ' + t['error'][:200] if t.get('error') else ''}{RESET}")
+
+
+class Spinner:
+    """A one-line "✻ Working… 12s" indicator shown while the agent works."""
+
+    FRAMES = "·✢✳✶✻✽✻✶✳✢"
+
+    def __init__(self, enabled: bool):
+        self.enabled = enabled
+        self.task = None
+        self.label = "Working"
+        self.started = 0.0
+
+    def start(self, label: str = "Working") -> None:
+        self.label, self.started = label, time.monotonic()
+        self.resume()
+
+    def resume(self) -> None:
+        """Show the spinner again, keeping the elapsed time."""
+        if self.enabled and not self.task:
+            self.task = asyncio.create_task(self._spin())
+
+    async def _spin(self) -> None:
+        i = 0
+        while True:
+            secs = int(time.monotonic() - self.started)
+            frame = self.FRAMES[i % len(self.FRAMES)]
+            sys.stdout.write(f"\r\033[K{ORANGE}{frame} {self.label}…{RESET} {DIM}{secs}s{RESET}")
+            sys.stdout.flush()
+            i += 1
+            await asyncio.sleep(0.12)
+
+    def clear(self) -> None:
+        if self.enabled:
+            sys.stdout.write("\r\033[K")
+            sys.stdout.flush()
+
+    def stop(self) -> None:
+        if self.task:
+            self.task.cancel()
+            self.task = None
+        self.clear()
+
+    def say(self, text: str) -> None:
+        """Print a line above the spinner without garbling it."""
+        self.clear()
+        print(text)
+
+
+class Session:
+    def __init__(self, project: dict, interactive: bool):
+        self.agent = None
+        self.cost = 0.0
+        self.failed = False  # the last turn ended with an error (a one-shot `lev REQUEST` then exits with 1)
+        self.info: dict = {}
+        self.spinner = Spinner(enabled=interactive and sys.stdout.isatty())
+        self.project = project
+        self.workdir = Path(project["path"])
+        self.namer = AutoNamer()  # names + categorizes a new project from the first request
+
+    async def auto_name(self, request: str) -> None:
+        info, cost = await self.namer.run(self.project, request, "en")
+        self.cost += cost
+        if info and info["id"] == self.project["id"]:
+            self.project = info  # the status line shows the new name
+
+    async def start_agent(self) -> None:
+        # The agent works inside the project folder (media/, output/ are relative to it)
+        self.agent = create_agent(str(self.workdir), self.ask)
+        self.record = sessions.Recorder(self.workdir, "en")  # a new agent = a new conversation
+        await self.agent.start()
+
+    async def stop_agent(self) -> None:
+        if self.agent:
+            await self.agent.stop()
+            self.agent = None
+
+    async def switch_project(self, project: dict) -> None:
+        await self.stop_agent()
+        projects.remove_if_empty(self.project)
+        self.project, self.workdir = project, Path(project["path"])
+        self.namer.reset()
+        await self.start_agent()
+        await self.refresh_status()
+
+    async def refresh_status(self) -> None:
+        self.info = await self.agent.status()
+
+    def status_line(self) -> FormattedText:
+        parts = [f"▣ {self.project['name']}"]
+        model = self.info.get("model") or self.info.get("core", "")
+        if self.info.get("provider") not in (None, "claude"):
+            model = f"{self.info['provider']}/{model}"
+        parts.append(f"开拍 · {model}")
+        ctx = self.info.get("context_pct")
+        if ctx is not None:
+            parts.append(f"ctx {ctx:.0f}%")
+        parts.append(f"${self.cost:.4f}")
+        return FormattedText([
+            ("class:status", "  " + " · ".join(parts) + "   "),
+            ("class:status.mode", f"⏵⏵ {self.info.get('mode', '')} mode"),
+        ])
+
+    async def handle(self, request: str) -> None:
+        # Tool calls are shown together with their result (so parallel calls stay paired);
+        # while a tool runs, the spinner says which one.
+        pending: dict[str, tuple[str, dict]] = {}
+        naming = asyncio.create_task(self.auto_name(request)) if self.namer.wanted(self.project) else None
+
+        def progress(done: int, total: int, file: str) -> None:  # new media get looked at before the turn
+            print(f"{DIM}  " + (f"looking at {total} new media file(s)…" if not done else f"indexed {file} ({done}/{total})")
+                  + RESET, flush=True)
+
+        await asyncio.to_thread(media_index.sync, self.workdir, "en", progress)  # keep .lev/index/ up to date
+        self.spinner.start()
+        turn = self.record.turn(request)  # .lev/sessions/ (lev/sessions.py)
+        stopped = True  # Ctrl+C / an exception: the turn is still written
+        self.failed = False
+        try:
+            async for ev in self.agent.run(request):
+                turn.event(ev)
+                say = self.spinner.say
+                if ev.kind == "text_start":
+                    self.spinner.stop()  # streamed text and the spinner share the line
+                    sys.stdout.write(f"{BOLD}⏺{RESET} ")
+                    sys.stdout.flush()
+                elif ev.kind == "text_delta":
+                    sys.stdout.write(ev.text)
+                    sys.stdout.flush()
+                elif ev.kind == "text_end":
+                    print()
+                    self.spinner.resume()
+                elif ev.kind == "text":
+                    say(f"{BOLD}⏺{RESET} {ev.text}")
+                elif ev.kind == "tool_call":
+                    pending[ev.data.get("id", "")] = (ev.text, ev.data.get("input", {}))
+                    self.spinner.label = f"Running {short_tool(ev.text)}"
+                elif ev.kind == "tool_result":
+                    name, args = pending.pop(ev.data.get("id", ""), (ev.data.get("name", ""), {}))
+                    self.show_tool(name, args, ev.text, ev.data.get("is_error"))
+                    self.spinner.label = "Working"
+                elif ev.kind == "error":
+                    self.failed = True
+                    say(f"{RED}Error: {ev.text}{RESET}")
+                elif ev.kind == "done":
+                    cost = ev.data.get("cost_usd")
+                    if cost is not None:
+                        self.cost += cost
+            stopped = False
+        finally:
+            turn.finish(stopped=stopped)
+            self.spinner.stop()
+            for name, args in pending.values():  # calls that never got a result
+                self.show_tool(name, args, "", False)
+        old = self.project["name"]
+        if naming:
+            await naming
+        # the agent names its finished video (output/<title>.mp4); the project takes that name
+        info = name_from_output(self.project)
+        if info:
+            self.project = info
+        if self.project["name"] != old:
+            cat = f" ({self.project['category']})" if self.project.get("category") else ""
+            print(f"{DIM}  project named: {self.project['name']}{cat}{RESET}")
+        await self.refresh_status()
+
+    def show_tool(self, name: str, args: dict, result: str, is_error) -> None:
+        color = RED if is_error else DIM
+        self.spinner.say(f"{CYAN}⏺{RESET} {BOLD}{format_call(name, args)}{RESET}")
+        lines = [l for l in result.strip().splitlines() if l.strip()][:3] if is_error \
+            else (format_result(name, result) if result else [])
+        for i, line in enumerate(lines):
+            prefix = "  ⎿  " if i == 0 else "     "
+            self.spinner.say(f"{color}{prefix}{line}{RESET}")
+
+    async def command(self, line: str) -> bool:
+        """Handle a slash command. Returns False when the session should end."""
+        cmd = line.split()[0].lower()
+        if cmd in ("/exit", "/quit"):
+            return False
+        if cmd == "/help":
+            print(HELP)
+        elif cmd == "/resume":
+            await self.resume_command(line.split(maxsplit=1)[1:])
+        elif cmd == "/media":
+            list_videos(self.workdir / "media")
+        elif cmd == "/output":
+            list_videos(self.workdir / "output")
+        elif cmd == "/sessions":
+            show_sessions(self.workdir, line.split()[1] if len(line.split()) > 1 else "")
+        elif cmd == "/new":
+            await self.agent.reset()
+            self.record = sessions.Recorder(self.workdir, "en")
+            await self.refresh_status()
+            print("Started a new conversation.")
+        elif cmd == "/cost":
+            print(f"Session cost so far: ${self.cost:.4f}")
+        elif cmd == "/plugins":
+            await self.plugins_command(line.split()[1:])
+        elif cmd == "/model":
+            await self.model_command(line.split()[1:])
+        elif cmd == "/setup":
+            await self.setup_command(line.split()[1:])
+        else:
+            print(f"Unknown command: {cmd}. Type /help to see commands.")
+        return True
+
+    async def plugins_command(self, args: list[str]) -> None:
+        """/plugins lists plugins; on|off NAME switches one; key NAME VAR sets a key (typed hidden)."""
+        try:
+            if not args:
+                items = plugins.list_plugins()
+                for p in items:
+                    mark = {"ready": f"{CYAN}●{RESET}", "needs_key": f"{YELLOW}●{RESET}"}.get(p["status"], f"{DIM}○{RESET}")
+                    label = {"ready": "on", "needs_key": "needs key", "disabled": "off"}[p["status"]]
+                    name = (p["i18n"].get("en") or {}).get("name") or p["name"]
+                    print(f"  {mark} {p['name']:<14} {label:<10} {DIM}{p['source']} · {name}: "
+                          f"{(p['i18n'].get('en') or {}).get('description') or p.get('description') or ''}{RESET}")
+                    for e in p["env"]:
+                        state = f"set {e['masked']}" if e["set"] else f"{YELLOW}missing{RESET}"
+                        url = f" {DIM}get one: {e['url']}{RESET}" if e.get("url") and not e["set"] else ""
+                        print(f"      {e['name']}: {state}{url}")
+                if not items:
+                    print(f"{DIM}No plugins.{RESET}")
+                print(f"{DIM}User plugins go in {plugins.USER_DIR}/<name>/.claude-plugin/plugin.json{RESET}")
+                return
+            if args[0] == "market" and len(args) == 1:
+                for p in plugins.market():
+                    info = p["i18n"].get("en") or {}
+                    mark = f"{CYAN}installed{RESET}" if p["installed"] else f"{DIM}/plugins install {p['name']}{RESET}"
+                    keys = f" {DIM}· needs {', '.join(e['name'] for e in p['env'])}{RESET}" if p["env"] else ""
+                    if not p["installed"] and not p["fit"]["ok"]:
+                        mark = f"{YELLOW}can't run here: " + "; ".join(
+                            system.problem_text(x) for x in p["fit"]["problems"]) + RESET
+                    print(f"  {BOLD}{p['name']:<12}{RESET} {info.get('name') or p['name']}: "
+                          f"{info.get('description') or p.get('description') or ''}{keys}\n      {mark}")
+                return
+            if args[0] == "install" and len(args) == 2:
+                print(f"Installing {args[1]} (this can take a few minutes)…")
+                p = await asyncio.to_thread(plugins.install, args[1], lambda t: print(f"  {DIM}{t}{RESET}"))
+                for e in p["env"]:
+                    if not e["set"]:
+                        url = f" (get one: {e['url']})" if e.get("url") else ""
+                        print(f"{YELLOW}Needs {e['name']}{url}: /plugins key {p['name']} {e['name']}{RESET}")
+            elif args[0] == "remove" and len(args) == 2:
+                plugins.uninstall(args[1])
+                print(f"Plugin {args[1]} removed.")
+            elif args[0] in ("on", "off") and len(args) == 2:
+                plugins.set_enabled(args[1], args[0] == "on")
+                print(f"Plugin {args[1]} turned {args[0]}.")
+            elif args[0] == "key" and len(args) == 3:
+                import getpass
+                value = (await asyncio.to_thread(getpass.getpass, f"  {args[2]} (empty to clear): ")).strip()
+                plugins.set_env(args[1], args[2], value)
+                print(f"{args[2]} {'saved' if value else 'cleared'} for {args[1]}.")
+            else:
+                print("Usage: /plugins · /plugins market · /plugins install|remove|on|off NAME · /plugins key NAME VAR")
+                return
+        except plugins.PluginError as e:
+            print(f"{RED}{e}{RESET}")
+            return
+        # 插件在智能体启动时加载：重启智能体让改动生效
+        await self.stop_agent()
+        await self.start_agent()
+        await self.refresh_status()
+        print(f"{DIM}Plugins reloaded; the conversation was restarted.{RESET}")
+
+    async def setup_command(self, args: list[str]) -> None:
+        """/setup shows what this computer has and what 开拍 can set up from it; /setup apply [ID…] does it."""
+        if args[:1] == ["apply"]:
+            results = await asyncio.to_thread(system.apply, args[1:] or None, lambda t: print(f"  {DIM}{t}{RESET}"))
+            if not results:
+                print("Nothing to set up.")
+                return
+            ok = sum(r["ok"] for r in results)
+            print(f"{CYAN}Set up {ok} of {len(results)}.{RESET}")
+            if ok:
+                await self.stop_agent()
+                await self.start_agent()
+                await self.refresh_status()
+                print(f"{DIM}Plugins and models reloaded; the conversation was restarted.{RESET}")
+            return
+        if args:
+            print("Usage: /setup · /setup apply [ID…]")
+            return
+        info = await asyncio.to_thread(system.detect)
+        hw = info["hardware"]
+        gb = lambda mb: f"{mb / 1024:.1f} GB" if mb else "?"  # noqa: E731
+        gpus = ", ".join(f"{g['name']} ({gb(g['vram_mb'])})" for g in hw["gpus"]) or "none"
+        print(f"{BOLD}Computer{RESET}  {hw['os']} {hw['arch']} · {hw['cpu']} · {hw['cores']} cores\n"
+              f"          memory {gb(hw['ram_mb'])} ({gb(hw['ram_free_mb'])} free) · disk {gb(hw['disk_free_mb'])} free"
+              f" · graphics card: {gpus}")
+        print(f"{BOLD}Tools{RESET}")
+        for tid, t in info["tools"].items():
+            if t["found"]:
+                where = "" if t["on_path"] else f" {YELLOW}(not on PATH: {t['path']}; 开拍 finds it anyway){RESET}"
+                print(f"  {CYAN}●{RESET} {tid:<9} {DIM}{t['version']}{RESET}{where}")
+                for why in t.get("missing") or []:
+                    print(f"      {YELLOW}this ffmpeg can't do: {why}. Install a full ffmpeg "
+                          f"(macOS: brew install ffmpeg-full){RESET}")
+            else:
+                print(f"  {DIM}○ {tid:<9} not installed · {t['for']}{RESET}")
+        a = info["accounts"]
+        claude = (f"{CYAN}logged in{RESET} ({a['claude']['how']}) — 开拍's Claude core uses this" if a["claude"]["logged_in"]
+                  else f"{YELLOW}not logged in{RESET} — run `claude` once and log in to use the Claude core")
+        codex = ("not installed" if not a["codex"]["installed"] else
+                 f"logged in ({a['codex']['how']})" + (", has an OpenAI API key" if a["codex"]["api_key"] else "")
+                 if a["codex"]["logged_in"] else "installed, not logged in")
+        print(f"{BOLD}Logins{RESET}  Claude Code: {claude}\n        Codex: {codex}")
+        print(f"{BOLD}API keys found{RESET}" + ("" if info["keys"] else f" {DIM}none{RESET}"))
+        for k in info["keys"]:
+            print(f"  {k['var']:<22} {k['masked']}  {DIM}{k['service']} · in {', '.join(k['from'])}{RESET}")
+        todo = await asyncio.to_thread(system.suggestions, info)
+        if not todo:
+            print(f"{DIM}Nothing to set up: everything found is already in use.{RESET}")
+            return
+        print(f"{BOLD}开拍 can set up{RESET}")
+        for t in todo:
+            what = {"plugin_key": f"give plugin {t.get('plugin')} the key {t['var']}",
+                    "provider_key": f"give model provider {t.get('provider')} the key {t['var']}",
+                    "install": f"install plugin {t.get('plugin')} with the key {t['var']}"}[t["kind"]]
+            print(f"  {t['id']:<34} {what} ({t['masked']}, from {t['from']})")
+        print(f"{DIM}Do all: /setup apply · or some: /setup apply ID …{RESET}")
+
+    async def model_command(self, args: list[str]) -> None:
+        """/model: in a terminal a list of every provider's models to pick from (↑/↓, Enter), piped the list printed;
+        /model PROVIDER [MODEL] or /model MODEL switches;
+        /model key ID (typed hidden) · add ID URL [MODEL...] · models ID · test ID [MODEL] · remove ID."""
+        from .core import providers as P
+
+        usage = ("Usage: /model · /model PROVIDER [MODEL] · /model MODEL · /model key ID · "
+                 "/model add ID URL [MODEL...] · /model models ID · /model test ID [MODEL] · /model remove ID")
+        try:
+            items = {x["id"]: x for x in P.list_providers()}
+            if not args and sys.stdin.isatty():
+                await self.pick_model(P, list(items.values()))
+                return
+            if not args:
+                cur = {"provider": self.info.get("provider") or P.current()["provider"],
+                       "model": self.info.get("model") or ""}
+                for x in items.values():
+                    on = x["id"] == cur["provider"]
+                    mark = f"{CYAN}●{RESET}" if on else (f"{DIM}○{RESET}" if x["ready"] else f"{YELLOW}○{RESET}")
+                    state = ("Claude login" if x["type"] == "claude" else f"key {x['key']}") if x["ready"] else \
+                        f"{YELLOW}needs key{RESET}"
+                    print(f"  {mark} {x['id']:<12} {x['name']['en']:<24} {state}  {DIM}{x['base_url']}{RESET}")
+                    models = [f"{BOLD}{m['id']}{RESET}" if on and m["id"] == cur["model"] else m["id"]
+                              for m in x["models"]]
+                    if models:
+                        print(f"      {DIM}models:{RESET} " + ", ".join(models))
+                print(f"{DIM}{usage}{RESET}")
+                return
+            sub = args[0]
+            if sub == "key" and len(args) == 2:
+                import getpass
+                value = (await asyncio.to_thread(getpass.getpass, f"  API key for {args[1]} (empty to clear): ")).strip()
+                x = P.save_provider(args[1], api_key=value)
+                print(f"Key {'saved' if value else 'cleared'} for {args[1]} {x['key']}.")
+                return
+            if sub == "add" and len(args) >= 3:
+                P.save_provider(args[1], name=args[1], base_url=args[2], models=args[3:] or None)
+                print(f"Added {args[1]}. Set its key with /model key {args[1]}, then /model {args[1]} MODEL.")
+                return
+            if sub == "models" and len(args) == 2:
+                ids = await asyncio.to_thread(P.remote_models, args[1])
+                print("  " + "\n  ".join(ids) if ids else f"{DIM}No models listed.{RESET}")
+                print(f"{DIM}Use one: /model {args[1]} MODEL  (try it first: /model test {args[1]} MODEL){RESET}")
+                return
+            if sub == "test" and len(args) in (2, 3):
+                r = await asyncio.to_thread(P.test, args[1], args[2] if len(args) == 3 else "")
+                print(f"{CYAN}Works.{RESET}" if r["ok"] else f"{RED}{r['error']}{RESET}")
+                return
+            if sub == "remove" and len(args) == 2:
+                P.remove_provider(args[1])
+                print(f"{'Reset' if args[1] in P.PRESETS else 'Removed'} {args[1]}.")
+                return
+            if len(args) > 2:
+                print(usage)
+                return
+            # switch: /model PROVIDER [MODEL] or /model MODEL (a model of the current provider)
+            if sub in items:
+                await self.switch_model(P, sub, args[1] if len(args) == 2 else "")
+            else:
+                await self.switch_model(P, self.info.get("provider") or P.current()["provider"], sub)
+        except P.ProviderError as e:
+            print(f"{RED}{e}{RESET}")
+
+    async def switch_model(self, P, provider: str, model: str) -> None:
+        """Use this provider + model from now on: the same provider keeps the conversation, another starts anew."""
+        running = self.info.get("provider") or P.current()["provider"]
+        r = P.select(provider, model)
+        label = f"{provider}/{r['model'] or 'default'}"
+        if provider == running and self.agent:
+            await self.agent.set_model(r["model"])
+            print(f"Now using {label}; the conversation goes on.")
+        else:
+            await self.stop_agent()
+            await self.start_agent()
+            print(f"Now using {label}; a new conversation started.")
+        await self.refresh_status()
+
+    async def pick_model(self, P, items: list[dict]) -> None:
+        """/model in a terminal: every provider's models in one list, ↑/↓ and Enter to switch. A provider without
+        a key asks for it first (typed hidden); "other model…" asks for a name and keeps it in the list."""
+        import getpass
+
+        cur = P.current()
+        using = cur["model"] if cur["provider"] == "claude" else self.info.get("model") or cur["model"]
+        rows: list[tuple] = []
+        start = 0
+        for x in items:
+            state = ("Claude login" if x["type"] == "claude" else f"key {x['key']}") if x["ready"] else "needs a key"
+            rows.append((None, f"{x['name']['en']} · {state}"))
+            ids = ([""] if x["type"] == "claude" else []) + [m["id"] for m in x["models"]]
+            if x["id"] == cur["provider"] and using and using not in ids:
+                ids.append(using)
+            for m in ids:
+                on = x["id"] == cur["provider"] and m == using
+                start = len(rows) if on else start
+                rows.append(((x["id"], m), ("● " if on else "  ") + (m or "default")))
+            if x["type"] != "claude":
+                rows.append(((x["id"], None), "  other model…"))
+        picked = await choose("Choose a model", rows, start)
+        if picked is None:
+            print(f"{DIM}No change.{RESET}")
+            return
+        pid, model = picked
+        x = items[[p["id"] for p in items].index(pid)]
+        name = x["name"]["en"]
+        if not x["ready"]:
+            if not x["base_url"]:
+                print(f"{YELLOW}{name} has no address yet: /model add {pid} URL{RESET}")
+                return
+            key = (await asyncio.to_thread(getpass.getpass, f"  API key for {name} (empty to cancel): ")).strip()
+            if not key:
+                print(f"{DIM}No change.{RESET}")
+                return
+            P.save_provider(pid, api_key=key)
+        if model is None:
+            model = (await asyncio.to_thread(input, f"  Model name for {name}: ")).strip()
+            if not model:
+                print(f"{DIM}No change.{RESET}")
+                return
+            if model not in [m["id"] for m in x["models"]]:
+                P.save_provider(pid, models=[*x["models"], {"id": model}])
+        if pid == cur["provider"] and model == using:
+            print(f"Already using {pid}/{model or 'default'}.")
+            return
+        await self.switch_model(P, pid, model)
+
+    async def resume_command(self, args: list[str]) -> None:
+        """/resume lists past projects; /resume N or /resume NAME opens one."""
+        if not args:
+            items = projects.list_projects()
+            for i, p in enumerate(items, 1):
+                mark = f"{ORANGE}▣{RESET}" if p["id"] == self.project["id"] else " "
+                when = (p["opened"] or p["created"])[:16].replace("T", " ")
+                print(f"  {mark} {i:>2}. {p['name']:<24} {DIM}{when}  "
+                      f"media {p['media']} · output {p['output']}{RESET}")
+            print(f"{DIM}/resume N or /resume NAME to open one.{RESET}")
+            return
+        try:
+            project = projects.find_project(args[0].strip())
+        except projects.ProjectError as e:
+            print(f"{RED}{e}{RESET} {DIM}(type /resume to see the list){RESET}")
+            return
+        if project["id"] == self.project["id"]:
+            print(f"Already in project {project['name']}.")
+            return
+        await self.switch_project(projects.open_project(project["id"]))
+        print(f"Resumed project {BOLD}{project['name']}{RESET} {DIM}({project['path']}){RESET}"
+              f"\n{DIM}New conversation started (past conversations are not restored yet).{RESET}")
+
+    async def ask(self, tool_name: str, tool_input: dict, reason: str) -> bool:
+        """Approval prompt for risky actions; pauses the spinner while waiting."""
+        self.spinner.stop()
+        detail = tool_input.get("command") or json.dumps(tool_input, ensure_ascii=False)
+        print(f"{YELLOW}⚠ Approval needed: {tool_name}{RESET}")
+        print(f"  {detail[:500]}")
+        if reason:
+            print(f"{DIM}  Reason: {reason}{RESET}")
+        try:
+            answer = await asyncio.to_thread(input, "  Allow? [y/N] ")
+        except EOFError:
+            answer = ""
+        self.spinner.resume()
+        return answer.strip().lower() in ("y", "yes")
+
+
+def list_videos(folder: Path) -> None:
+    if not folder.is_dir():
+        print(f"{DIM}{folder}/ does not exist yet.{RESET}")
+        return
+    files = sorted(p for p in folder.iterdir() if p.suffix.lower() in VIDEO_EXTS)
+    if not files:
+        print(f"{DIM}No videos in {folder}/.{RESET}")
+        return
+    for p in files:
+        print(f"  {p.name:<40} {video_summary(p)}")
+
+
+def video_summary(path: Path) -> str:
+    r = subprocess.run(
+        machine.cmd(["ffprobe", "-v", "error", "-print_format", "json",
+                     "-show_format", "-show_streams", str(path)]),
+        capture_output=True, text=True, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
+    if r.returncode != 0:
+        return f"{RED}unreadable{RESET}"
+    info = json.loads(r.stdout)
+    secs = float(info["format"].get("duration", 0))
+    size_mb = int(info["format"].get("size", 0)) / 1e6
+    video = next((s for s in info["streams"] if s["codec_type"] == "video"), {})
+    res = f'{video.get("width")}x{video.get("height")}' if video else "no video"
+    return f"{DIM}{int(secs // 60)}:{secs % 60:04.1f}  {res}  {size_mb:.1f} MB{RESET}"
+
+
+def welcome(session: Session) -> None:
+    cols = min(shutil.get_terminal_size().columns, 60)
+    inner = cols - 2
+    lines = [
+        f"{ORANGE}✻{RESET} {BOLD}Welcome to 开拍{RESET}",
+        "",
+        f"{DIM}  AI video editing agent · / for commands{RESET}",
+        f"{DIM}  project: {RESET}{session.project['name']}",
+        f"{DIM}  {session.workdir}{RESET}",
+    ]
+    print(f"{ORANGE}╭{'─' * inner}╮{RESET}")
+    for line in lines:
+        visible = len(strip_ansi(line))
+        print(f"{ORANGE}│{RESET} {line}{' ' * max(0, inner - visible - 1)}{ORANGE}│{RESET}")
+    print(f"{ORANGE}╰{'─' * inner}╯{RESET}")
+    ob = projects.onboarding()
+    # first time: say once where to start (only when there is a tutorial to install)
+    if not ob.get("tutorial") and not ob.get("cli_hint") and has_tutorial():
+        print(f"{DIM}New to 开拍? Run `lev tutorial` for a ready-made project you can replay and try.{RESET}")
+        projects.set_onboarding(cli_hint=True)
+
+
+def has_tutorial() -> bool:
+    """Is there a tutorial to install? (the list is empty until the real one is ready)"""
+    from . import tutorial
+
+    try:
+        return bool(tutorial.available())
+    except (tutorial.TutorialError, OSError, ValueError):
+        return False
+
+
+def strip_ansi(s: str) -> str:
+    import re
+    return re.sub(r"\033\[[0-9;]*m", "", s)
+
+
+async def choose(title: str, rows: list[tuple], start: int = 0):
+    """A list to pick from below the prompt: ↑/↓ move, Enter picks, Esc or Ctrl+C cancels (returns None).
+    rows: (value, label); a row whose value is None is a heading and can't be picked."""
+    picks = [i for i, (v, _) in enumerate(rows) if v is not None]
+    if not picks:
+        return None
+    at = [start if start in picks else picks[0]]
+
+    def text():
+        out = [("class:menu.title", f"{title}\n")]
+        for i, (v, label) in enumerate(rows):
+            if v is None:
+                out.append(("class:menu.head", f"  {label}\n"))
+            elif i == at[0]:  # the window scrolls to keep this row in view
+                out += [("[SetCursorPosition]", ""), ("class:menu.current", f"  ❯ {label}\n")]
+            else:
+                out.append(("class:menu", f"    {label}\n"))
+        out.append(("class:status", "  ↑↓ move · Enter choose · Esc cancel"))
+        return out
+
+    kb = KeyBindings()
+
+    @kb.add("up")
+    def _(e):
+        at[0] = picks[(picks.index(at[0]) - 1) % len(picks)]
+
+    @kb.add("down")
+    def _(e):
+        at[0] = picks[(picks.index(at[0]) + 1) % len(picks)]
+
+    @kb.add("enter")
+    def _(e):
+        e.app.exit(result=rows[at[0]][0])
+
+    @kb.add("escape", eager=True)
+    @kb.add("c-c")
+    def _(e):
+        e.app.exit(result=None)
+
+    def height():
+        return Dimension(max=max(6, shutil.get_terminal_size().lines - 2))
+
+    app = Application(
+        layout=Layout(Window(FormattedTextControl(text, show_cursor=False), height=height)),
+        key_bindings=kb,
+        style=STYLE,
+        full_screen=False,
+        erase_when_done=True,
+    )
+    return await app.run_async()
+
+
+class InputBox:
+    """Claude Code style input: rule / "> input" / rule / status line.
+
+    Typing "/" swaps the status line for a command list that narrows as you type.
+    ↑/↓ pick a command (or walk history), Tab completes, Enter runs.
+    """
+
+    def __init__(self, session: Session):
+        self.session = session
+        self.selected = 0
+        # multiline=True so pasted text keeps its line breaks; Enter is bound to submit below
+        self.buffer = Buffer(history=FileHistory(str(projects.history_file())), multiline=True)
+        self.buffer.on_text_changed += lambda _: setattr(self, "selected", 0)
+        menu_open = Condition(lambda: bool(self.matches()))
+
+        def rule():
+            return [("class:rule", "─" * shutil.get_terminal_size().columns)]
+
+        body = HSplit([
+            Window(FormattedTextControl(rule), height=1),
+            VSplit([
+                Window(FormattedTextControl([("class:prompt", "> ")]), width=2),
+                Window(BufferControl(self.buffer), wrap_lines=True, dont_extend_height=True),
+            ]),
+            Window(FormattedTextControl(rule), height=1),
+            ConditionalContainer(
+                Window(FormattedTextControl(self.menu_text), dont_extend_height=True),
+                filter=menu_open,
+            ),
+            ConditionalContainer(
+                Window(FormattedTextControl(session.status_line), height=1),
+                filter=~menu_open,
+            ),
+        ])
+        self.app = Application(
+            layout=Layout(body, focused_element=self.buffer),
+            key_bindings=self.bindings(menu_open),
+            style=STYLE,
+            full_screen=False,
+            erase_when_done=True,
+        )
+
+    def matches(self):
+        return command_matches(self.buffer.text)
+
+    def menu_text(self):
+        out = []
+        for i, (name, desc) in enumerate(self.matches()):
+            cls = "class:menu.current" if i == self.selected else "class:menu"
+            out.append((cls, f"  {name:<10} {desc}\n"))
+        return out
+
+    def bindings(self, menu_open):
+        kb = KeyBindings()
+
+        @kb.add("up", filter=menu_open)
+        def _(e):
+            self.selected = (self.selected - 1) % len(self.matches())
+
+        @kb.add("down", filter=menu_open)
+        def _(e):
+            self.selected = (self.selected + 1) % len(self.matches())
+
+        # Outside the menu: move between lines; on the first/last line, walk history
+        @kb.add("up", filter=~menu_open)
+        def _(e):
+            self.buffer.auto_up()
+
+        @kb.add("down", filter=~menu_open)
+        def _(e):
+            self.buffer.auto_down()
+
+        # New line: Ctrl+J, Option/Alt+Enter (arrives as Esc+Enter)
+        @kb.add("c-j")
+        @kb.add("escape", "enter")
+        def _(e):
+            self.buffer.insert_text("\n")
+
+        @kb.add("tab", filter=menu_open)
+        def _(e):
+            name = self.matches()[self.selected][0]
+            self.buffer.text = name
+            self.buffer.cursor_position = len(name)
+
+        @kb.add("enter")
+        def _(e):
+            # "\" right before the cursor + Enter -> new line (works in every terminal)
+            if self.buffer.document.text_before_cursor.endswith("\\"):
+                self.buffer.delete_before_cursor(1)
+                self.buffer.insert_text("\n")
+                return
+            matches = self.matches()
+            if matches:
+                self.buffer.text = matches[self.selected][0]
+            text = self.buffer.text
+            if text.strip():
+                self.buffer.append_to_history()
+            e.app.exit(result=text)
+
+        @kb.add("c-c")
+        def _(e):
+            if self.buffer.text:
+                self.buffer.reset()
+            else:
+                e.app.exit(exception=KeyboardInterrupt())
+
+        @kb.add("c-d")
+        def _(e):
+            if not self.buffer.text:
+                e.app.exit(exception=EOFError())
+
+        return kb
+
+    async def read(self) -> str:
+        self.buffer.reset()
+        self.selected = 0
+        return await self.app.run_async()
+
+
+def make_prompt(session: Session):
+    """Rich input box in a real terminal; plain input() when piped (scripts, tests)."""
+    if not sys.stdin.isatty():
+        return lambda: asyncio.to_thread(input, "\n> ")
+    box = InputBox(session)
+
+    async def read_line():
+        print()
+        line = await box.read()
+        if line.strip():
+            first, *rest = line.split("\n")
+            print(f"{DIM}>{RESET} {first}")
+            for extra in rest:
+                print(f"  {extra}")
+        return line
+
+    return read_line
+
+
+async def amain(args: list[str]) -> int | None:
+    try:
+        if args[:1] in (["-c"], ["--continue"]):
+            project = projects.last_project()
+            if not project:
+                raise projects.ProjectError("No previous project to continue")
+            args = args[1:]
+        elif args[:1] in (["-r"], ["--resume"]):
+            if len(args) < 2:
+                raise projects.ProjectError("Usage: lev --resume NAME")
+            project = projects.open_project(projects.find_project(args[1])["id"])
+            args = args[2:]
+        else:
+            project = projects.new_project()
+    except projects.ProjectError as e:
+        names = ", ".join(p["name"] for p in projects.list_projects()[:10]) or "none"
+        print(f"{RED}{e}{RESET}\n{DIM}Recent projects: {names}{RESET}")
+        return
+    session = Session(project, interactive=not args)
+    from . import telemetry
+    if note := telemetry.notice("en"):  # the command line is English only
+        print(f"{DIM}{note}{RESET}")
+    telemetry.upload_soon()
+    # look at the computer while the agent starts (about a second); the market and /setup use the result
+    detecting = asyncio.create_task(asyncio.to_thread(system.detect))
+    await session.start_agent()
+    try:
+        if args:
+            line = " ".join(args)
+            if line.startswith("/"):
+                await session.command(line)
+            else:
+                await session.handle(line)
+                print(f"{DIM}(${session.cost:.4f}){RESET}")
+                if session.failed:  # scripts can tell a failed request from a done one
+                    return 1
+            return
+        await session.refresh_status()
+        welcome(session)
+        try:
+            todo = await asyncio.to_thread(system.suggestions, await detecting)
+            if todo:
+                print(f"{YELLOW}开拍 found {len(todo)} thing{'s' if len(todo) > 1 else ''} on this computer it can set up "
+                      f"for you (API keys already here): /setup{RESET}")
+        except Exception:  # noqa: BLE001 — a failed check must never stop 开拍
+            pass
+        read_line = make_prompt(session)
+        while True:
+            try:
+                line = (await read_line()).strip()
+            except EOFError:
+                break
+            except KeyboardInterrupt:
+                print(f"{DIM}(press Ctrl+D or type /exit to quit){RESET}")
+                continue
+            if not line:
+                continue
+            if line.startswith("/"):
+                if not await session.command(line):
+                    break
+                continue
+            await session.handle(line)
+    finally:
+        await session.stop_agent()
+        projects.remove_if_empty(session.project)
+
+
+USAGE = """Usage:
+  lev                              start a new project and talk to 开拍
+  lev REQUEST …                    start a new project, do REQUEST once and exit (exit code 1 if it failed)
+  lev -c, --continue [REQUEST]     continue the last project
+  lev -r, --resume NAME [REQUEST]  open a project by name or id
+  lev run                          list the workflows and the last runs
+  lev run WORKFLOW [INPUT=VALUE …]  run a workflow with nobody watching; prints the result as JSON
+  lev task "WHAT TO DO" [FILE …]   hand a job to a background agent in a new project (--budget DOLLARS, default 2)
+  lev task [ID] [--stop]           list the background tasks, show one, or stop one
+  lev tutorial [ID]                install a tutorial: a ready-made project to replay and try (list: lev tutorial list)
+  lev tutorial export PROJECT OUT  pack a project as a tutorial (.zip or folder; --link FILE=URL, --no-output)
+  lev telemetry [show|on|off|send] usage data: show what is sent once a day, turn it on or off, send now
+  lev -h, --help                   show this help
+In a session, /help lists the commands. Projects are in {projects}"""
+OPTIONS = ("-c", "--continue", "-r", "--resume")
+
+
+def show_workflows() -> None:
+    from . import workflows
+
+    all_ = workflows.list_all()
+    print(f"{BOLD}Workflows{RESET} {DIM}({workflows.WORKFLOWS_DIR}){RESET}")
+    for wf in all_:
+        print(workflows.describe(wf))
+    if not all_:
+        print(f"{DIM}None yet. Make a video with 开拍, then ask it to save the way you made it as a workflow.{RESET}")
+    recs = workflows.runs(10)
+    if recs:
+        print(f"\n{BOLD}Last runs{RESET}")
+    for r in recs:
+        done = "; ".join(f"{k}: {v}" for k, v in (r.get("outputs") or {}).items())
+        print(f"  {r['id']} · {r.get('workflow')} · {r.get('status')} · ${r.get('cost_usd') or 0:.2f}"
+              + (f" · {done}" if done else f" · {r['error'][:120]}" if r.get("error") else ""))
+    print(f"{DIM}Run one: lev run WORKFLOW INPUT=VALUE … (repeat an input for several files){RESET}")
+
+
+def run_main(args: list[str]) -> None:
+    """lev run …: workflows from scripts. What the agent does goes to stderr, the result (JSON) to stdout;
+    exit 0 = done, 1 = the run failed, 2 = it couldn't start."""
+    from . import workflows
+
+    try:
+        if args and args[0] != "--id" and os.environ.get("LEV_TASK_ID"):  # it would wait for its own slot forever
+            raise workflows.WorkflowError("This is a background task: it can't run workflows. Do the job yourself.")
+        if not args:
+            show_workflows()
+            return
+        if args[0] == "--id" and len(args) == 2:  # a background run started by workflow_run (lev/workflows.py)
+            rec = asyncio.run(workflows.execute(args[1]))
+        else:
+            inputs: dict[str, list[str]] = {}
+            for a in args[1:]:
+                k, sep, v = a.partition("=")
+                if not sep or not k:
+                    raise workflows.WorkflowError(f"Inputs are INPUT=VALUE, not {a!r}.")
+                inputs.setdefault(k, []).append(v)
+            rec = workflows.queue(args[0], {k: v if len(v) > 1 else v[0] for k, v in inputs.items()}, Path.cwd())
+            rec = asyncio.run(workflows.execute(rec["id"]))
+    except workflows.WorkflowError as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(2)
+    print(json.dumps(rec, ensure_ascii=False, indent=1))
+    sys.exit(0 if rec.get("status") == "done" else 1)
+
+
+def task_main(args: list[str]) -> None:
+    """lev task …: background tasks (lev/tasks.py). Starting one returns right away; exit 2 = it couldn't start."""
+    from . import tasks
+
+    try:
+        if args[:1] == ["--run"] and len(args) == 2:  # the background process itself (tasks.start)
+            rec = asyncio.run(tasks.execute(args[1]))
+            sys.exit(0 if rec.get("status") == "done" else 1)
+        if not args:
+            recs = tasks.all_tasks(20)
+            print(f"{BOLD}Background tasks{RESET} {DIM}({tasks.TASKS_DIR}; this computer runs {machine.max_agents()} "
+                  f"at a time, LEV_MAX_AGENTS to change){RESET}")
+            for r in recs:
+                print("  " + tasks.line(r))
+            if not recs:
+                print(f"{DIM}None yet.{RESET}")
+            print(f'{DIM}Start one: lev task "what to do" [FILE …] [--budget DOLLARS] · see one: lev task ID · '
+                  f"stop one: lev task ID --stop{RESET}")
+            return
+        if tasks.is_task(args[0]):
+            if len(args) == 1:
+                print(tasks.detail(tasks.get(args[0])))
+                return
+            if args[1:] == ["--stop"]:
+                rec = tasks.stop(args[0])
+                print(f"Task {rec['id']}: {rec['status']}.")
+                return
+            raise tasks.TaskError(f"Usage: lev task {args[0]} [--stop]")
+        rest, budget = list(args), None
+        if "--budget" in rest:
+            i = rest.index("--budget")
+            try:
+                budget = float(rest[i + 1])
+            except (IndexError, ValueError):
+                raise tasks.TaskError("--budget DOLLARS, e.g. --budget 3") from None
+            del rest[i:i + 2]
+        if not rest:
+            raise tasks.TaskError('Say what to do: lev task "what to do" [FILE …]')
+        recs = tasks.queue([{"brief": rest[0], "files": rest[1:], "max_cost_usd": budget, "where": "new"}],
+                           {"kind": "human"}, Path.cwd())
+        rec = tasks.start(recs[0])
+    except tasks.TaskError as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(2)
+    print(f"Task {rec['id']} started in the background (at most ${rec['max_cost_usd']:g}), "
+          f"in a new project: {rec['project']['name']}")
+    print(f"{DIM}This computer runs {machine.max_agents()} tasks and workflow runs at a time; past that it waits. "
+          f"See it: lev task {rec['id']} · "
+          f"all tasks: lev task{RESET}")
+
+
+def tutorial_main(args: list[str]) -> None:
+    """lev tutorial [ID | PACK] · lev tutorial list · lev tutorial export PROJECT OUT [--link FILE=URL …] [--no-output]"""
+    from . import tutorial
+
+    try:
+        if args[:1] == ["list"]:
+            items = tutorial.available()
+            if not items:
+                print("No tutorials yet: a new one is on the way.")
+            for e in items:
+                size = f", downloads {e['size'] / 1e6:.0f} MB" if e.get("size") else ""
+                print(f"  {e['id']}  {e['title'].get('en', '')}{DIM}{size}{RESET}")
+            return
+        if args[:1] == ["export"]:
+            rest = args[1:]
+            links, output = {}, True
+            while "--link" in rest:
+                i = rest.index("--link")
+                k, sep, v = (rest[i + 1] if i + 1 < len(rest) else "").partition("=")
+                if not sep:
+                    raise tutorial.TutorialError("--link FILE=URL")
+                links[k] = v
+                del rest[i:i + 2]
+            if "--no-output" in rest:
+                output = False
+                rest.remove("--no-output")
+            if len(rest) != 2:
+                raise tutorial.TutorialError("Usage: lev tutorial export PROJECT OUT(.zip or folder) "
+                                             "[--link FILE=URL …] [--no-output]")
+            out = tutorial.export(rest[0], rest[1], links, output)
+            print(f"Tutorial pack: {out}\n{DIM}Edit tutorial.json inside it (titles, try, steps) before publishing.{RESET}")
+            return
+        if len(args) > 1:
+            raise tutorial.TutorialError("Usage: lev tutorial [ID | PACK.zip | PACK-FOLDER] · lev tutorial list · "
+                                         "lev tutorial export …")
+        entry = None if args and Path(args[0]).exists() else tutorial.find(args[0] if args else None)
+        if entry and entry.get("size"):
+            print(f"Downloading the tutorial footage ({entry['size'] / 1e6:.0f} MB) to {tutorial.SAMPLES_DIR} "
+                  "— only the first time.")
+
+        def progress(name: str, done: int, total: int) -> None:
+            print(f"\r  {name}: {done * 100 // total}% of {total / 1e6:.0f} MB", end="" if done < total else "\n",
+                  file=sys.stderr, flush=True)
+
+        project = tutorial.install(args[0] if args else None, "en", progress)
+    except (tutorial.TutorialError, projects.ProjectError) as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(1)
+    t = project["tutorial"]
+    print(f"{BOLD}Tutorial project ready: {project['name']}{RESET} {DIM}({project['path']}){RESET}")
+    if t.get("try", {}).get("en"):
+        print("Things to try:")
+        for line in t["try"]["en"]:
+            print(f"  • {line}")
+    print(f"{DIM}/resume shows how it was made (the conversation is in .lev/sessions); "
+          f"open it in the web app to replay it.{RESET}\n")
+    try:
+        asyncio.run(amain(["-c"]))
+    except KeyboardInterrupt:
+        print()
+
+
+def telemetry_main(args: list[str]) -> None:
+    from . import telemetry
+    cmd = args[0] if args else "show"
+    if cmd == "show" and len(args) <= 1:
+        print(json.dumps(telemetry.report(), ensure_ascii=False, indent=2))
+        sent = telemetry.settings().get("sent")
+        state = ("on, sent once a day" if telemetry.uploads() else
+                 "on, but not sent from a source checkout (LEV_TELEMETRY=1 to send)" if telemetry.enabled() else "off")
+        last = time.strftime("%Y-%m-%d %H:%M", time.localtime(sent)) if sent else "never"
+        print(f"{DIM}Usage data: {state}; last sent: {last}. This is all that is sent "
+              f"(no conversations, file names, media or keys). lev telemetry on|off|send{RESET}", file=sys.stderr)
+    elif cmd in ("on", "off") and len(args) == 1:
+        telemetry.set_enabled(cmd == "on")
+        print(f"Usage data {cmd}.")
+    elif cmd == "send" and len(args) == 1:
+        if not telemetry.uploads():
+            print("Not sent: usage data is off, or this is a source checkout (set LEV_TELEMETRY=1).", file=sys.stderr)
+            sys.exit(1)
+        ok = telemetry.upload(force=True)
+        print("Sent." if ok else "Could not send (network?). It will be tried again next start.")
+        sys.exit(0 if ok else 1)
+    else:
+        print("Usage: lev telemetry [show|on|off|send]", file=sys.stderr)
+        sys.exit(2)
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    usage = USAGE.format(projects=projects.PROJECTS_DIR)
+    if args[:1] == ["run"]:  # workflows; a request that starts with "run" needs quotes: lev "run …"
+        run_main(args[1:])
+        return
+    if args[:1] == ["task"]:  # background tasks; a request that starts with "task" needs quotes: lev "task …"
+        task_main(args[1:])
+        return
+    if args[:1] == ["telemetry"]:  # a request that starts with "telemetry" needs quotes
+        telemetry_main(args[1:])
+        return
+    if args[:1] == ["tutorial"]:  # a request that starts with "tutorial" needs quotes: lev "tutorial …"
+        tutorial_main(args[1:])
+        return
+    # options are handled before anything starts: `lev --help` must not create a project or run a (paid) turn
+    if args[:1] in (["-h"], ["--help"]):
+        print(usage)
+        return
+    if args and re.fullmatch(r"--?[A-Za-z][\w-]*", args[0]) and args[0] not in OPTIONS:  # "-快一点" is a request
+        print(f"{RED}Unknown option: {args[0]}{RESET}\n{usage}", file=sys.stderr)
+        sys.exit(2)
+    try:
+        code = asyncio.run(amain(args))
+    except KeyboardInterrupt:
+        print()
+        return
+    if code:
+        sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

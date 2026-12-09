@@ -1,0 +1,68 @@
+/* ---- colour themes (Theme.tsx sets html[data-theme] on every page). "night" is the default in style.css :root.
+   The top bar is the accent colour (--bar) with white text; the screening room on the home page stays dark. Each theme sets the surfaces
+   (night = page, night-2 = panels and cards, night-3 = chips), the text (ink strongest → faint), the accent
+   (blue = buttons and the user's bubbles, blue-ink = highlight borders) and the derived ones. ---- */
+html[data-theme="black"] {
+  --night: #0b0b0c; --night-2: #161618; --night-3: #232326; --night-line: #333337;
+  --night-ink: #c9c9ce; --night-faint: #8f8f96; --night-prose: #e6e6e9; --ink: #fff;
+  --blue: #d0172a; --blue-deep: #a01020; --blue-ink: #ededf0; --blue-line: rgb(237 237 240 / .3); --accent-hover: #e3283b;
+  --pick: #ededf0; --pick-ink: #0b0b0c; --bar: #1a1a1d;
+  --glass: rgb(22 22 24 / .9); --glass-2: rgb(11 11 12 / .92); --scrim: rgb(0 0 0 / .7); --dots: rgb(140 140 150 / .18);
+}
+
+html[data-theme="day"], html[data-theme="paper"], html[data-theme="mint"], html[data-theme="fog"] {
+  --on-accent: #fff; --pick-ink: #fff; --bad: #b3121f; --good: #12803f; --warn: #865800;
+  --glass: rgb(255 255 255 / .9); --glass-2: rgb(255 255 255 / .95);
+  color-scheme: light;
+}
+html[data-theme="day"] {
+  --night: #f3f5fa; --night-2: #fff; --night-3: #e4e8f3; --night-line: #c8cfe3;
+  --night-ink: #3b4468; --night-faint: #5b6488; --night-prose: #1d2445; --ink: #0b1030;
+  --blue: #1534d1; --blue-deep: #0e249c; --blue-ink: #1534d1; --blue-line: rgb(21 52 209 / .3); --accent-hover: #0e249c;
+  --pick: #1534d1; --hover: rgb(11 16 48 / .05); --hover-2: rgb(11 16 48 / .09);
+  --shadow: rgb(23 32 80 / .22); --scrim: rgb(15 20 45 / .45); --dots: rgb(60 72 120 / .2);
+}
+html[data-theme="paper"] {
+  --night: #f5efe4; --night-2: #fffcf6; --night-3: #ebe2d1; --night-line: #d8cbb5;
+  --night-ink: #4f4236; --night-faint: #6b5a48; --night-prose: #2e251c; --ink: #1f1812;
+  --blue: #a8431c; --blue-deep: #84330f; --blue-ink: #a8431c; --blue-line: rgb(168 67 28 / .3); --accent-hover: #8a3714;
+  --pick: #a8431c; --hover: rgb(60 40 20 / .06); --hover-2: rgb(60 40 20 / .1);
+  --shadow: rgb(70 45 20 / .2); --scrim: rgb(40 28 16 / .45); --dots: rgb(110 85 55 / .22);
+}
+html[data-theme="mint"] {
+  --night: #eef5f3; --night-2: #fff; --night-3: #dcebe6; --night-line: #c2d8d1;
+  --night-ink: #35524b; --night-faint: #52706a; --night-prose: #183530; --ink: #0c241f;
+  --blue: #0b7564; --blue-deep: #075a4c; --blue-ink: #0b7564; --blue-line: rgb(11 117 100 / .3); --accent-hover: #075a4c;
+  --pick: #0b7564; --hover: rgb(10 50 40 / .05); --hover-2: rgb(10 50 40 / .09);
+  --shadow: rgb(10 50 40 / .2); --scrim: rgb(8 30 25 / .45); --dots: rgb(40 90 80 / .2);
+}
+html[data-theme="fog"] {
+  --night: #f2f2f3; --night-2: #fff; --night-3: #e4e4e7; --night-line: #d0d0d5;
+  --night-ink: #3f3f46; --night-faint: #5f5f68; --night-prose: #222226; --ink: #111113;
+  --blue: #18181b; --blue-deep: #000; --blue-ink: #18181b; --blue-line: rgb(24 24 27 / .25); --accent-hover: #3a3a40;
+  --pick: #18181b; --hover: rgb(0 0 0 / .05); --hover-2: rgb(0 0 0 / .09);
+  --shadow: rgb(0 0 0 / .18); --scrim: rgb(0 0 0 / .4); --dots: rgb(0 0 0 / .16);
+}
+
+/* the picker in the workspace toolbar */
+.theme { position: relative; flex: none; }
+.theme-btn {
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: var(--r);
+  border: 1px solid var(--night-line); background: none;
+}
+.theme-btn:hover, .theme-btn[aria-expanded="true"] { border-color: var(--blue-ink); }
+.sw { position: relative; display: inline-block; flex: none; width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(128 128 128 / .5); }
+.sw i { position: absolute; right: -2px; bottom: -2px; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--night-2); }
+.theme-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; width: 210px; padding: 6px;
+  background: var(--night-2); border: 1px solid var(--night-line); border-radius: var(--r-card);
+  box-shadow: 0 16px 40px -16px var(--shadow);
+}
+.theme-menu h3 { font-size: 12px; color: var(--night-faint); padding: 8px 10px 2px; }
+.theme-menu button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px;
+  border: 0; border-radius: var(--r); background: none; color: var(--night-ink); font-size: 14px; text-align: left;
+}
+.theme-menu button:hover { background: var(--hover); color: var(--ink); }
+.theme-menu button[aria-checked="true"] { color: var(--ink); font-weight: 700; }
+.theme-menu button[aria-checked="true"]::after { content: "✓"; margin-left: auto; }

@@ -1,0 +1,400 @@
+{
+  "name": "kaipai",
+  "owner": {
+    "name": "Kaipai"
+  },
+  "metadata": {
+    "description": "Plugins picked and tested for Kaipai. Format: Claude Code marketplace.json. Kaipai extension: an entry with mcpServers and no source is installed as-is (the entry becomes plugin.json); metadata.lev.setup lists commands run in the plugin folder when installing."
+  },
+  "plugins": [
+    {
+      "name": "playwright",
+      "version": "0.0.86",
+      "description": "A real (headless) browser: open pages, click, fill forms, take screenshots.",
+      "category": "browser",
+      "homepage": "https://github.com/microsoft/playwright-mcp",
+      "mcpServers": {
+        "playwright": {
+          "type": "stdio",
+          "command": "npx",
+          "args": [
+            "-y",
+            "@playwright/mcp@0.0.86",
+            "--browser",
+            "chromium",
+            "--headless",
+            "--isolated",
+            "--no-sandbox",
+            "--viewport-size",
+            "1280x720"
+          ]
+        }
+      },
+      "metadata": {
+        "lev": {
+          "type": "capability",
+          "requires": [
+            "npx"
+          ],
+          "setup": [
+            [
+              "npx",
+              "-y",
+              "playwright@1.66.0-alpha-2026-11-18",
+              "install",
+              "chromium"
+            ],
+            [
+              "npx",
+              "-y",
+              "@playwright/mcp@0.0.86",
+              "--help"
+            ]
+          ],
+          "i18n": {
+            "en": {
+              "name": "Browser",
+              "description": "Open web pages in a real browser, click around and take screenshots — for screen recordings, product demos and collecting information."
+            },
+            "zh": {
+              "name": "浏览器",
+              "description": "用真浏览器打开网页、点击、截图，适合做网页录屏、产品演示和收集资料。"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "elevenlabs",
+      "version": "0.12.2",
+      "description": "ElevenLabs: text to speech, speech to text, voice cloning and sound effects.",
+      "category": "audio",
+      "homepage": "https://github.com/elevenlabs/elevenlabs-mcp",
+      "mcpServers": {
+        "elevenlabs": {
+          "type": "stdio",
+          "command": "${CLAUDE_PLUGIN_ROOT}/.venv/bin/elevenlabs-mcp",
+          "env": {
+            "ELEVENLABS_API_KEY": "${ELEVENLABS_API_KEY}",
+            "ELEVENLABS_MCP_BASE_PATH": "."
+          }
+        }
+      },
+      "metadata": {
+        "lev": {
+          "type": "capability",
+          "requires": [
+            "python3"
+          ],
+          "setup": [
+            [
+              "python3",
+              "-m",
+              "venv",
+              ".venv"
+            ],
+            [
+              ".venv/bin/pip",
+              "install",
+              "-q",
+              "elevenlabs-mcp==0.12.2"
+            ]
+          ],
+          "env": [
+            {
+              "name": "ELEVENLABS_API_KEY",
+              "url": "https://elevenlabs.io/app/settings/api-keys",
+              "i18n": {
+                "en": "ElevenLabs API key",
+                "zh": "ElevenLabs 的 API Key"
+              }
+            }
+          ],
+          "i18n": {
+            "en": {
+              "name": "ElevenLabs voice",
+              "description": "Voice-over in many languages, transcription for subtitles, voice cloning and sound effects. Paid by usage, with a free monthly allowance."
+            },
+            "zh": {
+              "name": "ElevenLabs 配音",
+              "description": "多语言配音、语音转文字（做字幕）、声音克隆、音效。按量付费，每月有免费额度。"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "kokoro",
+      "version": "0.1.0",
+      "description": "Voice-over on this computer with Kokoro: 100 Chinese voices + 3 English, Chinese and English mixed; free, no key, works offline.",
+      "category": "audio",
+      "homepage": "https://github.com/k2-fsa/sherpa-onnx",
+      "mcpServers": {
+        "kokoro": {
+          "type": "stdio",
+          "command": "${CLAUDE_PLUGIN_ROOT}/.venv/bin/python",
+          "args": [
+            "${LEV_PLUGINS}/market/local_voice/server.py",
+            "--engine",
+            "kokoro"
+          ]
+        }
+      },
+      "metadata": {
+        "lev": {
+          "type": "capability",
+          "tools": [
+            {
+              "name": "kokoro_speak",
+              "side_effect": "write"
+            }
+          ],
+          "requires": [
+            "python3"
+          ],
+          "machine": {
+            "os": [
+              "linux",
+              "macos"
+            ],
+            "arch": [
+              "x86_64",
+              "amd64",
+              "aarch64",
+              "arm64"
+            ],
+            "ram_mb": 2048,
+            "disk_mb": 1500
+          },
+          "setup": [
+            [
+              "python3",
+              "-m",
+              "venv",
+              ".venv"
+            ],
+            [
+              ".venv/bin/pip",
+              "install",
+              "-q",
+              "sherpa-onnx==1.13.8",
+              "mcp==2.3.0",
+              "numpy"
+            ],
+            [
+              ".venv/bin/python",
+              "${LEV_PLUGINS}/market/local_voice/server.py",
+              "--download",
+              "kokoro"
+            ]
+          ],
+          "i18n": {
+            "en": {
+              "name": "Local voice-over: Kokoro",
+              "description": "Voice-over on this computer: 100 Chinese voices (55 female, 45 male) and 3 English, reads Chinese and English mixed in one sentence. Free, no key, nothing leaves your computer. About as fast as real time on a 4-core CPU. Downloads about 470 MB."
+            },
+            "zh": {
+              "name": "本地配音 Kokoro",
+              "description": "在这台电脑上配音：100 个中文音色（女声 55、男声 45）和 3 个英文音色，一句话里中英混读也行。免费、不用 Key、内容不出电脑。4 核 CPU 上念多长大约就要多久。安装要下载约 470 MB。"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "piper",
+      "version": "0.1.0",
+      "description": "Voice-over on this computer with Piper: one Chinese and one English voice, very fast and light; free, no key, works offline.",
+      "category": "audio",
+      "homepage": "https://github.com/k2-fsa/sherpa-onnx",
+      "mcpServers": {
+        "piper": {
+          "type": "stdio",
+          "command": "${CLAUDE_PLUGIN_ROOT}/.venv/bin/python",
+          "args": [
+            "${LEV_PLUGINS}/market/local_voice/server.py",
+            "--engine",
+            "piper"
+          ]
+        }
+      },
+      "metadata": {
+        "lev": {
+          "type": "capability",
+          "tools": [
+            {
+              "name": "piper_speak",
+              "side_effect": "write"
+            }
+          ],
+          "requires": [
+            "python3"
+          ],
+          "machine": {
+            "os": [
+              "linux",
+              "macos"
+            ],
+            "arch": [
+              "x86_64",
+              "amd64",
+              "aarch64",
+              "arm64"
+            ],
+            "ram_mb": 1024,
+            "disk_mb": 800
+          },
+          "setup": [
+            [
+              "python3",
+              "-m",
+              "venv",
+              ".venv"
+            ],
+            [
+              ".venv/bin/pip",
+              "install",
+              "-q",
+              "sherpa-onnx==1.13.8",
+              "mcp==2.3.0",
+              "numpy"
+            ],
+            [
+              ".venv/bin/python",
+              "${LEV_PLUGINS}/market/local_voice/server.py",
+              "--download",
+              "piper"
+            ]
+          ],
+          "i18n": {
+            "en": {
+              "name": "Local voice-over: Piper",
+              "description": "Very fast, light voice-over on this computer (about 10x faster than real time): one Mandarin female voice and one American English male voice; plainer sound than Kokoro. Free, no key, nothing leaves your computer. Downloads about 240 MB. The Chinese voice's training data has no stated license: check before commercial use."
+            },
+            "zh": {
+              "name": "本地配音 Piper",
+              "description": "在这台电脑上配音，又快又省资源（比实际时长快约 10 倍）：一个普通话女声、一个美式英语男声，声音比 Kokoro 朴素。免费、不用 Key、内容不出电脑。安装要下载约 240 MB。中文音色的训练数据没写明许可，商用前请自行确认。"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "remotion",
+      "version": "0.3.0",
+      "description": "Motion graphics with Remotion, rendered on this computer: opening titles, name straps, ending cards, 3D title text, 3D logos, 3D product showcases and 3D charts, or a custom animation the agent writes. Remotion is free for individuals and companies of up to 3 people.",
+      "category": "video",
+      "homepage": "https://www.remotion.dev",
+      "mcpServers": {
+        "remotion": {
+          "type": "stdio",
+          "command": "${LEV_PYTHON}",
+          "args": [
+            "${LEV_PLUGINS}/market/remotion/server.py"
+          ],
+          "timeout": 3600000
+        }
+      },
+      "metadata": {
+        "lev": {
+          "type": "capability",
+          "tools": [
+            {
+              "name": "remotion_templates",
+              "side_effect": "read"
+            },
+            {
+              "name": "remotion_still",
+              "side_effect": "write"
+            },
+            {
+              "name": "remotion_template_save",
+              "side_effect": "write"
+            }
+          ],
+          "requires": [
+            "node",
+            "npm"
+          ],
+          "machine": {
+            "ram_mb": 2048,
+            "disk_mb": 800
+          },
+          "setup": [
+            [
+              "node",
+              "${LEV_PLUGINS}/market/remotion/render.mjs",
+              "--root",
+              "${CLAUDE_PLUGIN_ROOT}",
+              "--setup"
+            ]
+          ],
+          "render": [
+            "node",
+            "${LEV_PLUGINS}/market/remotion/render.mjs",
+            "--root",
+            "${CLAUDE_PLUGIN_ROOT}"
+          ],
+          "i18n": {
+            "en": {
+              "name": "Motion graphics: Remotion",
+              "description": "Animated opening titles, name straps, ending cards, 3D title text, 3D logos, 3D product showcases and 3D charts in your cuts, rendered on this computer (3D is quick with a graphics card, slower on a server without one); the agent can also write a custom animation when no template fits. Needs Node.js; downloads about 330 MB (Remotion and the headless browser it renders with). Remotion License: free for individuals and companies of up to 3 people, larger companies need a company license (remotion.dev/license)."
+            },
+            "zh": {
+              "name": "动效 Remotion",
+              "description": "在剪辑里加动态片头、姓名条、片尾、3D 立体字、3D Logo、3D 产品展示台和 3D 数据图，在这台电脑上渲染（3D 有显卡时快，没有显卡的服务器上会慢一些）；没有合适的模板时，智能体也能自己写一段动画。需要 Node.js；安装要下载约 330 MB（Remotion 和它用来渲染的无头浏览器）。Remotion 的许可：个人和 3 人以内的公司免费，更大的公司要买公司授权（remotion.dev/license）。"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "codex",
+      "version": "0.1.0",
+      "description": "AI images made by the Codex CLI on this computer, with its built-in image generation on the ChatGPT plan Codex is logged in with: no key, nothing billed here.",
+      "category": "image",
+      "homepage": "https://github.com/openai/codex",
+      "mcpServers": {
+        "codex": {
+          "type": "stdio",
+          "command": "${LEV_PYTHON}",
+          "args": [
+            "${LEV_PLUGINS}/market/codex/server.py"
+          ],
+          "timeout": 3600000
+        }
+      },
+      "metadata": {
+        "lev": {
+          "type": "capability",
+          "tools": [
+            {
+              "name": "codex_image",
+              "side_effect": "write"
+            }
+          ],
+          "requires": [
+            "codex"
+          ],
+          "setup": [
+            [
+              "codex",
+              "login",
+              "status"
+            ]
+          ],
+          "i18n": {
+            "en": {
+              "name": "AI images: Codex",
+              "description": "Images for your videos made by Codex on this computer: photos, illustrations, covers and title cards with readable text, characters kept the same with reference images. Uses the ChatGPT plan Codex is logged in with, so nothing is billed here; about a minute per image, three at a time. Needs the Codex CLI, logged in (codex login)."
+            },
+            "zh": {
+              "name": "Codex 生图",
+              "description": "用这台电脑上的 Codex 给视频生成图片：照片、插画、带清楚文字的封面和标题卡，可以用参考图让人物前后一致。用的是 Codex 登录的 ChatGPT 套餐，开拍这边不花钱；一张约 1 分钟，一次同时做 3 张。需要装好 Codex 命令行并登录（codex login）。"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

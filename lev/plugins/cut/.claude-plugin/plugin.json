@@ -1,0 +1,27 @@
+{
+  "name": "cut",
+  "version": "0.1.0",
+  "description": "Cut with an edit list (lev.cut@1): every version is saved with a quick preview; export the final video when the user is happy.",
+  "mcpServers": {
+    "cut": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.cut.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "cut_read", "side_effect": "read" },
+        { "name": "cut_propose", "side_effect": "write" },
+        { "name": "cut_edit", "side_effect": "write" },
+        { "name": "cut_export", "side_effect": "write" }
+      ],
+      "i18n": {
+        "en": { "name": "Cutting desk", "description": "Cut from an edit list: each change is saved as a new version with a quick preview, and the final video is exported when you're happy." },
+        "zh": { "name": "剪辑台", "description": "按剪辑单剪片：每改一次存一个新版本并出小样，满意了再导出成片。" }
+      }
+    }
+  }
+}

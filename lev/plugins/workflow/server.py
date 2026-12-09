@@ -1,0 +1,270 @@
+"""Workflows plugin (MCP server): the agent makes, changes and runs workflows (lev/workflows.py), and hands jobs
+to background agents (lev/tasks.py: task_start / task_status / task_stop).
+
+A built-in general plugin: workflows and tasks work the same for every kind of video. The project folder is the
+working directory (开拍 starts the agent there); in a workflow run or a background task, .lev/run.json is there too.
+"""
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+
+from lev import machine
+from lev import tasks as T
+from lev import workflows as W
+
+mcp = MCPServer("workflow")
+
+
+def _not_in_run(what: str) -> None:
+    if W.run_state(Path.cwd()) or os.environ.get("LEV_TASK_ID"):
+        raise ToolError(f"This is a workflow run or a background task: {what} isn't possible here. Do the job, then "
+                        "call workflow_done (or workflow_fail).")
+
+
+def _how_to_run(wf: dict) -> str:
+    args = " ".join(f"{x['name']}=…" for x in wf["inputs"] if x["required"])
+    return f'Run it: workflow_run, or from a script: lev run "{wf["name"]}" {args}'.rstrip()
+
+
+@mcp.tool(structured_output=False)
+async def workflow_save(workflow: dict[str, Any] | str) -> str:
+    """Save a workflow: a way of making videos that 开拍 can repeat on new material by itself, in the background,
+    with nobody watching (workflow_run; `lev run` from scripts). The same name replaces it (the old version is kept).
+    Make it together with the user, and never save one they haven't agreed to:
+    1. Talk it through first. A run can't ask anyone, so ask the user (a few questions at a time, in plain words)
+       until everything a run will have to decide is settled: what changes each run (inputs) and what stays the
+       same; how to handle the unusual cases (e.g. no speech, several takes, a clip that's too long or too short);
+       what to deliver (outputs); the spending limit per run. Usually it starts from something just made in this
+       conversation: reuse its settings and the user's corrections.
+    2. Show the draft in plain words (not JSON) and save only after the user agrees.
+    The workflow (write it in the user's language):
+    - name: a few words; description: one line on what it makes.
+    - inputs: [{"name": "video", "kind": "video"|"audio"|"image"|"media"|"file"|"text", "required": true,
+      "many": false, "about": "…"}], what is given each run. Files are put into media/ of the run's own project.
+    - steps: the method, for an agent that has never seen this conversation and can't ask anyone: what to do in
+      order and with which tools, every setting and preference the user gave (aspect, look, captions, music, pauses
+      …), how to handle the unusual cases, how to name the results. Refer to inputs by name.
+    - outputs: [{"name": "video", "kind": "video"|"audio"|"image"|"file"|"text", "about": "…"}], what a run must
+      deliver; files go in output/ (videos with cut_export).
+    - assets: files in media/ that every run uses (a logo, an intro, music); they are copied into the workflow.
+    - plugins: the plugins the steps use, e.g. ["speech", "talk"]; max_cost_usd: spending limit per run (default
+      2; a talking-head cut costs about 0.2 to 0.5)."""
+    _not_in_run("saving a workflow")
+    try:
+        wf = W.save(workflow, Path.cwd(), project=Path.cwd().name)
+    except W.WorkflowError as e:
+        raise ToolError(str(e)) from None
+    return f"Saved.\n{W.describe(wf)}\n{_how_to_run(wf)}"
+
+
+@mcp.tool(structured_output=False)
+async def workflow_list(name: str | None = None) -> str:
+    """The saved workflows (one line each), or one workflow in full (name: …) to read or change it."""
+    if name:
+        try:
+            return json.dumps(W.load(name), ensure_ascii=False, indent=1)
+        except W.WorkflowError as e:
+            raise ToolError(str(e)) from None
+    all_ = W.list_all()
+    return "\n".join(W.describe(wf) for wf in all_) if all_ else "No workflows yet."
+
+
+@mcp.tool(structured_output=False)
+async def workflow_delete(name: str) -> str:
+    """Delete a workflow. Only when the user asked for it."""
+    _not_in_run("deleting a workflow")
+    try:
+        gone = W.delete(name)
+    except W.WorkflowError as e:
+        raise ToolError(str(e)) from None
+    return f"Deleted {gone!r} (kept in {W.WORKFLOWS_DIR / '.deleted'} in case it's wanted back)."
+
+
+@mcp.tool(structured_output=False)
+async def workflow_run(name: str, runs: list[dict[str, Any]]) -> str:
+    """Run a workflow on new material in the background, once per item of runs. Each item maps the workflow's input
+    names to values: a file (in this project's media/, or a full path), a list of files for inputs that take
+    several, text for text inputs. Each run makes its own project; runs share this computer with background tasks
+    (as many at once as it can take, the others wait) and each stops at the workflow's spending limit. This returns right away, and nobody is told when the
+    runs end: tell the user how many started and what each may cost at most, and that you'll check on them when they
+    ask (workflow_runs). Only when the user asked for it."""
+    _not_in_run("starting runs")
+    if not runs:
+        raise ToolError("runs is empty: give one {input name: value} per run.")
+    if len(runs) > W.MAX_RUNS:
+        raise ToolError(f"At most {W.MAX_RUNS} runs at once.")
+    try:
+        wf = W.load(name)
+        for i, item in enumerate(runs):  # all checked before any starts
+            try:
+                W.resolve_inputs(wf, item, Path.cwd())
+            except W.WorkflowError as e:
+                raise W.WorkflowError(f"runs[{i}]: {e}") from None
+        recs = [W.queue(wf["name"], item, Path.cwd()) for item in runs]
+    except W.WorkflowError as e:
+        raise ToolError(str(e)) from None
+    for rec in recs:
+        W.start(rec)
+    return (f"Started {len(recs)} run(s) of {wf['name']!r} in the background, one after another, at most "
+            f"${wf['max_cost_usd']:g} each: " + ", ".join(r["id"] for r in recs))
+
+
+def _line(rec: dict) -> str:
+    s = f"{rec['id']} · {rec.get('workflow')} · {rec.get('status')} · ${rec.get('cost_usd') or 0:.2f}"
+    if rec.get("status") == "done":
+        s += " · " + "; ".join(f"{k}: {v}" for k, v in (rec.get("outputs") or {}).items())
+    elif rec.get("error"):
+        s += " · " + rec["error"][:200]
+    return s
+
+
+@mcp.tool(structured_output=False)
+async def workflow_runs(run: str | None = None, last: int = 10) -> str:
+    """How the workflow runs are going: the last ones (one line each), or one run in full (run: its id) with its
+    project (open its files to see what happened) and, when it failed, the end of its log."""
+    if run:
+        try:
+            rec = W.get(run)
+        except W.WorkflowError as e:
+            raise ToolError(str(e)) from None
+        out = json.dumps(rec, ensure_ascii=False, indent=1)
+        if rec.get("status") == "failed":
+            try:
+                tail = Path(rec.get("log") or "").read_text(encoding="utf-8", errors="replace").splitlines()[-15:]
+            except OSError:
+                tail = []
+            if tail:
+                out += "\nEnd of the log:\n" + "\n".join(tail)
+        return out
+    recs = W.runs(min(max(1, last), 50))
+    return "\n".join(_line(r) for r in recs) if recs else "No runs yet."
+
+
+@mcp.tool(structured_output=False)
+async def task_start(tasks: list[dict[str, Any]]) -> str:
+    """Hand jobs to background agents (agents like you, working with nobody watching). Split only what can be
+    done at the same time without affecting each other; the cut itself (which shots, in what order, where to cut,
+    the rhythm) stays with one agent. Most jobs need no split: do them yourself. Three uses:
+    1. Parts for the video you are making (where "here", deliver "part"); at most 3 helpers at a time:
+       - looking through footage when there is a lot (more than 5 files or 10 minutes in all): give each helper
+         some files; it returns a .md list of good moments with times;
+       - a part that takes several tries: a title animation, music, generated shots, a cover image. Anything one
+         tool call makes (one image, one voice-over), make yourself.
+       Then task_wait for them, use their files (in media/parts/…) in your cut, export, write the publishing copy.
+    2. Several videos from this project's material at once (where "here", deliver "video"): versions, lengths,
+       formats, one per clip. Each agent makes one and exports it into output/; its cut versions are its own.
+       Afterwards you write the publishing copy for each finished video.
+    3. Unrelated jobs, each in a new project (where "new").
+    Each item: {"brief": what to do, for an agent that has never seen this conversation (the goal, which files,
+    length, aspect, look, captions, music, what to deliver), "where": "here" (default) or "new", "deliver": "video"
+    (default) or "part", "files": [files to use: in this project or full paths], "title": a few words,
+    "max_cost_usd": spending limit (default 2, at most 20)}. At most 10 at once. How many work at the same time
+    depends on this computer (the result says; the others wait). This returns right away; nobody is told when a task ends: wait with task_wait when you
+    need the results now, or tell the user how many started and what each may cost at most. A background task can't
+    start other tasks."""
+    _not_in_run("starting background tasks")
+    try:
+        recs = T.queue(tasks, {"kind": "agent", "project": Path.cwd().name}, Path.cwd())
+        recs = [T.start(r) for r in recs]
+    except T.TaskError as e:
+        raise ToolError(str(e)) from None
+    n = machine.max_agents()
+    return (f"Started {len(recs)} background task(s) (this computer runs {n} at a time"
+            + ("" if len(recs) <= n else ", the others wait") + "):\n"
+            + "\n".join(f"{r['id']} · {r['title']} · {r['deliver']} · at most ${r['max_cost_usd']:g}"
+                        + (f" · files go in {r['parts_dir']}/" if r.get("parts_dir") else "")
+                        + ("" if r["where"] == "here" else f" · new project {r['project']['name']}")
+                        for r in recs))
+
+
+@mcp.tool(structured_output=False)
+async def task_wait(tasks: list[str] | None = None, max_wait_s: int = 240) -> str:
+    """Wait for background tasks to end (default: every task started from this project that hasn't ended), up to
+    max_wait_s seconds (at most 300). Returns how each stands; call it again while some are still running. Tell the
+    user briefly what you're waiting for before the first call."""
+    try:
+        ids = list(tasks or [])
+        if not ids:
+            here = Path.cwd().name
+            ids = [r["id"] for r in T.all_tasks(200) if r.get("status") in ("queued", "running")
+                   and here in ((r.get("by") or {}).get("project"), (r.get("project") or {}).get("id"))]
+        if not ids:
+            return "No background tasks are waiting or running here."
+        recs = await T.wait(ids, min(max(10, max_wait_s), 300))
+    except T.TaskError as e:
+        raise ToolError(str(e)) from None
+    left = sum(r.get("status") in ("queued", "running") for r in recs)
+    head = f"{left} still waiting or running; call task_wait again." if left else "All ended."
+    if not left and any(r.get("status") == "done" and r.get("deliver", "video") == "video" for r in recs):
+        head += (" For each finished video, write its publishing copy in the user's language (a title, a short "
+                 "description, a few tags) into output/ as a .md file with the same name as the video, then tell "
+                 "the user briefly.")
+    return head + "\n" + "\n".join(T.line(r) + (f"\n  notes: {r['notes'][:600]}" if r.get("notes") else "")
+                                    for r in recs)
+
+
+@mcp.tool(structured_output=False)
+async def task_status(task: str = "", last: int = 10) -> str:
+    """How the background tasks are going: the ones started from or working in this project (one line each: id ·
+    status · cost · title · results or error), or one in full (task: its id) with its brief, results, notes and,
+    while it runs or when it failed, the end of its log."""
+    try:
+        if task:
+            return T.detail(T.get(task))
+        here = Path.cwd().name
+        recs = [r for r in T.all_tasks(200)
+                if here in ((r.get("by") or {}).get("project"), (r.get("project") or {}).get("id"))]
+        recs = recs[: min(max(1, last), 50)] or T.all_tasks(min(max(1, last), 50))
+    except T.TaskError as e:
+        raise ToolError(str(e)) from None
+    return "\n".join(T.line(r) for r in recs) if recs else "No background tasks yet."
+
+
+@mcp.tool(structured_output=False)
+async def task_stop(task: str) -> str:
+    """Stop a background task that is waiting or running (its agent stops; what it made so far stays in its
+    project). Only when the user asked for it, or a task you started is clearly going wrong."""
+    try:
+        rec = T.stop(task)
+    except T.TaskError as e:
+        raise ToolError(str(e)) from None
+    return f"Task {rec['id']}: {rec['status']}."
+
+
+@mcp.tool(structured_output=False)
+async def workflow_done(outputs: dict[str, Any], notes: str = "") -> str:
+    """Only in a workflow run or a background task: deliver the outputs and end it. outputs maps each output name
+    (of the workflow; for a task: "result") to its files (in output/; a task making a part: in its media/parts/
+    folder) or the text for text outputs.
+    notes: what the user should know, e.g. where the steps didn't cover something and what you chose."""
+    try:
+        if os.environ.get("LEV_TASK_ID"):  # a background task
+            T.finish(os.environ["LEV_TASK_ID"], outputs, notes)
+        else:
+            W.finish(Path.cwd(), outputs, notes)
+    except (W.WorkflowError, T.TaskError) as e:
+        raise ToolError(str(e)) from None
+    return "Delivered. It is done: stop here."
+
+
+@mcp.tool(structured_output=False)
+async def workflow_fail(reason: str) -> str:
+    """Only in a workflow run or a background task: end it because the job can't be done (an input is unusable, a
+    tool keeps failing). reason: what's wrong and what would fix it, for the user."""
+    try:
+        if os.environ.get("LEV_TASK_ID"):
+            T.fail(os.environ["LEV_TASK_ID"], reason)
+        else:
+            W.fail(Path.cwd(), reason)
+    except (W.WorkflowError, T.TaskError) as e:
+        raise ToolError(str(e)) from None
+    return "Recorded. It has failed: stop here."
+
+
+if __name__ == "__main__":
+    mcp.run()

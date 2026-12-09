@@ -1,0 +1,30 @@
+[project]
+name = "lev"
+version = "0.1.0"
+description = "开拍 (Kaipai) v2: an AI agent for automated video editing and creation"
+requires-python = ">=3.10"
+dependencies = [
+    "claude-agent-sdk",
+    "litellm",
+    "mcp>=2",
+    "prompt_toolkit>=3",
+    "fastapi",
+    "uvicorn",
+    "websockets",
+    "faster-whisper>=1.1",  # 语音转文字（lev/transcript.py），CPU 上跑，MIT 许可
+    "pypdf>=5",  # 核心 B 的 Read 读 PDF 文字（lev/core/litellm_loop.py），纯 Python，BSD 许可
+]
+
+[project.scripts]
+lev = "lev.cli:main"
+lev-web = "lev.server.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["lev*"]
+
+[tool.setuptools.package-data]
+lev = ["prompts/*.md", "plugins/*/.claude-plugin/plugin.json", "plugins/marketplace.json", "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/templates/*.tsx", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]

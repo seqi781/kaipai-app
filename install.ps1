@@ -1,5 +1,5 @@
 # 开拍 Kaipai — 一步安装 / one-step install (Windows 10 / 11)
-#   powershell -c "irm https://raw.githubusercontent.com/seqi781/kaipai-app/main/install.ps1 | iex"
+#   powershell -c "irm https://raw.githubusercontent.com/seqi781/kaipai-app/master/install.ps1 | iex"
 # 下载最新版、装好（只给当前用户装，不要管理员）、打开。再运行一次 = 升级；项目和设置（%USERPROFILE%\lev）不受影响。
 # Downloads the latest version, installs it for this user (no admin) and opens it. Run again to upgrade.
 # $env:KAIPAI_NO_OPEN = 1: install only, don't open (the npm package uses this).

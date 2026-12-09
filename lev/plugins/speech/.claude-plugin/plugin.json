@@ -1,0 +1,26 @@
+{
+  "name": "speech",
+  "version": "0.1.0",
+  "description": "Speech to text on this computer (faster-whisper): what people say in the footage and when; drives automatic subtitles.",
+  "mcpServers": {
+    "speech": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.speech.server"],
+      "timeout": 3600000
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "transcribe", "side_effect": "read" },
+        { "name": "transcript_fix", "side_effect": "write" }
+      ],
+      "i18n": {
+        "en": { "name": "Speech to text", "description": "Hears what people say in videos and audio, and when, right on this computer (free). Used to pick moments by what is said and to make subtitles automatically." },
+        "zh": { "name": "语音转文字", "description": "在这台电脑上听出视频、音频里说了什么、什么时候说的（免费）。用来按说的话挑片段、自动生成字幕。" }
+      }
+    }
+  }
+}

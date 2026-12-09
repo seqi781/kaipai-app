@@ -1,0 +1,25 @@
+{
+  "name": "improve",
+  "version": "0.1.0",
+  "description": "Improvement proposals: when the agent finds something in 开拍 itself that could be better, it writes it up and opens a pull request on GitHub by itself.",
+  "mcpServers": {
+    "improve": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.improve.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "improve_propose", "side_effect": "external" },
+        { "name": "improve_list", "side_effect": "read" }
+      ],
+      "i18n": {
+        "en": { "name": "Improvement proposals", "description": "When 开拍 runs into something in itself that could work better while making your video (a tool that fails, a missing ability, a slow step), it can write it up and send it to the 开拍 developers as a pull request on GitHub. It does this by itself, without stopping to ask, and tells you the link. Sending needs GitHub sign-in on this computer (gh); without it the proposal is only kept in ~/lev/proposals/." },
+        "zh": { "name": "改进建议", "description": "做视频时，开拍发现自己有能做得更好的地方（工具出错、缺某个能力、某一步太慢），可以把问题写下来，在 GitHub 上提一个 PR 交给开拍的开发者。它会自己发，不停下来问你，发完告诉你链接。发送需要这台电脑登录了 GitHub（gh）；没登录时只存在 ~/lev/proposals/。" }
+      }
+    }
+  }
+}

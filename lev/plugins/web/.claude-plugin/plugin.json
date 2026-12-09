@@ -1,0 +1,27 @@
+{
+  "name": "web",
+  "version": "0.1.0",
+  "description": "Find and read material on the web: public-domain stories on Wikisource, facts on Wikipedia, news from publishers' RSS feeds, any page as text, and usable files downloaded into media/.",
+  "mcpServers": {
+    "web": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.web.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "wiki_search", "side_effect": "read" },
+        { "name": "web_read", "side_effect": "read" },
+        { "name": "news_feed", "side_effect": "read" },
+        { "name": "web_download", "side_effect": "write" }
+      ],
+      "i18n": {
+        "en": { "name": "Web sources", "description": "Material for scripts from the web: public-domain stories and old books on Wikisource, facts on Wikipedia, the latest news from publishers' own feeds (China News Service, ScienceDaily, BBC, NPR, NASA …), any page read as plain text, and public-domain or CC music and pictures downloaded into the project." },
+        "zh": { "name": "网页资料", "description": "从网上找剧本素材：维基文库里的公版故事和古书、维基百科里的资料、各家媒体自己发布的最新新闻（中国新闻网、ScienceDaily、BBC、NPR、NASA 等），把任意网页读成文字，把公版或 CC 授权的音乐、图片下载进项目。" }
+      }
+    }
+  }
+}

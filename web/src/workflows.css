@@ -1,0 +1,43 @@
+/* Workflows page (/?page=workflows, Workflows.tsx): the plugin page's cards (plugins.css) plus what a workflow
+   takes and delivers, the run form and the list of runs. All colours from the theme (style.css / theme.css). */
+
+.wf-io { display: grid; gap: 10px 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.wf-io-h { font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--night-faint); margin-bottom: 4px; }
+.wf-io ul { margin: 0; padding-left: 18px; color: var(--night-prose); font-size: 14px; line-height: 1.55; }
+
+.wf-more summary { cursor: pointer; font-size: 14px; color: var(--blue-ink); width: fit-content; }
+.wf-more summary:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; border-radius: 4px; }
+.wf-more[open] summary { margin-bottom: 6px; }
+.wf-text { white-space: pre-wrap; color: var(--night-prose); font-size: 14px; line-height: 1.6; margin: 0; }
+.wf-actions { gap: 8px; flex-wrap: wrap; }
+
+/* run form, inside the card */
+.wf-run { display: grid; gap: 12px; padding: 14px; border-radius: var(--r-card); background: var(--night-3); }
+.wf-field { display: grid; gap: 4px; font-size: 14px; }
+.wf-field-h { font-weight: 600; }
+.wf-field textarea, .wf-field input[type="file"] {
+  font: inherit; font-size: 14px; color: var(--ink); background: var(--night-2); border: 1px solid var(--night-line);
+  border-radius: 10px; padding: 8px 10px; min-width: 0;
+}
+.wf-field textarea { resize: vertical; }
+.wf-field textarea:focus-visible, .wf-field input[type="file"]:focus-visible { outline: none; border-color: var(--blue-ink); }
+
+/* runs */
+.wf-runs { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.wf-row {
+  display: grid; gap: 8px; padding: 14px 16px; border-radius: var(--r-card);
+  background: var(--night-2); border: 1px solid var(--night-line);
+}
+.wf-row-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.wf-row-name { font-size: 16px; }
+.wf-ins { min-width: 0; flex: 1 1 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wst-queued { background: var(--hover); color: var(--night-faint); }
+.wst-running { background: color-mix(in srgb, var(--blue-ink) 18%, transparent); color: var(--blue-ink); }
+.wst-done { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+.wst-failed { background: color-mix(in srgb, var(--red) 16%, transparent); color: var(--red); }
+.wf-row.is-running .wst-running::before { content: "● "; animation: wf-blink 1.4s ease-in-out infinite; }
+@keyframes wf-blink { 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .wf-row.is-running .wst-running::before { animation: none; } }
+.wf-outs { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-start; }
+.wf-outs video, .wf-outs img { max-width: 100%; max-height: 360px; border-radius: 10px; background: #000; }
+.wf-outs a { color: var(--blue-ink); }

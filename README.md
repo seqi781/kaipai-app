@@ -4,6 +4,8 @@
 
 **说一句话，AI 帮你剪好一条片。**
 
+**开源（MIT），所有人都可以重写内核。**
+
 开拍是装在你自己电脑上的 AI 剪辑智能体：把视频、照片、音乐放进来，说想要什么，它自己看素材、挑镜头、剪辑，配上字幕和音乐，然后导出成片。剪的过程你在剪辑台上一段段看得到，哪里不满意，直接说就行。
 
 ![开拍演示：放进照片和音乐，说一句话，开拍剪好一条竖屏短片](assets/demo-zh.gif)
@@ -15,7 +17,7 @@
 在终端里打开你的 AI 助手（[Claude Code](https://claude.com/claude-code)、Codex、Gemini CLI 都行），把这句话发给它：
 
 ```text
-请按 https://github.com/seqi781/kaipai-app/blob/main/INSTALL.zh.md 把开拍装到我电脑上并启动。
+请按 https://github.com/seqi781/kaipai-app/blob/master/INSTALL.zh.md 把开拍装到我电脑上并启动。
 ```
 
 剩下的它来做：看看你的电脑能不能装、用 npm 装好、准备运行环境、确认开拍跑起来了，再看你电脑上有没有能用的 AI（Claude Code 登录、API Key），缺什么一步步问你，最后在浏览器里打开开拍。不用管理员权限，也不会让你把 Key 贴给它。
@@ -44,6 +46,16 @@
 - **好几个智能体一起干**：在画布上实时看每个智能体在做什么。
 - **回放**：把当时的对话和每一版剪辑从头放一遍，看它是怎么一步步剪出来的。
 - **插件**：动效和 3D 标题（Remotion）、AI 生图、AI 配音等，在插件页一键装上。
+
+## 开源：所有人都可以重写内核
+
+开拍的源码全在这个仓库里，MIT 许可，谁都可以改，也可以把内核整个重写。开拍的代码本来就是 Claude Code 写的，作者只负责设计架构，所以最顺手的改法也是交给 AI：把仓库 clone 下来，用 Claude Code 或 Codex 打开，告诉它你想怎么改。
+
+- `lev/`：内核，各种视频都用得上的能力：剪辑单和出片、素材分析、转写和字幕、智能体、插件机制。
+- `lev/core/`：智能体的大脑，现在有两套，可以换：Claude Agent SDK（`claude_sdk.py`），和接 OpenAI、DeepSeek 等模型的 LiteLLM（`litellm_loop.py`）。
+- `lev/plugins/`：插件，每个都是一个 MCP 服务器。某一类视频专门的做法（比如口播）做成插件，不改内核。
+- `web/`：网页（React）。
+- `deploy/`：打包、发布、部署。
 
 ## 自己装
 
@@ -97,6 +109,7 @@ npm uninstall -g kaipai
 
 ## 说明
 
+- 许可证：[MIT](LICENSE)。字体、示例音乐等第三方内容的许可见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
 - 开拍会下载 [FFmpeg](https://ffmpeg.org/)（GPL）作为独立程序使用（电脑上已经有的话就用现成的），来源记在 `lev/runtime/ffmpeg/SOURCE.txt`。
-- 这个仓库只放发布的程序和安装说明（`INSTALL.zh.md` 是写给 AI 助手看的），不放源代码。
-- 问题和建议请提 [Issue](../../issues)。
+- `INSTALL.zh.md` 是写给 AI 助手看的安装说明。
+- 问题和建议请提 [Issue](../../issues)，也欢迎直接提 PR。

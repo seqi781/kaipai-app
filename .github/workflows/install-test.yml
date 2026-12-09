@@ -1,0 +1,40 @@
+# Run the one-step install scripts (install.sh / install.ps1 in this repository), on all three systems,
+# and check 开拍 opens. By hand, and after each published release.
+name: Install test
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: [Desktop]
+    types: [completed]
+
+jobs:
+  install:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.head_branch, 'v'))
+    name: install (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Install (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: curl -fsSL https://raw.githubusercontent.com/seqi781/kaipai-app/master/install.sh | sh
+
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: irm https://raw.githubusercontent.com/seqi781/kaipai-app/master/install.ps1 | iex
+
+      - name: Linux has no desktop here — start it like the app menu would
+        if: runner.os == 'Linux'
+        run: (~/.local/share/kaipai/Kaipai --no-browser > /tmp/kaipai.log 2>&1 &)
+
+      - name: 开拍 answers
+        shell: bash
+        run: |
+          for i in $(seq 90); do curl -sf http://127.0.0.1:8790/api/version && break; sleep 2; done
+          echo
+          curl -sf http://127.0.0.1:8790/ | grep -q '<div id="root"' && echo "开拍 is running"

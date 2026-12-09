@@ -1,0 +1,25 @@
+{
+  "name": "editor",
+  "version": "0.1.0",
+  "description": "Basic video editing with FFmpeg: probe and trim.",
+  "mcpServers": {
+    "editor": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.editor.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "probe", "side_effect": "read" },
+        { "name": "trim", "side_effect": "write" }
+      ],
+      "i18n": {
+        "en": { "name": "Editor", "description": "Probe and trim videos with FFmpeg." },
+        "zh": { "name": "剪辑", "description": "用 FFmpeg 查看视频信息、裁剪视频。" }
+      }
+    }
+  }
+}

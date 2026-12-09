@@ -1,0 +1,35 @@
+{
+  "name": "usehooo",
+  "version": "0.1.0",
+  "description": "AI images, AI video clips and voice-over (48 voices, Chinese dialects) via usehooo; results are saved into media/.",
+  "homepage": "https://api.usehooo.com/docs",
+  "mcpServers": {
+    "usehooo": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.usehooo.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "ai_image", "side_effect": "write" },
+        { "name": "ai_video", "side_effect": "write" },
+        { "name": "ai_voice", "side_effect": "write" },
+        { "name": "ai_balance", "side_effect": "read" }
+      ],
+      "env": [
+        {
+          "name": "USEHOOO_API_KEY",
+          "url": "https://api.usehooo.com/console/keys",
+          "i18n": { "en": "usehooo API key", "zh": "usehooo 的 API Key" }
+        }
+      ],
+      "i18n": {
+        "en": { "name": "AI images, video & voice", "description": "Generate images (¥0.03 each), video clips up to 10 s (¥0.05/s) and voice-over in 48 voices incl. Chinese dialects (¥3 per 10,000 characters). Everything lands in the project's material." },
+        "zh": { "name": "AI 生图、生视频、配音", "description": "生成图片（每张 ¥0.03）、最长 10 秒的视频片段（每秒 ¥0.05），以及 48 种音色的配音、含多种方言（每万字 ¥3）。生成的文件直接放进项目素材。" }
+      }
+    }
+  }
+}

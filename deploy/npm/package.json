@@ -1,0 +1,13 @@
+{
+  "name": "kaipai",
+  "version": "0.0.0",
+  "description": "开拍 Kaipai: edit videos with AI. Install with npm, then run kaipai.",
+  "homepage": "https://github.com/seqi781/kaipai-app",
+  "bugs": "https://github.com/seqi781/kaipai-app/issues",
+  "license": "MIT",
+  "bin": { "kaipai": "bin/kaipai.js" },
+  "files": ["bin/", "app/", "README.md"],
+  "engines": { "node": ">=18" },
+  "os": ["darwin", "linux", "win32"],
+  "keywords": ["video", "ai", "editing", "kaipai"]
+}

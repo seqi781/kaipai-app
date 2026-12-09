@@ -1,0 +1,71 @@
+# Does 开拍 work on Linux, macOS and Windows? Runs tests/smoke.py on all three (no account or key needed),
+# and builds the web page once. On every push to master, and by hand (Actions → CI → Run workflow).
+name: CI
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: ["**.md", "docs/**", "experiments/**", "assets/**", "LICENSE"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: smoke (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      PYTHONIOENCODING: utf-8  # the runner's console is not UTF-8 on Windows; file I/O still uses the default
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+
+      - name: Install ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        # plain "ffmpeg" from Homebrew has no libass (no captions); ffmpeg-full is keg-only, so put it on PATH
+        run: |
+          brew install ffmpeg-full
+          echo "$(brew --prefix ffmpeg-full)/bin" >> "$GITHUB_PATH"
+
+      - name: Install ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+
+      - name: Install 开拍
+        run: |
+          python -m pip install -U pip
+          python -m pip install -e . httpx
+
+      - name: Smoke test
+        run: python tests/smoke.py
+
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm run build
+        working-directory: web

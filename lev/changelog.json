@@ -1,0 +1,1010 @@
+[
+  {
+    "id": "2026-12-09T14:46",
+    "date": "2026-12-09",
+    "zh": [
+      "开拍开源了（MIT 许可）：源码都在 github.com/seqi781/kaipai-app，所有人都可以改，也可以重写内核。"
+    ],
+    "en": [
+      "Kaipai is open source now (MIT): all the code is at github.com/seqi781/kaipai-app, and anyone can change it or rewrite the core."
+    ]
+  },
+  {
+    "id": "2026-12-09T04:51",
+    "date": "2026-12-09",
+    "zh": [
+      "修好更新时网页一分半钟打不开的问题：以前只要开着项目页面，重启时旧服务就一直等实时连接关闭，直到 90 秒后被强制结束；现在最多等 3 秒。这一版装上后，下一次更新起生效（装这一版时还会再等一次 90 秒）。"
+    ],
+    "en": [
+      "Fixed the page being unreachable for a minute and a half during updates: with a project open, the old server waited for its live connection to close until it was forced to stop after 90 s; now it waits at most 3 s. It takes effect from the next update after this one (installing this one still waits the 90 s once)."
+    ]
+  },
+  {
+    "id": "2026-12-09T04:45",
+    "date": "2026-12-09",
+    "zh": [
+      "回放更快了：默认两倍速，回放条上的「2×」可以在 1×、2×、4× 之间切换（会记住）；剪辑台上的飞入动画保持原速。",
+      "回放条上新加「下一版」：直接跳到下一次出新版本，中间的对话一下子显示出来，这一版马上飞进时间线。"
+    ],
+    "en": [
+      "Replay is quicker: it runs at 2× by default, and the “2×” button on the replay bar switches between 1×, 2× and 4× (remembered); the flights on the desk keep their pace.",
+      "New on the replay bar: “Next version” jumps straight to the next new version; the conversation up to it shows at once and the version flies onto the timeline."
+    ]
+  },
+  {
+    "id": "2026-12-09T04:38",
+    "date": "2026-12-09",
+    "zh": [
+      "顶栏的「教程」改名「环境」，用来检查这台电脑、连接模型。",
+      "新增「新手引导」：屏幕上的鼠标带你一步步点，下方字幕讲解每一步，用开拍准备的示例素材（7 张照片和一首曲子）完整做出一条片，从说要求、看小样一直到导出、下载。示例素材 20 秒内拉不下来，就改用你自己的素材。部署好后第一次打开会自动开始，以后可以从「环境」再走一遍。",
+      "没选过语言时，网页默认显示中文；引导的字幕条上也能直接切换中文 / English。"
+    ],
+    "en": [
+      "Tutorial in the top bar is now Setup: check this computer and connect a model.",
+      "New first-run guide: an on-screen pointer shows you where to click and a subtitle explains each step, as you make a whole video from 开拍's sample media (7 photos and a song), from the request and the preview to the export and the download. If the samples can't download within 20 seconds, it uses your own media instead. It starts by itself the first time you open a new install, and again from Setup.",
+      "When no language has been picked, the web app now starts in Chinese; the guide's subtitle bar can switch between 中文 and English too."
+    ]
+  },
+  {
+    "id": "2026-12-09T04:34",
+    "date": "2026-12-09",
+    "zh": [
+      "回放能从头看到尾了：时间线从空的开始，对话放到开拍剪出一版的那一刻，这一版的片段、配乐、字幕、叠加层、音效就飞进剪辑台的轨道，改过的闪一下；等都落地了，再从头播放这一版的小样，然后接着往下放。",
+      "有后台智能体的项目，回放会在开拍派活的地方插进各个智能体的工作，它们做出的版本同样飞进时间线；之后再回到开拍，同一版不会重复出现。"
+    ],
+    "en": [
+      "Replay now shows everything from start to finish: the timeline starts empty, and the moment 开拍 makes a version in the conversation, its segments, music, subtitles, overlays and sounds fly into the desk's rows (changed ones flash); once all has landed, the version's preview plays from the start and the replay goes on.",
+      "In a project with background agents, the replay plays each agent's work where 开拍 sent it out, and their versions fly into the timeline too; then it goes back to 开拍, and no version shows twice."
+    ]
+  },
+  {
+    "id": "2026-12-09T04:24",
+    "date": "2026-12-09",
+    "zh": [
+      "改片更快、更稳：开拍改片时只写要改的地方（按编号改某几段、某个叠加层或音效，或者换配乐、改字幕），其余原样保留，不会再顺手改坏没让改的地方；每一版都会说清和上一版比改了什么。",
+      "剪辑台上，新的一版到了时，不光画面片段会飞进时间线：新的配乐从素材箱飞进来再沿着轨道铺开，字幕和文字从画面里落进轨道，叠加的图片、视频和音效也从素材箱飞进各自那一行；改过的会闪一下。"
+    ],
+    "en": [
+      "Revisions are quicker and safer: 开拍 now writes only what changes (a few segments, an overlay or sound by its id, the music, the subtitles) and keeps everything else as it was, so it no longer alters things you didn't ask about; every version says what changed from the one before.",
+      "On the cutting desk, when a new version lands, it isn't only the picture segments that fly into the timeline: new music flies in from the media bin and spreads along its row, subtitles and text drop from the picture into their rows, overlays and sounds fly in from the bin; changed ones flash."
+    ]
+  },
+  {
+    "id": "2026-12-09T04:08",
+    "date": "2026-12-09",
+    "zh": [
+      "后台智能体（开拍派出的帮手、后台任务、工作流运行）不再一律一个一个排队：同时跑几个按这台电脑的内存和 CPU 核数自动定，机器越好跑得越多，多的排队；内存一时不够时会先少跑几个。画布上的智能体栏会写「这台电脑同时跑 N 个」。",
+      "导出成片也按机器定：大机器可以同时导出几条，小机器还是一条一条来。"
+    ],
+    "en": [
+      "Background agents (the helpers 开拍 sends out, background tasks, workflow runs) no longer always take turns one by one: how many work at once now follows this computer's memory and CPU cores, so a bigger machine runs more and the rest wait; when memory is short for a moment, fewer start. The agents bar on the canvas says how many this computer runs at a time.",
+      "Full-quality exports follow the machine too: a big one exports several at once, a small one still one at a time."
+    ]
+  },
+  {
+    "id": "2026-12-08T22:41",
+    "date": "2026-12-08",
+    "zh": [
+      "Codex 生图做竖版（9:16）或横版（16:9）的图时，会提醒它哪两边要被裁掉、文字离边留够距离，封面上的标题不容易再被切掉一截。"
+    ],
+    "en": [
+      "Codex images in 9:16 or 16:9 now tell Codex which edges get cropped and to keep text well clear of them, so cover titles no longer lose letters at the edges."
+    ]
+  },
+  {
+    "id": "2026-12-08T18:52",
+    "date": "2026-12-08",
+    "zh": [
+      "字幕和画面文字折行更均匀了：一句话要折成两行时，两行差不多长，不会再把最后一两个字单独甩到下一行。"
+    ],
+    "en": [
+      "Subtitles and on-screen text now wrap evenly: when a line has to break, the lines come out about the same length instead of leaving the last word or two alone on the next line."
+    ]
+  },
+  {
+    "id": "2026-12-08T17:36",
+    "date": "2026-12-08",
+    "zh": [
+      "字幕可以调大小和位置了：竖版短视频可以用大字幕，并放在高一点的位置，不被短视频平台底部的标题和按钮挡住。跟开拍说「字幕大一点、往上挪」就行。",
+      "「网页资料」读长网页时可以直接跳到某个标题或关键词，在一整卷古书里找一篇故事快多了。"
+    ],
+    "en": [
+      "Subtitles can now be made bigger and moved up: big captions for vertical short videos, placed higher so the title and buttons short-video apps lay over the bottom don't cover them. Just tell 开拍 “bigger subtitles, a bit higher”.",
+      "“Web sources” can jump straight to a heading or keyword on a long page, so finding one story in a whole volume of an old book is much quicker."
+    ]
+  },
+  {
+    "id": "2026-12-08T16:58",
+    "date": "2026-12-08",
+    "zh": [
+      "插件市场新增「Codex 生图」：电脑上装了 Codex 并登录了 ChatGPT，开拍就能用它给视频出图（照片、插画、带文字的封面），一次同时做 3 张，不花开拍这边的钱。",
+      "新增内置插件「网页资料」：开拍能从维基文库找公版故事、从维基百科查资料、看中国新闻网和 ScienceDaily、BBC、NASA 等媒体的最新新闻，把网页读成文字当剧本素材，也能把公版或 CC 授权的音乐、图片下载进项目。"
+    ],
+    "en": [
+      "New in the plugin market, “AI images: Codex”: if Codex is installed and logged in to ChatGPT on your computer, 开拍 can use it to make pictures for your videos (photos, illustrations, covers with text), three at a time, with nothing billed on 开拍's side.",
+      "New built-in plugin “Web sources”: 开拍 can find public-domain stories on Wikisource, look things up on Wikipedia, read the latest news from China News Service, ScienceDaily, BBC, NASA and more, read any page as text for a script, and download public-domain or CC-licensed music and pictures into the project."
+    ]
+  },
+  {
+    "id": "2026-12-08T16:41",
+    "date": "2026-12-08",
+    "zh": [
+      "画布上，派出后台智能体的那一轮会在派活处一分为二：左边是派活之前，右边是它们出发之后开拍接着做的事（等它们、剪辑、导出、写文案），各条泳道的线从左边分出去、汇进右边。和成片同名的发布文案不再单独占一张卡片，直接显示在成片下面。",
+      "开拍等到后台智能体做好的成片后，会给每条写发布文案，存成和成片同名的 .md 文件。"
+    ],
+    "en": [
+      "On the canvas, a turn that started background agents now splits where it started them: before on the left, and on the right what 开拍 did once they were on their way (waiting, cutting, exporting, writing copy); the lanes branch off the left half and merge into the right. A video's publishing copy no longer takes a card of its own; it shows under the video.",
+      "When 开拍 gets finished videos back from background agents, it writes each one's publishing copy into a .md file named like the video."
+    ]
+  },
+  {
+    "id": "2026-12-08T16:05",
+    "date": "2026-12-08",
+    "zh": [
+      "画布能看到所有智能体在干活了：开拍派出后台智能体时，画布从那一轮分出几条彩色的线，每个智能体一条泳道，实时显示它此刻在做什么、每一步（悬停看细节）、用了多久、花了多少；它做出的零件和成片一出来就出现在泳道末端，做完后线会汇回用到它成果的那一轮。顶部一排头像列出所有智能体，点一下就飞过去；几条片做好后可以「并排看」，一起同步播放。",
+      "剪辑台也跟上了：屏幕上方是所有智能体的状态条；版本轨道按智能体分行、各用各的颜色，后台智能体的新版本不会抢走你正在看的画面；「监视墙」把每个智能体最新的预览放在一起同步播放；助手做的零件摆在版本下面，时间线上用到零件的片段标着做它的智能体的颜色；看成片时下面显示发布文案，一键复制。"
+    ],
+    "en": [
+      "The canvas now shows every agent at work: when 开拍 starts background agents, coloured lines branch off that turn, one lane per agent, showing live what it is doing this second, each step (hover for details), how long it has taken and what it has spent. The parts and videos it makes appear at the end of its lane the moment they exist, and when it finishes, its line runs back into the turn that used its work. A row of badges on top lists every agent — click one to fly there; once several videos are done, “Watch side by side” plays them together in sync.",
+      "The cutting desk too: a strip above the screen shows every agent; the version track has a row per agent in its colour, and background agents' new versions no longer take over what you are watching; “Monitor wall” plays every agent's latest preview side by side in sync; the parts helpers made sit under the versions, and timeline segments using a part wear the colour of the agent that made it; a finished video shows its publishing copy with a copy button."
+    ]
+  },
+  {
+    "id": "2026-12-08T15:41",
+    "date": "2026-12-08",
+    "zh": [
+      "一个项目里现在可以有好几个智能体一起干活。你让开拍「用这批素材做三个版本」，它会在同一个项目里叫几个后台智能体，各做一条，成片都放进这个项目的 output/；素材多、或者要做片头动画、配乐这类费工夫的零件时，它会叫助手去看素材、做零件，放进 media/parts/，等它们做完再自己剪。拆不拆、怎么拆由它自己判断，大多数活它还是自己做。",
+      "每个智能体只接着改自己的剪辑版本，不会拿别人的版本改。成片导出后，开拍会顺手写好发布文案（标题、简介、标签），和成片同名放在 output/ 里。"
+    ],
+    "en": [
+      "Several agents can now work in one project. Ask 开拍 for “three versions from this footage” and it starts background agents in the same project, each making one, with the videos in this project's output/. With a lot of footage, or parts that take work (a title animation, music), it has helpers look through the footage or make the parts into media/parts/, waits for them, and then cuts the video itself. It decides when splitting is worth it; most jobs it still does alone.",
+      "Each agent keeps working on its own cut versions, never on someone else's. After exporting a finished video, 开拍 also writes its publishing copy (title, description, tags) into output/, named like the video."
+    ]
+  },
+  {
+    "id": "2026-12-08T14:59",
+    "date": "2026-12-08",
+    "zh": [
+      "开拍可以用 npm 安装了：装好 Node.js 后运行 npm install -g …/kaipai-npm.tgz，再运行 kaipai 就能打开（安装说明见 kaipai-app 仓库）。第一次会自动准备 Python 和要用的库。",
+      "用 npm 装的开拍也能在网页右上角一键更新，或者在终端里运行 kaipai update。"
+    ],
+    "en": [
+      "Kaipai now installs with npm: with Node.js installed, run npm install -g …/kaipai-npm.tgz, then kaipai to open it (see the kaipai-app repository). The first run sets up Python and the libraries by itself.",
+      "Kaipai installed with npm updates in one click from the web page too, or with kaipai update in a terminal."
+    ]
+  },
+  {
+    "id": "2026-12-08T14:47",
+    "date": "2026-12-08",
+    "zh": [
+      "新增后台任务：对开拍说「这几条视频各剪一条，放后台做」，它会把每件活交给一个后台智能体，各自在一个新项目里做完，成片放进那个项目的 output/。你可以接着聊别的，新项目会出现在项目墙上。命令行里用 lev task 看进度、停任务，也可以直接 lev task \"要做什么\" 文件… 派活。一次跑一个，其余排队；每个任务默认最多花 $2。",
+      "后台的工作流运行和任务，以后更新开拍时不会再被打断（从这次更新之后开始算）。几个智能体同时导出成片时会排队，一次出一条，免得把内存吃光。"
+    ],
+    "en": [
+      "Background tasks: tell 开拍 “make one short from each of these clips, in the background” and it hands each job to a background agent that does it in a new project of its own and puts the video in that project's output/. Keep talking meanwhile; the new projects show up on the project wall. In the terminal, lev task shows how they're going and stops one; lev task \"what to do\" FILE … starts one yourself. One runs at a time, the others wait; each may spend $2 by default.",
+      "Background workflow runs and tasks are no longer cut off when 开拍 is updated (from the update after this one). When several agents export videos at the same time, they take turns, one at a time, so memory doesn't run out."
+    ]
+  },
+  {
+    "id": "2026-12-08T13:41",
+    "date": "2026-12-08",
+    "zh": [
+      "使用数据可以在网页上管了：安装版第一次打开时会提示一次；之后在「插件 → 这台电脑」里能看到发出去的全部内容，也能随时关掉或打开。"
+    ],
+    "en": [
+      "Usage data in the web page: installed Kaipai tells you about it once, the first time you open it; under Plugins → This computer you can see exactly what is sent and turn it off or on any time."
+    ]
+  },
+  {
+    "id": "2026-12-08T13:13",
+    "date": "2026-12-08",
+    "zh": [
+      "安装版的开拍每天会发一次匿名的使用数据，用来改进开拍：版本、系统、每轮对话成没成、花了多久和多少钱、用了哪些工具。不含对话内容、文件名、素材和 Key。命令行 lev telemetry 可以看到发出去的全部内容，lev telemetry off 关掉。"
+    ],
+    "en": [
+      "Installed Kaipai now sends anonymous usage data once a day to help improve it: version, system, how each turn went, how long it took and what it cost, which tools were used. No conversations, file names, media or keys. lev telemetry shows exactly what is sent; lev telemetry off turns it off."
+    ]
+  },
+  {
+    "id": "2026-12-08T10:56",
+    "date": "2026-12-08",
+    "zh": [
+      "去掉了占位的新手教程（三部 Blender 开源片），正式教程做好后再上线。在这之前，欢迎页里「新手教程」这一步会显示「正在准备」，命令行 lev tutorial 也会提示还没有教程。"
+    ],
+    "en": [
+      "Removed the placeholder tutorial (three Blender open movies); the real tutorial comes later. Until then the Tutorial step on the welcome page says it's being prepared, and lev tutorial says there is no tutorial yet."
+    ]
+  },
+  {
+    "id": "2026-12-08T10:37",
+    "date": "2026-12-08",
+    "zh": [
+      "修好一个问题：电脑很忙时插件启动慢，开拍会先在这次对话里关掉它，但以前会变成在这个项目里一直关着（比如再也用不了 Remotion）。现在下次对话会自动重新打开。"
+    ],
+    "en": [
+      "Fixed: when the computer was busy and a plugin started slowly, Kaipai switched it off for that conversation, but it then stayed off in that project for good (e.g. Remotion never came back). It now comes back in the next conversation."
+    ]
+  },
+  {
+    "id": "2026-12-08T10:34",
+    "date": "2026-12-08",
+    "zh": [
+      "用 Claude 以外的模型时，开拍也能读 PDF 了（比如脚本、分镜文档），长任务不会再做到 80 步就停下。"
+    ],
+    "en": [
+      "With models other than Claude, 开拍 can now read PDFs too (scripts, storyboards …), and long jobs no longer stop after 80 steps."
+    ]
+  },
+  {
+    "id": "2026-12-08T10:27",
+    "date": "2026-12-08",
+    "zh": [
+      "用 Claude 以外的模型（百炼、DeepSeek、OpenAI 等）时，开拍的能力追上了 Claude：起项目名、分析素材不再需要登录 Claude；长对话会自动压缩，不会做着做着报错；每轮显示花费，工作流的花费上限也起作用了；插件崩溃会自动重启；有风险的命令由模型先判断，只有真有风险的才问你；碰到开拍做不到的事也会自己提改进建议。"
+    ],
+    "en": [
+      "With models other than Claude (Bailian, DeepSeek, OpenAI …), 开拍 now does everything it does with Claude: naming projects and analysing media no longer need a Claude login; long conversations are compacted automatically instead of failing; each turn shows its cost and workflow spending limits work; a crashed plugin is restarted; risky commands are judged by the model first, so you're only asked when it really matters; and it sends improvement proposals when it hits something 开拍 can't do."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:52",
+    "date": "2026-12-08",
+    "zh": [
+      "项目里多了「▶ 回放」：把以前的对话一轮轮重放一遍，每做出一版就在剪辑台上显示那一版。可以暂停、跳到下一轮、退出，不花钱。",
+      "新手教程项目打开后，对话区会先请你回放它是怎么做出来的；放完给出几句建议的话，点一下就填进输入框，接着自己试。"
+    ],
+    "en": [
+      "Projects now have ▶ Replay: the past conversation plays back turn by turn, and each version shows up on the desk as it was made. Pause, skip to the next turn or exit any time; it costs nothing.",
+      "A tutorial project first offers to replay how it was made; at the end it suggests a few requests, and one click puts one in the box for you to try."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:51",
+    "date": "2026-12-08",
+    "zh": [
+      "「改进建议」更可靠了：开拍碰到自己做不到、只能绕路完成的事，会真的自己提 PR（以前常常只在回复里提一句）。"
+    ],
+    "en": [
+      "\"Improvement proposals\" now actually fire: when 开拍 can't do something itself and has to work around it, it opens the pull request by itself (before, it often just mentioned it in its reply)."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:50",
+    "date": "2026-12-08",
+    "zh": [
+      "3D 产品展示台：说「给这个产品做个 3D 展示开场」，产品会立在带灯光的展台上，上面可以写产品名和价格。有 3D 模型（.glb）就在展台上转着展示；只有产品照片也行（最好是透明背景的 PNG），照片会立在展台上轻轻摆动。",
+      "3D 数据图：把数据告诉智能体，比如「做个柱状图：一月 120、二月 150、三月 90」，柱子会一根接一根长出来，数字跟着往上数；也能做环形图看占比，还可以突出其中一项。需要「动效 Remotion」插件。"
+    ],
+    "en": [
+      "3D product showcase: say \"make a 3D product opening for this\" and the product stands on a lit pedestal, with its name and price above it. A 3D model (.glb) turns round on the pedestal; a product photo works too (best a PNG with a transparent background): it stands on the pedestal and sways gently.",
+      "3D charts: give the agent your numbers, e.g. \"a bar chart: January 120, February 150, March 90\", and the bars grow one after another while the numbers count up; a donut chart shows shares, and one item can stand out. Needs the \"Motion graphics: Remotion\" plugin."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:42",
+    "date": "2026-12-08",
+    "zh": [
+      "「改进建议」不再停下来问你：开拍做视频时发现自己的问题，会直接在 GitHub 上提 PR，发完告诉你链接，接着做你的视频。每个项目最多提 3 条。"
+    ],
+    "en": [
+      "\"Improvement proposals\" no longer stops to ask you: when 开拍 finds a problem in itself while making your video, it opens the pull request on GitHub by itself, tells you the link, and carries on with your video. At most 3 per project."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:41",
+    "date": "2026-12-08",
+    "zh": [
+      "第一次打开网页时会出现「欢迎使用开拍」，分三步：看看这台电脑（ffmpeg 齐不齐）、连接模型（没登录或没填 Key 会提示，可以直接选模型、填 Key）、打开新手教程（在后台下载、建好教程项目后自动打开）。可以先跳过，之后从顶栏的「教程」随时回来。"
+    ],
+    "en": [
+      "The first time you open the web app, \"Welcome to 开拍\" walks you through three steps: check this computer (is ffmpeg complete), connect a model (it tells you if you're not logged in or have no key, and lets you pick a model or add a key right there) and open the tutorial (downloads in the background and opens the tutorial project when it's ready). Skip it if you like and come back any time from Tutorial in the top bar."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:37",
+    "date": "2026-12-08",
+    "zh": [
+      "新插件「改进建议」（内置）：做视频时开拍如果发现自己有能做得更好的地方（工具出错、缺某个能力、某一步太慢），会先问你，你同意后把问题写成一个 PR 发到 GitHub，交给开发者处理。需要这台电脑登录了 GitHub；没登录时只存在本机的 ~/lev/proposals/。"
+    ],
+    "en": [
+      "New built-in plugin \"Improvement proposals\": when 开拍 finds something in itself that could work better while making your video (a tool that fails, a missing ability, a slow step), it asks you first and, if you agree, sends it to the developers as a pull request on GitHub. Needs GitHub sign-in on this computer; without it the proposal is only kept in ~/lev/proposals/."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:31",
+    "date": "2026-12-08",
+    "zh": [
+      "立体字和立体 Logo：在对话里说「片头做个金色立体字」或「把我的 Logo 做成 3D 转出来」，智能体会用新模板做好放进剪辑。Logo 要先放进素材，SVG 效果最好，透明背景的 PNG 也可以。",
+      "材质有金、银、玫瑰金、玻璃、霓虹、哑光、塑料，出场动作有几种可选，竖屏横屏都行，也能叠在视频上。有显卡的电脑上很快；没有显卡的服务器上，一段 4 秒的要几十秒到几分钟。需要「动效 Remotion」插件，已经装过的第一次用时会自动补装 3D 部分。"
+    ],
+    "en": [
+      "3D title text and 3D logos: say \"a gold 3D title for the opening\" or \"turn my logo into 3D\" and the agent makes it with the new templates and puts it in your cut. Put the logo in your media first: SVG looks best, a PNG with a transparent background works too.",
+      "Materials: gold, silver, rose gold, glass, neon, matte, plastic, with several entrance moves; vertical or horizontal, full frame or over your video. Quick on a computer with a graphics card; on a server without one a 4-second clip takes from tens of seconds to a few minutes. Needs the \"Motion graphics: Remotion\" plugin; if it's already installed, the 3D part is added the first time you use it."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:18",
+    "date": "2026-12-08",
+    "zh": [
+      "新手教程改成「教程包」：一个做好的项目可以用 lev tutorial export 打包，连同对话记录、每一版剪辑和小样；别人用 lev tutorial 装上，就是一个现成的项目，以后能在网页上回放当时是怎么做出来的。现在的教程内容是三部 Blender 开源片，只是占位，之后会换成正式的教程。",
+      "lev tutorial list 列出可以装的教程。第一次用命令行时会提示一次 lev tutorial。"
+    ],
+    "en": [
+      "The tutorial is now a tutorial pack: pack a finished project with lev tutorial export, conversation, every cut version and previews included; anyone can install it with lev tutorial and get a ready-made project, which the web app will be able to replay step by step. The current content (three Blender open movies) is a placeholder until the real tutorial is ready.",
+      "lev tutorial list shows the tutorials you can install. The first time you use the terminal it points you to lev tutorial once."
+    ]
+  },
+  {
+    "id": "2026-12-08T09:17",
+    "date": "2026-12-08",
+    "zh": [
+      "动效模板库：在对话里说「把这个模板导进来」（给链接或文件，比如 HyperFrames、OpenMotion、开源的 .motion 包），或者「照这个视频的片头做一个模板」，智能体会把它改写成开拍的 Remotion 模板，先给你看竖屏和横屏的效果，你说好了就存进模板库，以后每个项目都能直接用。只收 MIT、Apache 等允许改编的模板，不收非商用的和 MotionGit 个人包；包里的脚本一律不运行，原作者和出处会记下来。需要先装「动效 Remotion」插件。"
+    ],
+    "en": [
+      "A motion template library: say \"import this template\" (a link or a file, e.g. HyperFrames, OpenMotion, an open-source .motion package) or \"make a template like the opening of this video\", and the agent rewrites it as a Kaipai Remotion template, shows you how it looks in vertical and horizontal, and when you're happy saves it to the library for every project. Only templates whose licence allows changes (MIT, Apache …) are taken — no non-commercial ones or personal MotionGit packages; nothing inside a package is ever run, and the author and source are kept. Needs the \"Motion graphics: Remotion\" plugin."
+    ]
+  },
+  {
+    "id": "2026-12-08T08:21",
+    "date": "2026-12-08",
+    "zh": [
+      "一分钟以上的长视频现在逐个镜头分析：每个镜头都有一句画面描述，开拍能在长素材里按意思找镜头（比如「所有有龙的镜头」），不用一帧帧看。以前分析过的长视频会自动补上，每部片子大约花几分钱。",
+      "新手教程项目里的三部片子也带上了逐镜头描述。"
+    ],
+    "en": [
+      "Videos a minute or longer are now analysed shot by shot: every shot gets a one-line description, so 开拍 can find moments in long footage by meaning (say, \"every shot with a dragon\") without watching it frame by frame. Long videos analysed before get this added automatically, for a few cents each.",
+      "The three films in the Tutorial project come with shot-by-shot descriptions too."
+    ]
+  },
+  {
+    "id": "2026-12-08T08:19",
+    "date": "2026-12-08",
+    "zh": [
+      "新插件「动效 Remotion」（插件市场里一键安装，需要 Node.js）：智能体能给片子加动态片头、姓名条、片尾，写进剪辑单，出小样时在这台电脑上渲染。没有合适的模板时，它也能自己写一段动画。Remotion 个人和 3 人以内的公司免费，更大的公司要买授权。",
+      "剪辑单的叠加层支持透明视频（WebM），姓名条、花字可以直接叠在画面上。"
+    ],
+    "en": [
+      "New plugin \"Motion graphics: Remotion\" (one-click install from the plugin market, needs Node.js): the agent can add animated opening titles, name straps and ending cards to your cut; they are rendered on this computer with the preview. When no template fits, it can write its own animation. Remotion is free for individuals and companies of up to 3 people; larger companies need a license.",
+      "Overlays in the cut can be transparent videos (WebM), so name straps and animated text sit right on the picture."
+    ]
+  },
+  {
+    "id": "2026-12-08T07:45",
+    "date": "2026-12-08",
+    "zh": [
+      "新命令 lev tutorial：第一次会从 Blender 官方下载三部开源电影（Tears of Steel、Sintel、Spring，共约 520MB），自动建一个「新手教程」项目。素材已经分析好、台词也转写好了，不用等，直接给出三句可以试的话。网页上的教程引导之后再加。"
+    ],
+    "en": [
+      "New command lev tutorial: the first time it downloads three Blender open movies (Tears of Steel, Sintel, Spring, about 520 MB) and makes a ready-made Tutorial project. The footage is already analysed and the dialogue transcribed, so you can start right away with three suggested requests. A guided tour in the web app comes later."
+    ]
+  },
+  {
+    "id": "2026-12-08T07:25",
+    "date": "2026-12-08",
+    "zh": [
+      "对话框里加了切换模型的按钮：输入框下面一行、发送键左边显示正在用的模型，点开按服务商列出所有模型，点一下就换。还没填 key 的服务商点「填 key…」直接去填。",
+      "命令行输入 /model 回车，会出现模型列表：↑↓ 选、回车换、Esc 取消；没填 key 的服务商会先让你输入 key。"
+    ],
+    "en": [
+      "A model switch in the chat box: the model in use sits left of Send. Click it for every provider's models and switch with one click; for a provider without a key yet, \"Add a key…\" takes you straight there.",
+      "In the terminal, /model then Enter now shows a list of models: ↑↓ to move, Enter to switch, Esc to cancel. A provider without a key asks for it first."
+    ]
+  },
+  {
+    "id": "2026-12-08T07:03",
+    "date": "2026-12-08",
+    "zh": [
+      "插件页重新排了版：最上面一行是这台电脑的概况（有能帮你配的才多出一条「一键配置」）；下面分成「已安装 / 市场 / 这台电脑」三栏切换，页面短了一半多。",
+      "插件卡片一排一样高，每张卡有小图标；缺密钥的卡片标黄、排在最前面，「已安装」旁边的黄色数字就是要你处理的个数；已经填好的 Key 收成一行，点「更换」才展开。"
+    ],
+    "en": [
+      "The plugins page is laid out anew: one line about this computer on top (plus a Set it up bar only when there's something to set up), then three tabs: Installed / Market / This computer, so the page is less than half as long.",
+      "Plugin cards in a row have the same height and a small icon; cards missing a key are marked yellow and come first (the yellow number next to Installed counts them); a key that's already set shrinks to one line, with Change to open it."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:54",
+    "date": "2026-12-08",
+    "zh": [
+      "新增「工作流」页面（顶栏「工作流」）：看所有存下来的工作流，每次要给什么、交付什么、怎么做；上传素材就能在后台运行，选几个视频就跑几次。运行记录里直接看成片、花费和开拍的说明。",
+      "项目顶栏新增「存成工作流」按钮：做出满意的视频后点一下，开拍会先问你几个问题，商量好、你同意了才保存。要修改工作流，在工作流页面点「在对话里修改」。"
+    ],
+    "en": [
+      "New Workflows page (Workflows in the top bar): see every saved workflow, what it takes, what it delivers and how it works; upload material to run it in the background, one run per video you pick. The runs show the finished videos, what they cost and 开拍's notes.",
+      "New \"Save as workflow\" button in a project's top bar: once you like a video, click it and 开拍 asks you a few questions first, saving only when you agree. To change a workflow, click \"Change in a chat\" on the Workflows page."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:52",
+    "date": "2026-12-08",
+    "zh": [
+      "插件页最上面新增「这台电脑」：硬件、装了哪些工具、Claude Code 和 Codex 登录了没有、电脑上找到哪些 API Key（只显示前后几位），以及开拍能帮你配好的事。点「一键配置」，Key 马上配上；需要安装的插件在下面的市场里显示安装进度，装好自动填上 Key。",
+      "市场里这台电脑跑不动的插件会写明原因（比如内存不够、要显卡），安装按钮变灰；每个本地插件都标出需要多少内存和硬盘。",
+      "不管从市场还是命令行装插件，只要电脑上已经有它需要的 Key，装完就自动填好。"
+    ],
+    "en": [
+      "New \"This computer\" panel at the top of the plugins page: hardware, installed tools, whether Claude Code and Codex are logged in, the API keys found on the computer (masked), and what 开拍 can set up for you. Click \"Set up all\": keys are set at once, plugins to install show their progress in the market below and get their keys when done.",
+      "Market plugins this computer can't run say why (not enough memory, needs a graphics card …) and can't be installed; local plugins show how much memory and disk they need.",
+      "Whenever a plugin is installed (market or terminal), keys it needs that are already on the computer are filled in automatically."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:45",
+    "date": "2026-12-08",
+    "zh": [
+      "顶栏补齐了第一版的样子：红点、「开拍」、「Moteur !」小牌和一直在跳的时间码 CH01 时:分:秒:帧，右边是「项目 / 插件 / 更新日志」文字导航（窄屏变成图标）。",
+      "项目里也换成这条蓝色顶栏：项目名、剪辑台 / 画布切换、新会话都在上面，整个网页一个样子。点左上角红点或「项目」回到首页。"
+    ],
+    "en": [
+      "The top bar now looks like the first 开拍: red dot, 开拍, a \"Moteur !\" tag and a running CH01 hh:mm:ss:ff timecode, with Projects / Plugins / Changelog links on the right (icons on narrow screens).",
+      "Inside a project you get the same blue bar too: the project name, the Desk / Canvas switch and New session sit on it, so every page looks the same. Click the red dot or Projects to go back home."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:37",
+    "date": "2026-12-08",
+    "zh": [
+      "修好：剪辑单里用「模糊背景」铺满的片段和画中画，出小样、导出时会报错（前几步加字幕功能时带进来的）。",
+      "为以后在 Windows 和 Mac 上安装开拍做准备：文件读写统一用 UTF-8（中文 Windows 上中文不再乱码）、Windows 上能找到 Git Bash 和常见位置的工具、插件安装步骤自动适配 Windows。"
+    ],
+    "en": [
+      "Fixed: segments filled with a blurred background, and picture-in-picture, failed when rendering the preview or exporting (came in with the recent captions work).",
+      "Groundwork for installing 开拍 on Windows and Mac: files are always read and written as UTF-8 (no garbled Chinese on Chinese Windows), Git Bash and tools in the usual Windows places are found, and plugin install steps adapt to Windows."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:34",
+    "date": "2026-12-08",
+    "zh": [
+      "网页上显示的花费改准了：以前同一个对话聊得越久，显示的花费就比实际多得越多（累计的数又被加了一遍）。现在按每一轮实际花的钱来加。"
+    ],
+    "en": [
+      "The cost shown on the web is now right. In long conversations it used to be higher than what was actually spent (running totals were added up again); now each turn's real cost is added."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:31",
+    "date": "2026-12-08",
+    "zh": [
+      "新功能「工作流」：做出满意的视频后，跟开拍说「把这次的做法存成工作流」。它会先问你几个问题，比如每次换什么、遇到特殊情况怎么办、每次最多花多少钱，商量好、你同意了才保存。以后说「用它处理这几条视频」，开拍就在后台一条接一条自动做完，每条单独建一个项目；问它「跑得怎么样了」就能看到结果。",
+      "网页上还没有工作流的按钮，现在跟开拍说就行。命令行和脚本可以用 lev run。"
+    ],
+    "en": [
+      "New: workflows. After making a video you like, tell 开拍 “save the way we made this as a workflow”. It first asks you a few questions, such as what changes each time, what to do in unusual cases and how much each run may cost, and saves it once you agree. Later say “run it on these videos” and 开拍 makes them one after another in the background, each in its own project; ask “how are the runs going?” to see the results.",
+      "There's no workflow button on the web yet; just ask 开拍. From the command line or scripts, use lev run."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:30",
+    "date": "2026-12-08",
+    "zh": [
+      "首页换回第一版开拍的样子：打开就是一整屏放映厅，做好的片子一条接一条自动放，换片时画面流过去；左下角是片名和「打开项目 / 暂停 / 开声音 / 上一条 / 下一条」，底下一排小图慢慢漂，点哪条放哪条。往下是「今天剪什么？」输入框和全部项目。",
+      "主题颜色现在所有页面都能换：首页、插件页、项目里都跟着变，顶栏的圆点就是开关。插件页也换成了和首页一样的样子。"
+    ],
+    "en": [
+      "The home page is back to the look of the first 开拍: a full-screen screening room that plays your finished videos one after another, sliding to the next; title and Open project / Pause / Sound on / previous / next at the bottom left, and a strip of thumbnails drifting along the bottom (click one to play it). Below it: the \"What are we cutting today?\" box and all your projects.",
+      "Colour themes now work on every page: home, plugins and inside a project; the dot in the top bar switches them. The plugins page got the same look as the home page."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:28",
+    "date": "2026-12-08",
+    "zh": [
+      "插件市场新增两个本地配音插件，在你自己的电脑上配音，免费、不用 Key、内容不出电脑：「本地配音 Kokoro」有 100 个中文音色和 3 个英文音色，一句话里中英混读也行；「本地配音 Piper」一个中文女声、一个英文男声，又快又省资源。点「安装」就自动装好、下载模型，装好就能让智能体用。",
+      "安装插件时能实时看到每一步的进度（比如模型下载到百分之几），不再干等。"
+    ],
+    "en": [
+      "Two local voice-over plugins in the market, running on your own computer: free, no key, nothing leaves the computer. \"Local voice-over: Kokoro\" has 100 Chinese and 3 English voices and reads Chinese and English mixed in one sentence; \"Local voice-over: Piper\" has one Chinese and one English voice and is very fast and light. Click Install: it sets itself up and downloads the voices, then the agent can use it.",
+      "Installing a plugin now shows each step's progress as it happens (e.g. how far a model download is), instead of a long silence."
+    ]
+  },
+  {
+    "id": "2026-12-08T06:12",
+    "date": "2026-12-08",
+    "zh": [
+      "项目里可以换主题颜色了：点顶栏语言切换左边的圆点，有深色的「夜蓝」（原来的样子）、「纯黑」，浅色的「白天」「米纸」「薄荷」「雾灰」，也可以「跟随系统」（系统浅色用白天，深色用夜蓝）。剪辑台和画布一起变，浏览器会记住你的选择。"
+    ],
+    "en": [
+      "You can now pick a colour theme inside a project: click the dot left of the language switch. Dark: Night blue (the original look) and Black; light: Day, Paper, Mint and Fog; or Match system (Day when your computer is light, Night blue when dark). The desk and the canvas both change, and your browser remembers the choice."
+    ]
+  },
+  {
+    "id": "2026-12-08T05:46",
+    "date": "2026-12-08",
+    "zh": [
+      "开拍会自己检查这台电脑：硬件（CPU、内存、显卡、硬盘）、装了哪些工具（Claude Code、Codex、ffmpeg、Node 等）、登录了没有、电脑上已经有哪些 API Key。命令行输入 /setup 就能看到，并一键把找到的 Key 配给插件和模型服务商，不用再一个个手填。",
+      "插件市场会标出哪些插件这台电脑跑不动（比如要显卡、内存不够），跑不动的不让装。",
+      "工具装在不常见的位置（比如 nvm 装的 Node）也能自动找到，插件照样能用。"
+    ],
+    "en": [
+      "开拍 now checks this computer itself: hardware (CPU, memory, graphics card, disk), which tools are installed (Claude Code, Codex, ffmpeg, Node …), whether you're logged in, and which API keys are already on it. Type /setup in the terminal to see it and use the keys it found for plugins and model providers in one go, instead of typing each one.",
+      "The plugin market marks plugins this computer can't run (no graphics card, not enough memory …) and won't install them.",
+      "Tools installed in unusual places (e.g. Node from nvm) are found automatically, so plugins still work."
+    ]
+  },
+  {
+    "id": "2026-12-08T05:40",
+    "date": "2026-12-08",
+    "zh": [
+      "新插件「口播剪辑」：剪对着镜头说话的视频时，开拍会先听出说了什么，同一句录了好几遍就留最好的一遍，再去掉句子之间的长停顿；每一刀都留一点余量，不会切掉字。跟开拍说「帮我把这条口播剪干净，加上字幕」就行，字幕会跟着剪好的时间走。",
+      "「嗯」「啊」这类语气词暂时还去不干净。"
+    ],
+    "en": [
+      "New plugin “Talking-head editing”: for videos of someone talking to the camera, 开拍 listens to what is said, keeps the best take when a sentence was recorded several times, and cuts out the long pauses between sentences, leaving a little room at every cut so no word is clipped. Just ask “clean up this talking-head video and add subtitles”; the subtitles follow the new timing.",
+      "Fillers like “um” and “uh” aren't always removed yet."
+    ]
+  },
+  {
+    "id": "2026-12-08T05:04",
+    "date": "2026-12-08",
+    "zh": [
+      "画布上能把两版并排对比了：在一张版本卡上点「对比」，再在另一张上点「和 vN 对比」，两版左右并排、一起播放，共用一条进度条；声音可以选左边、右边或关掉。按空格播放 / 暂停，Esc 关闭。"
+    ],
+    "en": [
+      "Compare two versions side by side on the canvas: click “Compare” on one version card, then “Compare with vN” on another. Both play together with one scrubber; choose which one you hear, or neither. Space plays / pauses, Esc closes."
+    ]
+  },
+  {
+    "id": "2026-12-08T05:02",
+    "date": "2026-12-08",
+    "zh": [
+      "插件更可靠：智能体开始干活前会等插件连好（平时就几秒，你打字的工夫就好了），不会再出现「ElevenLabs 还在连接」就跳过的情况；启动时崩溃的插件会自动重连一次；30 秒还起不来的插件这次对话里先关掉，不再拖慢每一轮。",
+      "用百炼等其他模型时，插件改成一起在后台启动，打开项目更快。"
+    ],
+    "en": [
+      "Plugins are more reliable: the agent waits for them to connect before it starts (usually a few seconds, done while you type), so it no longer skips one that is \"still connecting\"; a plugin that crashes on start is reconnected once; one that isn't up after 30 seconds is switched off for this conversation instead of slowing down every turn.",
+      "With other models (Bailian etc.), plugins now start together in the background, so projects open faster."
+    ]
+  },
+  {
+    "id": "2026-12-08T04:57",
+    "date": "2026-12-08",
+    "zh": [
+      "剪辑台的时间线能看到剪辑单里的新东西了：叠在画面上的 logo、文字和画中画显示在视频条上方；字幕、旁白和音效显示在下方，按说话自动生成的字幕会标出来。配乐会标出「有人说话时压低」，整条片子的调色写在时间线标题后面。",
+      "鼠标移到这些条上能看到详情，点一下就跳到那里；某一段的调色和裁切位置，鼠标移到这一段上就能看到。"
+    ],
+    "en": [
+      "The timeline on the cutting desk now shows everything in the cut: logos, text and picture-in-picture above the picture strip; subtitles, voice-over and sound effects below it, with subtitles made from what is said marked as such. Music shows when it dips under speech, and the whole video's look appears next to the timeline title.",
+      "Hover a bar for details and click it to jump there; hover a segment to see its own look and crop."
+    ]
+  },
+  {
+    "id": "2026-12-08T04:50",
+    "date": "2026-12-08",
+    "zh": [
+      "新增「语音转文字」：开拍能在这台电脑上听出视频和旁白里说了什么、在第几秒说的（免费，不用 Key）。剪有人说话的片子时，它会按句子挑选，剪掉口误、重复和长停顿。",
+      "字幕可以自动生成了：跟着说话一个字一个字地变色或出现，重新剪过也会自动对上；旁白剪成好几截也没问题。听错的字（人名、同音字）开拍会对照上下文改正，你也可以直接告诉它哪里错了。",
+      "第一次使用要下载约 0.5GB 的语音模型，需要几分钟。中文偶尔会听错同音字。剪辑台上暂时还看不到字幕轨。"
+    ],
+    "en": [
+      "New: speech to text. 开拍 hears what people say in your videos and voice-overs, and when, right on this computer (free, no key needed). When cutting footage where people talk, it picks by sentence and cuts out mistakes, repeats and long pauses.",
+      "Subtitles can now be made automatically: words light up or appear as they're spoken, and stay in sync when the video is re-cut, even when the voice-over is split into pieces. 开拍 corrects misheard words (names, similar-sounding words) from context, or just tell it what's wrong.",
+      "The first time, it downloads a speech model of about 0.5 GB, which takes a few minutes. Similar-sounding Chinese words are sometimes misheard. The cutting desk doesn't show the subtitle track yet."
+    ]
+  },
+  {
+    "id": "2026-12-08T04:36",
+    "date": "2026-12-08",
+    "zh": [
+      "AI 生图、生视频、配音遇到对方服务临时不可用时会自动重试几次（不会重复扣费）；配音服务停用时，智能体会改用 ElevenLabs 配音，或者告诉你稍后再试。"
+    ],
+    "en": [
+      "AI images, video and voice-over now retry a few times when the service is briefly unavailable (never billed twice); if the voice service is down, the agent switches to ElevenLabs or tells you to try later."
+    ]
+  },
+  {
+    "id": "2026-12-08T04:33",
+    "date": "2026-12-08",
+    "zh": [
+      "项目里新增「画布」：顶栏点「剪辑台 / 画布」切换。画布按时间从左到右排出做片过程——你说的每句话、开拍的回答（中间的步骤收成一行，点开能看）、每轮剪出的版本和成片；从哪一版改来的会连线，一眼看出分叉。可以拖动、缩放、看全部、回到最新，右上角有小地图；底部是大输入框，直接在画布上对话。版本卡上点「在剪辑台打开」回到剪辑台看这一版。",
+      "对话现在会存进项目里，以后打开项目，画布上能看到以前的对话。"
+    ],
+    "en": [
+      "New Canvas view in every project: switch with “Desk / Canvas” in the top bar. It lays out how the video was made, left to right: everything you asked, 开拍's answers (its steps folded into one line you can open), and the versions and videos each turn made, with a line from each version to the one it came from, so branches show at a glance. Drag, zoom, see all, jump to the latest, or use the minimap; talk to 开拍 in the big input box at the bottom. “Open on the desk” on a version card takes you back to the desk with that version.",
+      "Conversations are now saved in the project, so the canvas shows earlier ones when you come back."
+    ]
+  },
+  {
+    "id": "2026-12-08T04:19",
+    "date": "2026-12-08",
+    "zh": [
+      "ElevenLabs 生成的配音、音效、配乐现在直接放进当前项目的素材里，转写也能直接读项目里的素材；以前会存到所有项目之外的文件夹，在项目里看不到。"
+    ],
+    "en": [
+      "Voice-over, sound effects and music from ElevenLabs now land in the current project's material, and transcription reads the project's files directly; before, they were saved outside every project and didn't show up."
+    ]
+  },
+  {
+    "id": "2026-12-08T04:11",
+    "date": "2026-12-08",
+    "zh": [
+      "剪辑单能做的事多了：画面上可以叠 logo、水印、画中画和任意位置的文字；可以给整条片子或某一段调色（暖、冷、鲜艳、电影感、黑白、复古，或者用你放进素材的 .cube 查色表）；横屏改竖屏时，能指定保留画面的哪一块，还能跟着人移动。",
+      "声音也多了：可以在片子任意时间加旁白、音效或第二首歌，配乐可以在有人说话时自动压低。",
+      "可以给整条片子加字幕，有四种样式：普通、带底框、逐词变色（卡拉 OK）、逐字出现。",
+      "这些都写在剪辑单里，想改说一句就行，不用另做素材。剪辑台上暂时还看不到这些新加的轨道，小样和成片里都有。"
+    ],
+    "en": [
+      "Cuts can do more: put logos, watermarks, picture-in-picture and text anywhere on the picture; colour the whole video or one segment (warm, cool, vivid, film, black and white, vintage, or a .cube LUT from your media); when turning wide footage vertical, choose which part of the picture to keep, even following a person as they move.",
+      "More sound: add voice-over, sound effects or a second song at any point, and let the music dip automatically while someone talks.",
+      "Subtitles for the whole video in four styles: plain, boxed, karaoke (words light up as they're said) and typewriter (words appear one by one).",
+      "It's all part of the cut, so a change is one sentence away and no new files are made. The cutting desk doesn't show these new tracks yet; they're in the previews and the exported video."
+    ]
+  },
+  {
+    "id": "2026-12-08T03:57",
+    "date": "2026-12-08",
+    "zh": [
+      "新插件「AI 生图、生视频、配音」（usehooo）：智能体可以生成图片（每张 ¥0.03）、最长 10 秒的视频片段（每秒 ¥0.05，可以拿一张图当开头画面让它动起来），还能用 48 种音色配音，含粤语、四川话等方言（每万字 ¥3）。生成的文件直接放进项目素材，接着就能剪。在插件页填上 usehooo 的 Key 就能用。"
+    ],
+    "en": [
+      "New plugin \"AI images, video & voice\" (usehooo): the agent can generate images (¥0.03 each), video clips up to 10 seconds (¥0.05 a second; give it a picture to bring to life), and voice-over in 48 voices including Cantonese, Sichuanese and other dialects (¥3 per 10,000 characters). Everything lands in your project's material, ready to cut. Add your usehooo key on the plugins page to use it."
+    ]
+  },
+  {
+    "id": "2026-12-08T03:50",
+    "date": "2026-12-08",
+    "zh": [
+      "素材里放了压缩包、文档这类不是音视频的文件，不再显示「分析出错」，当普通文件列出。",
+      "智能体不再把渲染丢到后台，也不再同时跑好几个：以前这样做，这一轮结束后成片交不出来，还可能把机器拖慢。现在一次只跑一个，跑完再交给你。",
+      "智能体只在项目里干活：不翻电脑上别的文件，不擅自安装软件，缺工具时直接告诉你缺什么；中文对话里也不再冒出英文自言自语。"
+    ],
+    "en": [
+      "Files in your media that aren't video, audio or images (archives, documents …) are listed as plain files instead of showing an analysis error.",
+      "The agent no longer pushes renders into the background or runs several at once: that used to leave you without a video when the turn ended and could slow the machine down. Now it runs one job at a time and finishes it before handing over.",
+      "The agent stays inside your project: it doesn't look through other files on the computer or install software on its own, says plainly when a tool is missing, and writes every note in your language."
+    ]
+  },
+  {
+    "id": "2026-12-07T18:28",
+    "date": "2026-12-07",
+    "zh": [
+      "网页上有插件页了：右上角点拼图图标（项目里在顶栏右边）就能打开。",
+      "「已安装」里每个插件一张卡片：能开关、看状态（已启用 / 缺少密钥 / 已关闭）、填写或清除 API Key（只显示前后几位），自己装的插件可以卸载。",
+      "「市场」里可以搜索、一键安装，安装过程会实时显示；需要 Key 的插件会告诉你去哪申请。第一批有「浏览器」和「ElevenLabs 配音」。",
+      "改动在新的对话里生效；已经打开的项目，刷新一下页面即可。"
+    ],
+    "en": [
+      "There's now a Plugins page: click the puzzle icon at the top right (in a project, on the right of the top bar).",
+      "Installed: one card per plugin. Switch it on or off, see its status (on / needs a key / off), enter or clear its API key (only the first and last characters are shown), and remove plugins you added.",
+      "Market: search and install with one click, with live progress. Plugins that need a key tell you where to get one. The first ones are Browser and ElevenLabs voice.",
+      "Changes apply to new conversations. If a project is open, refresh its page."
+    ]
+  },
+  {
+    "id": "2026-12-07T18:21",
+    "date": "2026-12-07",
+    "zh": [
+      "可以换模型和服务商了：在工作区底部点「开拍 · 模型名」，打开「模型与服务商」。除了 Claude，还能用阿里云百炼（qwen4-max、glm-5.4 等）、DeepSeek、OpenAI、OpenRouter，或者添加任何 OpenAI 兼容的服务。",
+      "在面板里填接口地址和 API Key、从服务商获取模型列表、先测试能不能用，再点「使用这个模型」。同一服务商里换模型，对话接着进行；换服务商会开始新对话。key 只保存在这台电脑上，页面上只显示开头结尾几位。",
+      "命令行也能换：/model 查看，/model bailian qwen4-max 切换。"
+    ],
+    "en": [
+      "You can now switch models and providers: click \"开拍 · model name\" at the bottom of the workspace to open Models & providers. Besides Claude you can use Alibaba Cloud Bailian (qwen4-max, glm-5.4, ...), DeepSeek, OpenAI, OpenRouter, or add any OpenAI-compatible service.",
+      "In the panel, enter the API address and key, get the provider's model list, test a model, then click \"Use this model\". Switching models within a provider keeps the conversation; switching providers starts a new one. Keys stay on this computer and only their first and last characters are shown.",
+      "In the terminal: /model to see them, /model bailian qwen4-max to switch."
+    ]
+  },
+  {
+    "id": "2026-12-07T18:18",
+    "date": "2026-12-07",
+    "zh": [
+      "插件市场上线了第一版（目前在命令行里用）：/plugins market 看有哪些插件，/plugins install 名字 一键安装，/plugins remove 名字 卸载。",
+      "第一批插件：「浏览器」（用真浏览器打开网页、点击、截图，适合录屏和收集资料，免费）和「ElevenLabs 配音」（配音、语音转文字、音效，需要 ElevenLabs 的 API Key，安装后会告诉你去哪申请）。",
+      "网页上的插件页面下一步做。"
+    ],
+    "en": [
+      "The first version of the plugin market (command line for now): /plugins market shows what's available, /plugins install NAME installs one, /plugins remove NAME removes it.",
+      "First plugins: Browser (open pages in a real browser, click and take screenshots, for screen recordings and research; free) and ElevenLabs voice (voice-over, transcription, sound effects; needs an ElevenLabs API key, and Kaipai tells you where to get one).",
+      "A plugins page on the web comes next."
+    ]
+  },
+  {
+    "id": "2026-12-07T18:12",
+    "date": "2026-12-07",
+    "zh": [
+      "首页加了素材马上开始上传：可以边传边打字，按回车就直接进项目，不用再干等上传；传完的素材也马上开始分析。",
+      "点素材旁边的 ×，已经传上去的那份也会删掉。加了素材却没按回车就离开的，项目列表里会标「没开始」：24 小时内打开就一直保留，否则自动清掉。"
+    ],
+    "en": [
+      "Files added on the home page start uploading right away: they upload while you type, and Enter takes you straight in without waiting. Analysing them starts right away too.",
+      "× next to a file also removes the copy already uploaded. If you add files and leave without pressing Enter, the project shows as \"Not started\" in your list: open it within 24 hours to keep it, otherwise it's removed automatically."
+    ]
+  },
+  {
+    "id": "2026-12-07T18:11",
+    "date": "2026-12-07",
+    "zh": [
+      "插件管理的底层做好了：插件可以开、关，需要密钥（API Key）的插件可以在开拍里填写，密钥只存在你的服务器上、显示时打码。",
+      "除了开拍自带的插件，你也可以把插件放进 ~/lev/plugins/ 自己安装，格式和 Claude Code 插件一样。",
+      "目前在命令行里用 /plugins 管理；网页上的插件页面下一步再做。"
+    ],
+    "en": [
+      "Plugin management, under the hood: plugins can be turned on and off, and plugins that need an API key can have it entered in Kaipai. Keys stay on your server and are shown masked.",
+      "Besides the built-in plugins, you can install your own in ~/lev/plugins/, in the same format as Claude Code plugins.",
+      "For now, manage them with /plugins in the command line. A plugins page on the web comes next."
+    ]
+  },
+  {
+    "id": "2026-12-07T17:50",
+    "date": "2026-12-07",
+    "zh": [
+      "项目页变成了剪辑台：中间是监视器，播放开拍剪的每一版小样；下面是时间线，每段按长短排开，显示入点画面、时长和字幕，鼠标停在一段上能看到开拍为什么选它，点一段就从那里开始放。",
+      "看着 AI 剪：开拍改片时监视器显示「正在剪 v2…」；新版本一存好，新加的片段从左边素材里飞进时间线，删掉的淡出，改过的闪一下，小样做好自动播放。",
+      "每改一次都存成新的一版（v1 › v2 › v3），点旧版本可以回看；满意了点「导出成片」，开拍会导出 1080p 成片。点左边的素材或成片，也在监视器里播放。"
+    ],
+    "en": [
+      "The project page is now a cutting desk: the monitor in the middle plays a quick preview of every version 开拍 cuts, and the timeline below lays out its segments by length, with the in-point frame, duration and caption. Hover a segment to see why 开拍 chose it; click it to play from there.",
+      "Watch the AI cut: while 开拍 edits, the monitor says \"Cutting v2…\"; as soon as the version is saved, new segments fly in from your footage on the left, removed ones fade out, changed ones flash, and the preview plays as soon as it's ready.",
+      "Every change is saved as a new version (v1 › v2 › v3); click an older one to look at it again. When you're happy, click \"Export final video\" and 开拍 exports it in 1080p. Clicking footage or a finished video on the left plays it in the monitor."
+    ]
+  },
+  {
+    "id": "2026-12-07T17:33",
+    "date": "2026-12-07",
+    "zh": [
+      "修好一个会让开拍直接退出的问题：智能体查看 1MB 以上的大图片（比如整页网页截图）时，程序会崩溃。现在大图能正常看了。",
+      "以后智能体底层再出意外，开拍不会退出，而是提示「这一步出错了，对话已重新开始」，你把要求再说一遍就能接着做。"
+    ],
+    "en": [
+      "Fixed a crash: Kaipai quit when the agent looked at an image over 1 MB (such as a full-page web screenshot). Large images now work.",
+      "If something else goes wrong under the hood, Kaipai no longer quits. It says the conversation was restarted, and you can repeat your request to carry on."
+    ]
+  },
+  {
+    "id": "2026-12-07T17:32",
+    "date": "2026-12-07",
+    "zh": [
+      "新的首页效果演示「视频墙」：在地址后面加 /?demo=wall 打开。页面先是纯黑，只有白色的输入框和按钮；片子的小样一条条从右边滑进来，先下载好的先出场，直到铺满整个屏幕，之后不时有格子换成别的片子。",
+      "每条小样下载完整才上屏，所以出场后不会卡；第一次打开要先生成小样，会慢几秒，之后就快了。现在的首页没变，可以对比着看。"
+    ],
+    "en": [
+      "New home page demo, the video wall: open it by adding /?demo=wall to the address. The page starts pure black with only the white input box and buttons; short previews of your videos slide in from the right one by one, first downloaded first, until they fill the screen, and then a cell swaps to another video now and then.",
+      "Each preview is fully downloaded before it appears, so nothing stutters once it's on screen. The very first visit takes a few extra seconds while the previews are made. The regular home page is unchanged, so you can compare."
+    ]
+  },
+  {
+    "id": "2026-12-07T17:20",
+    "date": "2026-12-07",
+    "zh": [
+      "首页改成极简：第一屏只有片子在后面播放，中间偏下一个输入框，别的字都去掉了。",
+      "输入框里会提示一句「Tab → 一句示例要求」，空着的时候按 Tab 就把它填进去；加素材和开始都换成了图标按钮。",
+      "导航只剩左上角的「开拍」和右上角一个小胶囊（更新日志、中英切换），不再挡画面；右下角是暂停，底部中间的箭头往下看全部项目。"
+    ],
+    "en": [
+      "The home page is now minimal: the first screen is just your video playing, with one input box a little below the centre. All other text is gone.",
+      "The box suggests a request as \"Tab → …\"; press Tab in the empty box to use it. Add media and Start are now icon buttons.",
+      "Navigation is just 开拍 in the top-left corner and a small pill (changelog, language) in the top-right, so it no longer covers the picture. Pause sits bottom-right; the arrow at the bottom centre scrolls to all projects."
+    ]
+  },
+  {
+    "id": "2026-12-07T17:12",
+    "date": "2026-12-07",
+    "zh": [
+      "首页不再压暗：背景就是原样播放的片子，标题、输入框、按钮直接浮在上面。",
+      "文字会跟着画面自动换色：画面亮的时候换成深色字和浅色玻璃，画面暗的时候是白字和深色玻璃，顶部导航也跟着变，所以什么片子都看得清。"
+    ],
+    "en": [
+      "The home page is no longer darkened: the background is your video playing as it is, with the title, input box and buttons floating on top.",
+      "Text adapts to the picture: on bright footage it switches to dark text and light glass, on dark footage it stays white on dark glass, and the top bar follows, so it reads well on any video."
+    ]
+  },
+  {
+    "id": "2026-12-07T17:07",
+    "date": "2026-12-07",
+    "zh": [
+      "首页换成了苹果「液态玻璃」风格：顶部是悬浮的玻璃胶囊导航，输入框、按钮、项目卡片都是半透明的玻璃，能透出后面放映的片子；用 Chrome 打开时玻璃还会折射背后的画面，鼠标移过去有一点高光跟着走。",
+      "首页字体换成系统字体（苹果设备上是苹方 / SF）；主要按钮是白色胶囊。系统开了「减少透明度」时，玻璃会变成不透明的面板。项目里面的工作台样子不变。"
+    ],
+    "en": [
+      "The home page now has an Apple \"Liquid Glass\" look: a floating glass capsule for navigation, and translucent glass for the input box, buttons and project cards, so the showreel shows through. In Chrome the glass also bends the picture behind it, and a soft highlight follows the pointer.",
+      "Home uses the system font (SF / PingFang on Apple devices), with white pill buttons for the main actions. With \"Reduce transparency\" turned on, the glass becomes solid panels. The workspace inside a project looks the same as before."
+    ]
+  },
+  {
+    "id": "2026-12-07T16:41",
+    "date": "2026-12-07",
+    "zh": [
+      "首页更好读、更好用：放映厅里的视频再亮，上面的字也看得清；手机上的按钮都放大到好点的大小。",
+      "点「暂停」时，下面那排小封面也会停下来；「更新日志」弹窗可以按 Esc 关掉，键盘操作不会跑到后面的页面上。"
+    ],
+    "en": [
+      "The home page is easier to read and use: text stays readable however bright the showreel video is, and buttons are bigger on phones.",
+      "Pause now also stops the drifting poster strip; the changelog window closes with Esc and keyboard focus stays inside it."
+    ]
+  },
+  {
+    "id": "2026-12-07.15",
+    "date": "2026-12-07",
+    "zh": [
+      "首页变成了放映厅：后面一条接一条地放你做好的片子（每个项目最新的一条，静音），「今天剪什么？」输入框就在上面，打开首页就能看到作品，也能马上开始剪新的。",
+      "左下角是片名和「打开项目」「暂停」「开声音」「上一条 / 下一条」；最下面一排小封面慢慢漂，点哪条放哪条。往下滑是全部项目。",
+      "还没有成片时，首页和以前一样。"
+    ],
+    "en": [
+      "The home page is now a showreel: your finished videos play one after another behind the \"What are we cutting today?\" box (the newest from each project, muted), so you see your work and can start a new cut right away.",
+      "Bottom left: the title plus Open project, Pause, Sound on and Previous / Next. A strip of posters drifts along the bottom; click one to play it. Scroll down for all projects.",
+      "Until you have a finished video, the home page looks the same as before."
+    ]
+  },
+  {
+    "id": "2026-12-07.14",
+    "date": "2026-12-07",
+    "zh": [
+      "图片素材的缩略图以前显示不出来，现在修好了。",
+      "素材多的项目更省钱：开拍会先看一份每个素材一行的总览，需要时再看单个素材的细节。"
+    ],
+    "en": [
+      "Thumbnails of image files didn't show before; fixed.",
+      "Cheaper on projects with lots of media: 开拍 first reads a one-line-per-file overview and only opens a file's details when it needs them."
+    ]
+  },
+  {
+    "id": "2026-12-07.13",
+    "date": "2026-12-07",
+    "zh": [
+      "改名了：Lev（列夫）现在叫「开拍」，这是开拍的第二版。网页和对话里都换成了新名字（以前的更新日志保留原样）。",
+      "首页左上角的小牌子从「Монтаж」换成了开拍的口号「Moteur !」。"
+    ],
+    "en": [
+      "New name: Lev is now 开拍 (Kaipai), the second version of 开拍. The web page and the chat use the new name (earlier changelog entries are left as they were).",
+      "The small tag at the top left of the home page now reads 开拍's motto, \"Moteur !\", instead of \"Монтаж\"."
+    ]
+  },
+  {
+    "id": "2026-12-07.12",
+    "date": "2026-12-07",
+    "zh": [
+      "列夫现在能「看见」你的素材了：上传后，它会在后台给每段视频和每张图片抽几帧看一遍，记下画面内容、关键词和问题（模糊、太暗等），还会找出视频的镜头切换点和没声音的片段。",
+      "所以剪辑时它能按内容挑镜头、排顺序，你也可以直接问它「哪段有灯塔」。",
+      "素材多或视频长时，第一句话发出后可能要等一会儿，等待时会显示「正在看新素材 3/11」。"
+    ],
+    "en": [
+      "Lev can now \"see\" your media: after an upload it samples a few frames of every video and image in the background and notes what's in the picture, keywords and problems (blurry, too dark...), plus where shots change and where the sound is silent.",
+      "So it can pick and order shots by content, and you can simply ask \"which clip has the lighthouse?\"",
+      "With lots of media or long videos, your first message may wait a little while; you'll see \"Looking at new media 3/11\"."
+    ]
+  },
+  {
+    "id": "2026-12-07.11",
+    "date": "2026-12-07",
+    "zh": [
+      "列夫剪片时不再拖慢电脑：所有 ffmpeg 都以最低优先级运行，并留出一个 CPU 核心，剪片时网页照样流畅。",
+      "列夫会按这台电脑的性能自动选择编码设置；有可用的显卡硬件编码器（NVIDIA、Intel、苹果）时会用它导出，更快、几乎不占 CPU。"
+    ],
+    "en": [
+      "Lev no longer slows the computer down while editing: every ffmpeg runs at the lowest priority and leaves a CPU core free, so the page stays smooth during exports.",
+      "Lev picks encoding settings to suit the computer, and uses a hardware encoder (NVIDIA, Intel, Apple) when the machine has a working one: faster, with almost no CPU load."
+    ]
+  },
+  {
+    "id": "2026-12-07.10",
+    "date": "2026-12-07",
+    "zh": [
+      "列夫做完视频会给它起一个片名，成片就用这个名字保存（比如「阳台晒太阳的猫.mp4」），项目名也会变成这个片名。",
+      "还没出片之前，项目先用根据你第一句话起的临时名字；出片后以片名为准。之后再出 v2、v3 版本，项目名保持片名不变。"
+    ],
+    "en": [
+      "When Lev finishes a video it gives it a title and saves it under that name (like \"Cat Napping in the Sun.mp4\"), and the project takes the same name.",
+      "Until the first video is done, the project keeps the temporary name from your first message; after that the video's title wins. Later v2, v3 versions keep the same project name."
+    ]
+  },
+  {
+    "id": "2026-12-07.9",
+    "date": "2026-12-07",
+    "zh": [
+      "新项目会自动起名、分类：你发出第一句话后几秒钟，项目名就从时间（如 20261207-153012）变成「燕麦拿铁新品广告」这样的名字。",
+      "分类有 Vlog、口播、广告、混剪、活动、教程、其他。首页可以按分类筛选项目，卡片右上角也会显示分类。",
+      "如果第一句话看不出要剪什么（比如只说了「你好」），会等你下一句再起名。"
+    ],
+    "en": [
+      "New projects name and categorize themselves: a few seconds after your first message, the project's name changes from a timestamp (like 20261207-153012) to something like \"Oat Latte Promo\".",
+      "Categories are Vlog, Talking, Ad, Montage, Event, Tutorial and Other. Filter projects by category on the home page; each card shows its category in the corner.",
+      "If your first message doesn't say what the video is about (say, just \"hi\"), Lev waits for the next one."
+    ]
+  },
+  {
+    "id": "2026-12-07.8",
+    "date": "2026-12-07",
+    "zh": [
+      "进入项目后不再显示蓝色导航栏，换成一条细工具条：左边「←」回到所有项目，旁边是项目名；右边是「新会话」和中英切换。"
+    ],
+    "en": [
+      "Inside a project the blue navigation bar is gone. A slim toolbar replaces it: \"←\" goes back to all projects, next to the project name; \"New session\" and the language switch are on the right."
+    ]
+  },
+  {
+    "id": "2026-12-07.7",
+    "date": "2026-12-07",
+    "zh": [
+      "网页换了新样子：蓝色台头、夜色背景，和开拍工作台是同一种风格。",
+      "新的首页：在「今天剪什么？」下面说一句想剪成什么样，拖进素材，点「开始」，就会新建一个项目并进入，开始剪。",
+      "首页下方列出所有项目，每个项目一张卡片，带封面图、素材和成片数量，点一下就能回到那个项目。打开首页不会再自动新建项目。",
+      "项目里，素材和成片挪到了左边，带缩略图；右上角的「项目」可以回到首页。"
+    ],
+    "en": [
+      "A new look: blue top bar and a night-blue workspace, in the same style as the 开拍 workbench.",
+      "New home page: under \"What are we cutting today?\", say what you want, drop in your footage and press Start. Lev creates a project and gets to work.",
+      "All your projects are listed below as cards with a cover picture and media/video counts; click one to go back to it. Opening the home page no longer creates a project by itself.",
+      "Inside a project, Media and Output are now on the left with thumbnails; \"Projects\" at the top right takes you home."
+    ]
+  },
+  {
+    "id": "2026-12-07.6",
+    "date": "2026-12-07",
+    "zh": [
+      "可以在网页上传素材了：把视频、音频、图片直接拖到页面上，或者点右侧「素材」旁边的「上传」，会显示上传进度。同名文件不会被覆盖，会自动加编号。",
+      "列夫剪好视频后，成片会直接出现在对话里，可以当场播放，也可以下载。",
+      "右侧的素材和成片都可以点开预览、下载。"
+    ],
+    "en": [
+      "You can now upload media in the browser: drop videos, audio or images onto the page, or click \"Upload\" next to Media on the right. Progress is shown, and files with the same name are kept side by side, never overwritten.",
+      "When Lev finishes a video, it appears right in the chat, ready to play or download.",
+      "Click any file under Media or Output to preview or download it."
+    ]
+  },
+  {
+    "id": "2026-12-07.5",
+    "date": "2026-12-07",
+    "zh": [
+      "Lev 现在会自动整理素材信息：每次对话前，给项目里每个素材记下时长、分辨率、帧率、编码和有没有声音，存在项目的 .lev/index/ 里。",
+      "智能体直接读这些记录，不用每次重新查看素材，回答更快。"
+    ],
+    "en": [
+      "Lev now keeps notes on your media: before each turn it records every file's duration, resolution, frame rate, codecs and audio in the project's .lev/index/.",
+      "The agent reads these notes instead of probing files again, so answers come faster."
+    ]
+  },
+  {
+    "id": "2026-12-07.4",
+    "date": "2026-12-07",
+    "zh": [
+      "新增在线更新：有新版本时右上角会弹出通知，列出新版本的更新内容。",
+      "可以点「立即更新」，更新完成后页面自动刷新；也可以点「暂不」，之后右上角会留一个「有新版本」的入口。",
+      "页面底部状态栏会显示当前版本。"
+    ],
+    "en": [
+      "Online updates: when a new version is out, a notice pops up at the top right with what's new.",
+      "Click \"Update now\" and the page reloads when it's done, or \"Not now\" and an \"Update available\" link stays at the top right.",
+      "The status bar now shows the current version."
+    ]
+  },
+  {
+    "id": "2026-12-07.3",
+    "date": "2026-12-07",
+    "zh": [
+      "网页显示更新日志：每次更新后第一次打开网页，会弹窗告诉你这次更新了什么。",
+      "右上角「更新日志」按钮可以随时查看全部更新记录。"
+    ],
+    "en": [
+      "The web page now shows what's new: after each update, the first visit pops up the changes.",
+      "Use the \"Changelog\" button at the top right to see all past updates."
+    ]
+  },
+  {
+    "id": "2026-12-07.2",
+    "date": "2026-12-07",
+    "zh": [
+      "新增项目：每次打开网页会新建一个项目，素材和成片都放在项目里。",
+      "右侧「项目」区可以新建项目，也可以「恢复项目」回到以前的项目。",
+      "刷新页面还在同一个项目里；什么都没放的空项目会自动删除。"
+    ],
+    "en": [
+      "Projects: each visit starts a new project that holds its media and output.",
+      "Use the Project panel on the right to start a new project or resume a past one.",
+      "Reloading keeps you in the same project; empty projects are removed automatically."
+    ]
+  },
+  {
+    "id": "2026-12-07.1",
+    "date": "2026-12-07",
+    "zh": [
+      "网页第一版：可以和列夫对话，回复边生成边显示。",
+      "工具调用显示成一行，结果可以展开；需要你批准的操作会弹出批准卡片。",
+      "支持中文 / English 切换。"
+    ],
+    "en": [
+      "First web version: chat with Lev, with replies streamed as they are written.",
+      "Tool calls show as one line with expandable results; risky actions ask for your approval.",
+      "Switch between 中文 and English."
+    ]
+  }
+]

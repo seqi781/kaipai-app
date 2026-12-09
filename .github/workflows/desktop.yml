@@ -1,0 +1,129 @@
+# Build the desktop folder of 开拍 on Linux, macOS (Apple Silicon) and Windows, test it, and keep the archives
+# (Actions → Desktop → the run → Artifacts). Only by hand (Run workflow): 开拍 is released as the npm package now
+# (deploy/npm/build.py), so pushes and tags don't start this.
+name: Desktop
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]  # 22.04: older glibc, so the build runs on more Linux
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONIOENCODING: utf-8
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      # tag v1.2.3 → 1.2.3; otherwise 0.1.<run number>
+      KAIPAI_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('0.1.{0}', github.run_number) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build the web page
+        working-directory: web
+        run: npm ci && npm run build
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv, Pillow
+        run: python -m pip install uv pillow
+
+      - name: Build
+        run: python deploy/desktop/build.py --out build/desktop --no-pack
+
+      - name: Test the build (its own Python, compiled 开拍, bundled ffmpeg)
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then PY=build/desktop/Kaipai/python/python.exe; else PY=build/desktop/Kaipai/python/bin/python3; fi
+          SMOKE_INSTALLED=1 "$PY" tests/smoke.py
+
+      - name: Test the launcher (web page answers)
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            (cd build/desktop/Kaipai && cmd //c "Kaipai.cmd --no-browser --port 8799" > ../launch.log 2>&1 &)
+          else
+            (cd build/desktop/Kaipai && ./Kaipai --no-browser --port 8799 > ../launch.log 2>&1 &)
+          fi
+          for i in $(seq 60); do curl -sf http://127.0.0.1:8799/api/version && break; sleep 2; done
+          curl -sf http://127.0.0.1:8799/ | grep -q "<div id=\"root\"" || { cat build/desktop/launch.log; exit 1; }
+          echo; echo "launcher ok"
+
+      - name: Make the installer
+        run: python deploy/desktop/installer.py --app build/desktop/Kaipai --out build/installer --version "${KAIPAI_VERSION#v}"
+
+      - name: Install it and run it
+        run: |
+          export LEV_HOME="$RUNNER_TEMP/lev-installed"
+          case "$RUNNER_OS" in
+            Windows)
+              SETUP="$(ls build/installer/Kaipai-Setup-*.exe)"
+              MSYS_NO_PATHCONV=1 "$SETUP" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER
+              DIR="$(cygpath -u "$LOCALAPPDATA")/Programs/Kaipai"
+              ls "$DIR"
+              MSYS_NO_PATHCONV=1 cmd /c "$(cygpath -w "$DIR/lev.cmd")" --help ;;
+            macOS)
+              hdiutil attach build/installer/Kaipai-*.dmg -mountpoint /tmp/kaipai-dmg -nobrowse
+              cp -R /tmp/kaipai-dmg/Kaipai.app "$RUNNER_TEMP/"
+              hdiutil detach /tmp/kaipai-dmg
+              "$RUNNER_TEMP/Kaipai.app/Contents/MacOS/Kaipai" &
+              for i in $(seq 60); do curl -sf http://127.0.0.1:8790/api/version && break; sleep 2; done
+              curl -sf http://127.0.0.1:8790/api/version | grep -q '"commit":""' || { echo "not the compiled build"; exit 1; }
+              curl -sf http://127.0.0.1:8790/ | grep -q '<div id="root"' && echo " app ok" ;;
+            Linux)
+              mkdir -p "$RUNNER_TEMP/home" && tar xzf build/installer/Kaipai-*.tar.gz -C "$RUNNER_TEMP/home"
+              HOME="$RUNNER_TEMP/home" sh "$RUNNER_TEMP/home/Kaipai/install.sh"
+              HOME="$RUNNER_TEMP/home" "$RUNNER_TEMP/home/.local/bin/lev" --help ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kaipai-${{ runner.os }}
+          path: |
+            build/installer/Kaipai-*.exe
+            build/installer/Kaipai-*.dmg
+            build/installer/Kaipai-*.tar.gz
+          retention-days: 14
+          compression-level: 0
+
+  # Run on a tag v* → a release of this repository with the installers (the npm package is built by deploy/npm/build.py).
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the previous tag, for the notes
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 deploy/desktop/notes.py "$TAG" > notes.md
+          cat notes.md
+          ls -la dist
+          gh release create "$TAG" dist/* -R "${{ github.repository }}" --title "开拍 Kaipai ${TAG#v}" --notes-file notes.md
+

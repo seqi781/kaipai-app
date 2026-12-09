@@ -1,0 +1,24 @@
+{
+  "name": "talk",
+  "version": "0.1.0",
+  "description": "Talking-head editing: keeps the chosen sentences of someone talking to the camera and cuts out the pauses, from the speech transcript.",
+  "mcpServers": {
+    "talk": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.talk.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "talk_cut", "side_effect": "read" }
+      ],
+      "i18n": {
+        "en": { "name": "Talking-head editing", "description": "For videos of someone talking to the camera: keeps the sentences you want (the best take when something was said several times) and cuts out the long pauses between them, leaving a little breathing room. Works from the speech-to-text transcript." },
+        "zh": { "name": "口播剪辑", "description": "剪对着镜头说话的口播视频：留下要的句子（同一句说了几遍就留最好的一遍），去掉句子之间的长停顿，留一点呼吸的余量。基于语音转文字的结果。" }
+      }
+    }
+  }
+}

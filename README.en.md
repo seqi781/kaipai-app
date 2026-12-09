@@ -4,6 +4,8 @@
 
 **Say one sentence, get a finished video.**
 
+**Open source (MIT): anyone can rewrite the core.**
+
 Kaipai is an AI video editor that runs on your own computer. Add your videos, photos and music and say what you want: it looks through the footage, picks the shots, cuts, adds captions and music, and exports the video. You watch it come together on the cutting desk, segment by segment; if something's off, just say so.
 
 ![Six videos Kaipai made on its own, playing side by side](assets/showcase.gif)
@@ -15,7 +17,7 @@ Those six are from one night in which Kaipai made 35 short videos. [Watch a real
 Open your AI assistant in a terminal ([Claude Code](https://claude.com/claude-code), Codex, Gemini CLI …) and send it this:
 
 ```text
-Install Kaipai on my computer and start it, following https://github.com/seqi781/kaipai-app/blob/main/INSTALL.md
+Install Kaipai on my computer and start it, following https://github.com/seqi781/kaipai-app/blob/master/INSTALL.md
 ```
 
 It does the rest: checks your computer can run Kaipai, installs it with npm, sets up its runtime, makes sure it's running, looks for an AI it can use (a Claude Code login, API keys), asks you step by step for anything missing, and opens Kaipai in your browser. No admin rights needed, and it won't ask you to paste keys into the chat.
@@ -42,6 +44,16 @@ The pictures are AI-generated, with Codex on a ChatGPT subscription (not counted
 - **Several agents at once**: watch each one work on the canvas, live.
 - **Replay**: play back the conversation and every cut version, to see how the video was made, step by step.
 - **Plugins**: motion graphics and 3D titles (Remotion), AI images, AI voices and more, one click on the plugins page.
+
+## Open source: anyone can rewrite the core
+
+All of Kaipai's source is in this repository, under the MIT license: anyone can change it, or rewrite the core from scratch. Kaipai's code was written by Claude Code in the first place, with the author designing the architecture, so the easiest way to change it is with an AI too: clone the repository, open it with Claude Code or Codex, and tell it what you want.
+
+- `lev/`: the core, what every kind of video needs: cut lists and rendering, media analysis, transcripts and captions, the agent, plugins.
+- `lev/core/`: the agent's brain. There are two, and you can switch: the Claude Agent SDK (`claude_sdk.py`), and LiteLLM (`litellm_loop.py`) for OpenAI, DeepSeek and other models.
+- `lev/plugins/`: plugins, each one an MCP server. What only one kind of video needs (talking-head cuts, say) goes in a plugin, not the core.
+- `web/`: the web app (React).
+- `deploy/`: packaging, releases, deployment.
 
 ## Install it yourself
 
@@ -95,6 +107,7 @@ Then delete `lev/runtime/` (the runtime) in your home folder. Delete all of `lev
 
 ## Notes
 
+- License: [MIT](LICENSE). Fonts, sample music and other third-party material: see [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 - Kaipai downloads [FFmpeg](https://ffmpeg.org/) (GPL) and uses it as a separate program (or uses the one already on your computer); where it came from: `lev/runtime/ffmpeg/SOURCE.txt`.
-- This repository holds only the released program and install guides (`INSTALL.md` is written for AI assistants), not the source code.
-- Problems and ideas: open an [issue](../../issues).
+- `INSTALL.md` is the install guide written for AI assistants.
+- Problems and ideas: open an [issue](../../issues); pull requests are welcome too.

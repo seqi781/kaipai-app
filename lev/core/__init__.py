@@ -1,0 +1,136 @@
+"""开拍核心接口。
+
+入口插件（命令行、以后的网页）只认这里的接口：
+    agent.run(要求) -> 异步产出 Event
+核心的具体实现可以替换：A = Claude Agent SDK（claude_sdk.py），B = LiteLLM + 自己的工具循环（litellm_loop.py）。
+"""
+
+import re
+from dataclasses import dataclass, field
+from typing import AsyncIterator, Awaitable, Callable, Protocol
+
+# 入口插件提供的「问用户」函数：(工具名, 参数, 原因) -> 是否批准
+AskFn = Callable[[str, dict, str], Awaitable[bool]]
+
+# 后台 / 并行任务：智能体结束这一轮后没人管，成片交不出来，几个一起跑还会把内存吃光（2026-12-07 实测）。
+# 先去掉 heredoc 正文和引号里的字（Python 的 a & b、文字里的「&」不算），再找 & / nohup / setsid / disown
+_HEREDOC = re.compile(r"<<-?\s*(['\"]?)(\w+)\1[^\n]*\n.*?\n\s*\2[ \t]*(?=\n|$)", re.S)
+_QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
+_BACKGROUND = re.compile(r"\b(?:nohup|setsid|disown)\b|(?<![&>|<])&(?![&>])")
+
+
+def background_job(command: str, tool_input: dict | None = None) -> bool:
+    """Would this shell command leave work running in the background or run jobs in parallel?"""
+    if tool_input and tool_input.get("run_in_background"):
+        return True
+    return bool(_BACKGROUND.search(_QUOTED.sub("''", _HEREDOC.sub("<<EOF", command))))
+
+
+def confirm_reason(lang: str = "en") -> str:
+    """Why 开拍 asks before a plugin tool marked confirm (it sends something outside this computer)."""
+    if lang == "zh":
+        return "这一步会把内容发到这台电脑以外（比如在 GitHub 上提 PR），先请你确认。"
+    return "This sends something outside this computer (e.g. opens a pull request on GitHub), so it needs your OK."
+
+
+def background_denied(lang: str = "en") -> str:
+    """What the agent is told when background_job() stops a command."""
+    if lang == "zh":
+        return ("不能后台或并行运行（`&`、nohup、run_in_background）：这一轮结束后没人管它们，用户拿不到结果，"
+                "几个一起跑还会把内存吃光。请在前台一次只跑一个、等它跑完（需要的话把超时设长，最多 10 分钟）；"
+                "更久的任务先做轻一点（更短、更低分辨率、更少帧），或者先问用户。")
+    return ("Background and parallel jobs (`&`, nohup, run_in_background) aren't allowed: once your turn ends nobody "
+            "watches them, the user gets nothing, and several at once can use up the memory. Run one command at a "
+            "time in the foreground and wait for it (set a longer timeout if needed, up to 10 minutes); make longer "
+            "jobs lighter first (shorter, lower resolution, fewer frames) or ask the user.")
+
+
+@dataclass
+class Event:
+    # text: 智能体说的一整段话（没有流式时）；
+    # text_start / text_delta / text_end: 流式输出一段话的开始、片段、结束；
+    # tool_call: 调用工具（data: input, id）；tool_result: 工具结果（data: id, name, is_error）；
+    # done: 本轮完成；error: 出错（两者的 data.cost_usd 都是这一轮的花费，不是累计；核心 B 不知道模型价格时是 None）
+    kind: str
+    text: str = ""
+    data: dict = field(default_factory=dict)
+
+
+class Agent(Protocol):
+    async def start(self) -> None: ...
+    def run(self, request: str) -> AsyncIterator[Event]: ...
+    async def stop(self) -> None: ...
+    async def reset(self) -> None: ...  # 清空对话，开始新任务
+    async def set_model(self, model: str) -> None: ...  # 同一服务商里换模型，对话接着
+    async def status(self) -> dict: ...  # 给状态栏用：core / model / mode / context_pct
+
+
+def create_agent(workdir: str, ask: AskFn | None = None, lang: str = "en",
+                 provider: str | None = None, model: str | None = None, budget_usd: float | None = None) -> Agent:
+    """lang: "en" or "zh"，决定用哪一份系统提示词。
+    provider / model：用哪个服务商、哪个模型（providers.py）；不给就用当前选中的。
+    claude 类型走核心 A（Claude Agent SDK），openai 类型走核心 B（LiteLLM + 自己的循环）。
+    同一服务商里换模型用 agent.set_model()，对话接着；换服务商要新建智能体（对话重新开始）。
+    budget_usd：这个会话最多花多少钱（工作流运行用）。核心 A 花到了就停，这一轮以 error 结束（data.subtype 是
+    error_max_budget_usd）；核心 B 一样，按模型价格算（不知道价格时按一个保守的替代价估）。"""
+    import sys
+
+    from .providers import ProviderError, resolve
+
+    try:
+        choice = resolve(provider, model)
+    except ProviderError as e:
+        if provider:  # asked for explicitly: let the caller say what's wrong
+            raise
+        print(f"lev: {e} Using Claude instead.", file=sys.stderr)  # the saved choice broke: still start
+        choice = resolve("claude", "")
+    if choice["type"] == "claude":
+        from .claude_sdk import ClaudeSdkAgent
+
+        return ClaudeSdkAgent(workdir, ask, lang, choice["model"], budget_usd)
+    from .litellm_loop import LiteLLMAgent
+
+    return LiteLLMAgent(workdir, ask, lang, choice, budget_usd)
+
+
+def _side_model(vision: bool = False) -> dict | None:
+    """Which model does the small side tasks: the user's selected one when it isn't Claude (core B), so
+    开拍 works without a Claude login; None = Claude Haiku (core A). Describing media needs a model that
+    can see images: a selected model without vision falls back to Haiku."""
+    from .providers import ProviderError, resolve
+
+    try:
+        choice = resolve()
+    except ProviderError:
+        return None
+    if choice["type"] == "claude" or (vision and not choice["vision"]):
+        return None
+    return choice
+
+
+async def name_project(request: str, files: list[str], lang: str = "en") -> dict:
+    """One cheap model call: a short project name + a category for the user's first request.
+    Returns {"name", "category", "cost_usd"}; name is "" when the request says nothing about the video."""
+    cfg = _side_model()
+    if cfg:
+        from .litellm_loop import name_project as impl_b
+
+        return await impl_b(cfg, request, files, lang)
+    from .claude_sdk import name_project as impl
+
+    return await impl(request, files, lang)
+
+
+
+async def describe_media(header: str, frames: list[tuple[float, str]], lang: str = "en") -> dict:
+    """One cheap vision call: what a media file shows, from its sampled frames [(seconds, jpeg path)].
+    header: a text line about the file (name, kind, duration, shot changes).
+    Returns {"summary", "frames" (one line per frame), "tags", "notes", "cost_usd"}."""
+    cfg = _side_model(vision=True)
+    if cfg:
+        from .litellm_loop import describe_media as impl_b
+
+        return await impl_b(cfg, header, frames, lang)
+    from .claude_sdk import describe_media as impl
+
+    return await impl(header, frames, lang)

@@ -1,0 +1,76 @@
+{
+  "name": "workflow",
+  "version": "0.1.0",
+  "description": "Workflows and background tasks: save a way of making videos and run it again on new material, or hand a job to a background agent in a project of its own.",
+  "mcpServers": {
+    "workflow": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": [
+        "-m",
+        "lev.plugins.workflow.server"
+      ]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        {
+          "name": "workflow_save",
+          "side_effect": "write"
+        },
+        {
+          "name": "workflow_list",
+          "side_effect": "read"
+        },
+        {
+          "name": "workflow_delete",
+          "side_effect": "write"
+        },
+        {
+          "name": "workflow_run",
+          "side_effect": "write"
+        },
+        {
+          "name": "workflow_runs",
+          "side_effect": "read"
+        },
+        {
+          "name": "task_start",
+          "side_effect": "write"
+        },
+        {
+          "name": "task_wait",
+          "side_effect": "read"
+        },
+        {
+          "name": "task_status",
+          "side_effect": "read"
+        },
+        {
+          "name": "task_stop",
+          "side_effect": "write"
+        },
+        {
+          "name": "workflow_done",
+          "side_effect": "write"
+        },
+        {
+          "name": "workflow_fail",
+          "side_effect": "write"
+        }
+      ],
+      "i18n": {
+        "en": {
+          "name": "Workflows and tasks",
+          "description": "Keep a way of making videos and let 开拍 repeat it on new material in the background, with nobody watching. Say “save this as a workflow”: 开拍 asks you what changes each time and how to handle the unusual cases, then saves it. Later say “run it on these videos”. Background tasks: say “make one short for each clip, in the background” and 开拍 hands each job to a background agent in a project of its own; check them with `lev task`."
+        },
+        "zh": {
+          "name": "工作流和后台任务",
+          "description": "把一种做视频的方法存下来，以后换新素材，开拍在后台自动再做一遍，不用人盯着。说「把这次的做法存成工作流」，开拍会先问你每次换什么、遇到特殊情况怎么办，商量好再保存；以后说「用它处理这几条视频」就行。后台任务：说「这几条视频各剪一条短片，放后台做」，开拍会把每件活交给一个后台智能体，各自在新项目里做；用 `lev task` 查看进度。"
+        }
+      }
+    }
+  }
+}
