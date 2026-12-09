@@ -49,20 +49,28 @@ async def transcribe(file: str, language: str | None = None, hint: str | None = 
 
 
 @mcp.tool(structured_output=False)
-async def transcript_fix(file: str, replace: dict[str, str]) -> str:
+async def transcript_fix(file: str, replace: dict[str, str] | None = None, script: str | None = None) -> str:
     """Correct misheard words in a file's transcript: {"wrong": "right", …}, e.g. {"嘴城": "罪城", "一把墙": "一把枪"}.
     Every occurrence is replaced and the timing follows the words; subtitles from "captions": "auto" use the
     corrected text (re-render the cut to see it). Transcribing the file again with a new hint drops the fixes.
-    Returns the corrected transcript."""
+    script: the text that was actually spoken, when you have it (a voice-over made from your script): the transcript
+    is aligned to it, so every word and punctuation mark comes from the script and the timing from the audio
+    (subtitles break at the script's punctuation). One call instead of finding each misheard word; replace still
+    works on top of it. Returns the corrected transcript."""
     rel, path, _ = _file(file)
     workdir = Path.cwd()
+    if not replace and not str(script or "").strip():
+        raise ToolError("Give replace ({\"wrong\": \"right\"}) or script (the text that was spoken).")
     try:
-        t, n = transcript.fix(workdir, rel, path, replace)
+        t, n = transcript.fix(workdir, rel, path, replace, script)
     except transcript.TranscriptError as e:
         raise ToolError(str(e)) from None
     if not n:
+        if str(script or "").strip() and not replace:
+            return "The transcript already matches the script.\n" + transcript.summary(workdir, t)
         raise ToolError("None of these words are in the transcript; copy them exactly as transcribe wrote them.")
-    return f"{n} replaced.\n" + transcript.summary(workdir, t)
+    return (f"{n} {'line(s) aligned to the script / words replaced' if script else 'replaced'}.\n"
+            + transcript.summary(workdir, t))
 
 
 if __name__ == "__main__":

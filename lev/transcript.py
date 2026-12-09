@@ -167,14 +167,16 @@ def _save(workdir, rel: str, t: dict) -> None:
     os.replace(tmp, out)
 
 
-def fix(workdir, rel: str, path: Path, replace: dict) -> tuple[dict, int]:
+def fix(workdir, rel: str, path: Path, replace: dict | None = None, script: str | None = None) -> tuple[dict, int]:
     """把听错的字词改对：{"错的": "对的", …}，改在转写结果里（再转一次就没了）。每个字的时间跟着走：
-    没动的字时间不变，换上的字平分被换掉的那几个字的时间。返回 (结果, 改了几处)。"""
+    没动的字时间不变，换上的字平分被换掉的那几个字的时间。返回 (结果, 改了几处)。
+    script：念的原文（比如照稿子配的音）。先按原文对齐：每句的字和标点都换成原文里对应的那一段，时间照旧；
+    再做 replace。原文可以只是录音的一部分；对不上（短的那边一半以上的字不一样）就报错，什么都不改。"""
     t = load(workdir, rel, path)
     if not t:
         raise TranscriptError(f"{rel} has no transcript yet: call transcribe first.")
+    count = _align(t, script) if str(script or "").strip() else 0
     pairs = [(str(a), str(b)) for a, b in (replace or {}).items() if str(a) and str(a) != str(b)]
-    count = 0
     for line in t.get("lines") or []:
         chars = _chars(line.get("words") or [])
         old = new = "".join(c for c, _, _ in chars)
@@ -187,6 +189,66 @@ def fix(workdir, rel: str, path: Path, replace: dict) -> tuple[dict, int]:
     if count:
         _save(workdir, rel, t)
     return t, count
+
+
+_CORE = re.compile(r"[^\W_]", re.UNICODE)  # 对齐时只比字母、数字、汉字（标点、空格不算）
+
+
+def _align(t: dict, script: str) -> int:
+    """按原文对齐（见 fix）：转写和原文都只取字母、数字、汉字来比；每句换成原文里从它第一个字起、到下一句第一个字
+    之前的那一段（中间漏听的字、标点都归前一句），最后一句到它最后一个字后面的标点为止。返回改了几句。"""
+    lines = t.get("lines") or []
+    chars = [_chars(line.get("words") or []) for line in lines]
+    tc = [(i, k) for i, cs in enumerate(chars) for k, (c, _, _) in enumerate(cs) if _CORE.match(c)]
+    sc = [m.start() for m in _CORE.finditer(script)]
+    if not tc or not sc:
+        return 0
+    a = "".join(chars[i][k][0] for i, k in tc).lower()
+    b = "".join(script[j] for j in sc).lower()
+    where: dict[int, int] = {}  # 转写里第几个字 -> 原文里第几个字
+    same = 0
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            same += i2 - i1
+        if op in ("equal", "replace"):
+            for n in range(i1, i2):
+                where[n] = j1 + min(j2 - j1 - 1, (n - i1) * (j2 - j1) // (i2 - i1))
+    if same < min(len(a), len(b)) * 0.5:  # 原文可以只是这条录音的一部分（或者反过来），但对上的字要过半
+        raise TranscriptError(f"The script doesn't match this transcript (only {same} of {min(len(a), len(b))} "
+                              "characters are the same): give the text that was actually spoken in this file. "
+                              "Nothing was changed.")
+    first: dict[int, int] = {}  # 每句第一个、最后一个对上的字在原文里的位置
+    last: dict[int, int] = {}
+    ks: dict[int, list[int]] = {}  # 每句的字（字母、数字、汉字）在这句里的位置，和其中对上了的
+    hit: dict[int, list[int]] = {}
+    for n, (i, k) in enumerate(tc):
+        ks.setdefault(i, []).append(k)
+        if n in where:
+            first.setdefault(i, sc[where[n]])
+            last[i] = sc[where[n]]
+            hit.setdefault(i, []).append(k)
+    order = sorted(first)
+    count = 0
+    for x, i in enumerate(order):
+        start = first[i]
+        if x + 1 < len(order):
+            end = first[order[x + 1]]
+        else:
+            end = last[i] + 1
+            while end < len(script) and not _CORE.match(script[end]) and not script[end].isspace():
+                end += 1
+        new = " ".join(script[start:end].split())
+        old = "".join(c for c, _, _ in chars[i])
+        # 原文从一句话中间才开始、或者在一句话中间就完了：这句里原文外面的部分照转写的留着
+        if x == 0 and hit[i][0] != ks[i][0] and _CORE.search(head := old[:hit[i][0]]):
+            new = head.strip() + new
+        if x == len(order) - 1 and hit[i][-1] != ks[i][-1] and _CORE.search(tail := old[hit[i][-1] + 1:]):
+            new = new + tail.rstrip()
+        if new and new != old:
+            lines[i]["words"] = _retime(chars[i], new)
+            lines[i]["text"] = join_words([w[2] for w in lines[i]["words"]])
+            count += 1
+    return count
 
 
 def _chars(words: list) -> list[tuple[str, float, float]]:
