@@ -2,7 +2,13 @@
 
 [![中文](https://img.shields.io/badge/%E8%AF%AD%E8%A8%80-%E4%B8%AD%E6%96%87-8c8c8c?style=for-the-badge)](README.md) [![English](https://img.shields.io/badge/Language-English-1677ff?style=for-the-badge)](README.en.md)
 
-Edit videos with AI: add your footage, say what you want, and Kaipai picks the shots, cuts, adds captions and sound, and exports the video. Runs on your own computer; your footage stays there.
+**Say one sentence, get a finished video.**
+
+Kaipai is an AI video editor that runs on your own computer. Add your videos, photos and music and say what you want: it looks through the footage, picks the shots, cuts, adds captions and music, and exports the video. You watch it come together on the cutting desk, segment by segment; if something's off, just say so.
+
+![Six videos Kaipai made on its own, playing side by side](assets/showcase.gif)
+
+Those six are from one night in which Kaipai made 35 short videos. [Watch a real run](assets/demo-zh.mp4) (37 s, sped up in the middle; recorded in the Chinese interface, an English recording is on the way): one sentence in, the cut ready in 3 min 15 s, for $0.11.
 
 ## Deploy with one sentence
 
@@ -13,6 +19,29 @@ Install Kaipai on my computer and start it, following https://github.com/seqi781
 ```
 
 It does the rest: checks your computer can run Kaipai, installs it with npm, sets up its runtime, makes sure it's running, looks for an AI it can use (a Claude Code login, API keys), asks you step by step for anything missing, and opens Kaipai in your browser. No admin rights needed, and it won't ask you to paste keys into the chat.
+
+## What it made
+
+In one night (10.5 hours) Kaipai made 35 short videos. The first two were made in a conversation and saved as workflows; the rest ran in the background, one after another. Finding public-domain stories or news, writing the script, generating pictures, voice-over, cutting, music: Kaipai did all of it. The agent's model costs came to about $11.
+
+<details>
+<summary>All 35 covers</summary>
+
+![The covers of all 35 videos](assets/wall-en.jpg)
+
+</details>
+
+The pictures are AI-generated, with Codex on a ChatGPT subscription (not counted in the $11). The music is by Kevin MacLeod (CC BY 4.0).
+
+## What it does
+
+- **Edits your footage**: add videos, photos and music, and say what you want. The cutting desk shows every version and why each segment is there; say what to change and it changes just that.
+- **People talking**: it transcribes the speech, picks by sentence, cuts pauses and slips, and the captions follow the words.
+- **No footage? Fine**: with plugins it finds a public-domain story for a script, then generates pictures, clips and voice-over, and makes a short video.
+- **Save what worked as a workflow**: give it a new topic and it runs again in the background; queue up a batch.
+- **Several agents at once**: watch each one work on the canvas, live.
+- **Replay**: play back the conversation and every cut version, to see how the video was made, step by step.
+- **Plugins**: motion graphics and 3D titles (Remotion), AI images, AI voices and more, one click on the plugins page.
 
 ## Install it yourself
 
@@ -32,9 +61,25 @@ Supports macOS (Apple Silicon, Intel), Windows 10 / 11 64-bit, Linux x86-64 / ar
 
 ## First run
 
+The first time you open it, a guide walks you through making one video with a set of sample photos and music.
+
 Kaipai needs an AI model. If you've signed in to [Claude Code](https://claude.com/claude-code) on this computer, it just works; or enter an API key for a model (Anthropic, OpenAI, DeepSeek, OpenRouter …) in Kaipai. The plugins page finds the tools and keys already on your computer and sets them up in one click.
 
 Projects and settings live in `lev/` in your home folder; upgrading or reinstalling leaves them alone.
+
+## What it costs
+
+Kaipai uses your own AI model, and that's where the money goes:
+
+- signed in to Claude Code on this computer, it uses your Claude subscription;
+- or enter an API key (Anthropic, OpenAI, DeepSeek, OpenRouter …) and pay the provider for what you use.
+
+For reference: the demo above cost $0.11, and the 35 videos averaged about $0.30 each (Claude Sonnet). Every turn shows what it cost, and workflows and background tasks can have a spending limit.
+
+## Privacy
+
+- Your media files stay on your computer. To understand them, Kaipai sends frames and text from them to the AI model you chose.
+- Installed Kaipai sends anonymous usage data once a day to help improve it: version, system, how each turn went, how long it took and what it cost, which tools were used. No conversations, file names, media or keys. Under Plugins → This computer in the web page you can see exactly what is sent and turn it off any time; `kaipai telemetry off` in a terminal turns it off too.
 
 ## Upgrade
 
