@@ -935,6 +935,8 @@ USAGE = """Usage:
   lev -r, --resume NAME [REQUEST]  open a project by name or id
   lev run                          list the workflows and the last runs
   lev run WORKFLOW [INPUT=VALUE …]  run a workflow with nobody watching; prints the result as JSON
+                                   (--review: afterwards it watches what it made and improves the workflow)
+  lev review RUN                   review a run that delivered: watch it, write output/review.md, improve the workflow
   lev task "WHAT TO DO" [FILE …]   hand a job to a background agent in a new project (--budget DOLLARS, default 2)
   lev task [ID] [--stop]           list the background tasks, show one, or stop one
   lev tutorial [ID]                install a tutorial: a ready-made project to replay and try (list: lev tutorial list)
@@ -959,9 +961,13 @@ def show_workflows() -> None:
         print(f"\n{BOLD}Last runs{RESET}")
     for r in recs:
         done = "; ".join(f"{k}: {v}" for k, v in (r.get("outputs") or {}).items())
+        rv = r.get("reviewed") or {}
         print(f"  {r['id']} · {r.get('workflow')} · {r.get('status')} · ${r.get('cost_usd') or 0:.2f}"
-              + (f" · {done}" if done else f" · {r['error'][:120]}" if r.get("error") else ""))
-    print(f"{DIM}Run one: lev run WORKFLOW INPUT=VALUE … (repeat an input for several files){RESET}")
+              + (f" · {done}" if done else f" · {r['error'][:120]}" if r.get("error") else "")
+              + (f" · review {rv['status']}" + (f", improved {rv['improved']}×" if rv.get("improved") else "")
+                 if rv else " · review after" if r.get("review") else ""))
+    print(f"{DIM}Run one: lev run WORKFLOW [--review] INPUT=VALUE … (repeat an input for several files) · "
+          f"review one that delivered: lev review RUN{RESET}")
 
 
 def run_main(args: list[str]) -> None:
@@ -978,19 +984,43 @@ def run_main(args: list[str]) -> None:
         if args[0] == "--id" and len(args) == 2:  # a background run started by workflow_run (lev/workflows.py)
             rec = asyncio.run(workflows.execute(args[1]))
         else:
+            review = "--review" in args
+            args = [a for a in args if a != "--review"]
+            if not args:
+                raise workflows.WorkflowError("Which workflow? lev run WORKFLOW [--review] [INPUT=VALUE …]")
             inputs: dict[str, list[str]] = {}
             for a in args[1:]:
                 k, sep, v = a.partition("=")
                 if not sep or not k:
                     raise workflows.WorkflowError(f"Inputs are INPUT=VALUE, not {a!r}.")
                 inputs.setdefault(k, []).append(v)
-            rec = workflows.queue(args[0], {k: v if len(v) > 1 else v[0] for k, v in inputs.items()}, Path.cwd())
+            rec = workflows.queue(args[0], {k: v if len(v) > 1 else v[0] for k, v in inputs.items()}, Path.cwd(),
+                                  review=review)
             rec = asyncio.run(workflows.execute(rec["id"]))
     except workflows.WorkflowError as e:
         print(f"{RED}{e}{RESET}", file=sys.stderr)
         sys.exit(2)
     print(json.dumps(rec, ensure_ascii=False, indent=1))
     sys.exit(0 if rec.get("status") == "done" else 1)
+
+
+def review_main(args: list[str]) -> None:
+    """lev review RUN: review a run that delivered (lev/workflows.py review()). Like lev run: what the agent does goes
+    to stderr, the run's record (JSON, the review in "reviewed") to stdout; exit 0 = reviewed, 1 = the review failed,
+    2 = it couldn't start."""
+    from . import workflows
+
+    try:
+        if len(args) != 1 or args[0].startswith("-"):
+            raise workflows.WorkflowError("lev review RUN (a run id from lev run)")
+        if os.environ.get("LEV_TASK_ID"):
+            raise workflows.WorkflowError("This is a background task: it can't start reviews.")
+        rec = asyncio.run(workflows.review(args[0]))
+    except workflows.WorkflowError as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(2)
+    print(json.dumps(rec, ensure_ascii=False, indent=1))
+    sys.exit(0 if (rec.get("reviewed") or {}).get("status") == "done" else 1)
 
 
 def task_main(args: list[str]) -> None:
@@ -1137,6 +1167,9 @@ def main() -> None:
     usage = USAGE.format(projects=projects.PROJECTS_DIR)
     if args[:1] == ["run"]:  # workflows; a request that starts with "run" needs quotes: lev "run …"
         run_main(args[1:])
+        return
+    if args[:1] == ["review"]:  # reviewing a workflow run; a request that starts with "review" needs quotes
+        review_main(args[1:])
         return
     if args[:1] == ["task"]:  # background tasks; a request that starts with "task" needs quotes: lev "task …"
         task_main(args[1:])

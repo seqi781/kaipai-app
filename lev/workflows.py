@@ -52,6 +52,8 @@ DEFAULT_COST, MAX_COST = 2.0, 20.0
 MAX_STEPS = 20000  # steps 最长这么多字
 FEEDBACK = "feedback.jsonl"  # 旧版本的开拍不认识它，也不会动它（改工作流只换 workflow.json 和 assets）
 MAX_RUNS = 50  # 一次最多排这么多
+REVIEW_COST = 0.5  # 复盘最多花这么多（也不超过这个工作流每次运行上限的一半）
+REPORT = {"zh": "复盘.md", "en": "review.md"}  # 复盘报告，写在运行的项目的 output/ 里
 
 
 class WorkflowError(ValueError):
@@ -234,7 +236,7 @@ def made_by(work: str | Path) -> dict | None:
         wf = load(state["workflow"])
     except WorkflowError:
         return None
-    return {"workflow": wf["name"], "run": state.get("id")}
+    return {"workflow": wf["name"], "run": state.get("id"), "reviewing": bool(state.get("reviewing"))}
 
 
 def feedback(name: str, last: int = 0) -> list[dict]:
@@ -254,9 +256,11 @@ def feedback(name: str, last: int = 0) -> list[dict]:
     return out[-last:] if last else out
 
 
-def improve(name: str, text: str, changes, project: str | None = None, run: str | None = None) -> tuple[dict, list]:
+def improve(name: str, text: str, changes, project: str | None = None, run: str | None = None,
+            by: str | None = None) -> tuple[dict, list]:
     """按用户的一条意见改工作流的步骤（steps）。changes：[{"old": 步骤里原样的一段, "new": 改成什么}]，old 为空就是
-    在最后加一段；一处不对就一处都不改。改之前的版本照常放进 old/<时间>/，意见记进 feedback.jsonl。"""
+    在最后加一段；一处不对就一处都不改。改之前的版本照常放进 old/<时间>/，意见记进 feedback.jsonl。
+    by="review"：意见来自跑完后的复盘（review()），不是用户说的。"""
     wf = load(name)
     if _version(wf) > FORMAT_VERSION:
         raise WorkflowError(f"{wf['name']!r} was saved by a newer version of 开拍; update 开拍 before changing it.")
@@ -292,7 +296,8 @@ def improve(name: str, text: str, changes, project: str | None = None, run: str 
         raise WorkflowError("\n".join(errs) + "\nNothing was changed.")
     # assets: the workflow's own (there is no media/ in its folder, so save() keeps them)
     saved = save({**wf, "steps": steps}, workdir=WORKFLOWS_DIR / wf["name"])
-    entry = {"at": _now(), "text": text[:2000], "project": project, "run": run, "changes": done}
+    entry = {"at": _now(), "text": text[:2000], "project": project, "run": run, "changes": done,
+             **({"by": by} if by else {})}
     with open(WORKFLOWS_DIR / saved["name"] / FEEDBACK, "a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
     return saved, done
@@ -449,8 +454,8 @@ def resolve_inputs(wf: dict, given: dict, base: Path | None = None) -> dict:
     return out
 
 
-def queue(name: str, inputs: dict, base: Path | None = None) -> dict:
-    """排一次运行（还没开始跑：前台用 execute()，后台用 start()）。"""
+def queue(name: str, inputs: dict, base: Path | None = None, review: bool = False) -> dict:
+    """排一次运行（还没开始跑：前台用 execute()，后台用 start()）。review：跑完再复盘一轮（_review()）。"""
     wf = load(name)
     if _version(wf) > FORMAT_VERSION:
         raise WorkflowError(f"{wf['name']!r} was saved by a newer version of 开拍; update 开拍 to run it.")
@@ -464,6 +469,8 @@ def queue(name: str, inputs: dict, base: Path | None = None) -> dict:
     rid = f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
     rec = {"id": rid, "workflow": wf["name"], "inputs": resolved, "status": "queued", "queued": _now(),
            "cost_usd": 0.0, "max_cost_usd": wf["max_cost_usd"], "log": str(RUNS_DIR / f"{rid}.log")}
+    if review:
+        rec["review"] = True
     _write(_run_file(rid), rec)
     return rec
 
@@ -726,8 +733,134 @@ async def execute(rid: str, log=None) -> dict:
         if state:
             _write(work / ".lev" / "run.json", {**state, "finished": True})
         _write(_run_file(rid), rec)
-    log(f"Run {rid}: {rec['status']}" + (f" ({rec['error']})" if rec.get("error") else ""))
+        log(f"Run {rid}: {rec['status']}" + (f" ({rec['error']})" if rec.get("error") else ""))
+        if rec.get("review") and rec.get("status") == "done":
+            await _review(rec, log)  # the same slot: it is part of the same job
     return rec
+
+
+async def review(rid: str, log=None) -> dict:
+    """复盘一次已经跑完、交付了的运行（lev review）：先等名额。返回运行记录（结果在 "reviewed" 里）。"""
+    log = log or (lambda s: print(s, file=sys.stderr, flush=True))
+    rec = get(rid)
+    if rec.get("status") != "done":
+        raise WorkflowError(f"Run {rid} is {rec.get('status')}: only runs that delivered can be reviewed.")
+    if (rec.get("reviewed") or {}).get("status") == "running" and _alive((rec.get("reviewed") or {}).get("pid")):
+        raise WorkflowError(f"Run {rid} is being reviewed right now.")
+    with await wait_slot(log, f"Waiting for a free slot (this computer runs {machine.max_agents()} at a time)…"):
+        await _review(rec, log)
+    return rec
+
+
+_REVIEW = {
+    "en": """Review the run {run} of the workflow "{name}", which has just finished. It runs in the background: \
+nobody is watching, so don't ask questions. You are the first viewer of what it made, and the editor who wants the \
+next one to be better.
+
+It delivered:
+{outputs}
+
+1. Watch it. ffprobe for length and size; take about 20 evenly spaced frames into one contact sheet with ffmpeg \
+(e.g. ffmpeg -v error -i VIDEO -vf "fps=20/SECONDS,scale=240:-1,tile=5x4" -frames:v 1 .lev/review/sheet.jpg) and \
+look at it with Read; for the voice and captions, read the transcript and the cut in .lev/. Open the other \
+deliverables too (cover, copy …). If you can't see pictures, judge from the transcript, the cut and the file \
+details, and say in the report that you didn't see the frames.
+2. Compare with the workflow's steps (workflow_list name: "{name}"; the feedback it got so far is at the end). Look \
+for what a viewer would notice (garbled or wrong text in the picture, a character who changes between shots, wrong \
+words in the captions, a slow stretch, music over the voice, a cover you can't read, wrong copy) and for what the \
+steps leave unclear, so it would happen again every time. Note what works and should stay, too.
+3. Write the review to output/{report}: one sentence of verdict, then the problems (where: second or file; what; \
+why), then what you changed in the workflow. Keep it short.
+4. Problems that would come back every time: improve the workflow "{name}" with workflow_feedback. feedback: \
+"Review: " and what you saw. At most 3 changes, each a concrete rule a later run can follow; rather reword what is \
+there than keep adding; don't repeat what earlier feedback already covers. A problem of this one video alone doesn't \
+change the workflow; if nothing is worth changing, change nothing.
+5. Don't remake or re-export the video. Small files with plain mistakes (a typo in the copy, a missing credit) you \
+may fix directly.
+
+Spending limit for this review: ${cost:g}.""",
+    "zh": """复盘工作流「{name}」刚跑完的运行 {run}。这是后台运行：没人在看，不要提问。你是这次做出来的东西的第一个观众，\
+也是想让下一条做得更好的剪辑师。
+
+这次交付的：
+{outputs}
+
+1. 看一遍。ffprobe 看时长和画幅；用 ffmpeg 均匀抽 20 帧左右拼成一张联系表（例：ffmpeg -v error -i 视频 -vf \
+"fps=20/时长秒数,scale=240:-1,tile=5x4" -frames:v 1 .lev/review/sheet.jpg），用 Read 看；配音和字幕看 .lev/ 里的转写\
+和剪辑单。其他交付（封面、文案……）也逐个打开看。看不了图片的话，就凭转写、剪辑单和文件信息判断，并在报告里写明没看画面。
+2. 对照工作流的步骤（workflow_list name="{name}"，最后是以前收到的意见）找问题：观众会注意到的（画面里有乱码或错字、\
+人物前后不像同一个人、字幕错字、节奏拖沓、音乐盖住人声、封面看不清、文案不对），以及步骤没写清、以后每次都会再犯的。\
+做得好、该保持的也记下。
+3. 把复盘写进 output/{report}：先一句话结论，再列问题（在哪一秒或哪个文件、什么问题、为什么），最后写改了工作流的哪里。简短。
+4. 以后每次都会再犯的问题，用 workflow_feedback 改进工作流「{name}」：feedback 写「复盘：」加你看到的问题；最多 3 处，\
+每处是以后的运行能照做的具体规则；优先改写原有的句子，不要一直往后加；以前的意见里已经有的不要重复。只是这一条的个别问题\
+不改工作流；没有值得改的就不改。
+5. 不重做、不重新导出这条视频。文案、封面这类小文件里明显的错（错字、漏了署名）可以直接改好。
+
+这次复盘最多花 ${cost:g}。""",
+}
+
+
+def _review_request(wf: dict, rec: dict, lang: str) -> str:
+    zh = lang == "zh"
+    outs = []
+    for k, v in (rec.get("outputs") or {}).items():
+        spec = next((x for x in wf["outputs"] if x["name"] == k), {})
+        if spec.get("kind") == "text":
+            outs.append(f"- {k}: {str(v)[:300]}")
+        else:
+            work = Path(rec["project"]["path"])
+            files = [Path(f).relative_to(work).as_posix() if Path(f).is_relative_to(work) else f
+                     for f in (v if isinstance(v, list) else [v])]
+            outs.append(f"- {k} ({spec.get('kind', '?')}): " + ", ".join(files))
+    if rec.get("notes"):
+        outs.append(("这次运行留的说明：" if zh else "Notes the run left: ") + rec["notes"][:1000])
+    return _REVIEW["zh" if zh else "en"].format(
+        name=wf["name"], run=rec["id"], outputs="\n".join(outs) or "-", report=REPORT["zh" if zh else "en"],
+        cost=_review_budget(wf))
+
+
+def _review_budget(wf: dict) -> float:
+    return round(min(REVIEW_COST, max(0.05, wf["max_cost_usd"] / 2)), 2)
+
+
+async def _review(rec: dict, log) -> None:
+    """跑完再来一轮（同一个项目里接着聊）：像第一个观众那样看一遍做出来的东西，写复盘报告，以后每次都会再犯的问题
+    用 workflow_feedback 改进工作流（记成 by=review）。结果写进运行记录的 "reviewed"；出错只记下来，不影响运行本身。"""
+    wf = load(rec["workflow"])
+    lang = wf.get("lang") or "en"
+    work = Path((rec.get("project") or {}).get("path") or "/nonexistent")
+    state_file = work / ".lev" / "run.json"
+    state = _read(state_file) or {}
+    started, t0 = _now(), time.time()
+    before = len(feedback(wf["name"]))
+    rec["reviewed"] = {"status": "running", "started": started, "pid": os.getpid()}
+    _write(_run_file(rec["id"]), rec)
+    log(f"Review of run {rec['id']}: at most ${_review_budget(wf):g}")
+    try:
+        if not state.get("finished") or state.get("status") != "done":
+            raise WorkflowError("its project isn't a finished run that delivered.")
+        _write(state_file, {**state, "reviewing": True})
+        cost, end, said = await drive(work, _review_request(wf, rec, lang), lang, _review_budget(wf), log)
+        mine = [x for x in feedback(wf["name"])[before:] if x.get("run") == rec["id"]]
+        report = work / "output" / REPORT["zh" if lang == "zh" else "en"]
+        rec["reviewed"] = {"status": "done", "started": started, "finished": _now(),
+                           "seconds": round(time.time() - t0, 1), "cost_usd": round(cost, 4),
+                           "improved": len(mine), "report": str(report) if report.is_file() else None}
+        if end is not None and end.kind == "error":
+            rec["reviewed"]["error"] = (end.text or str(end.data.get("subtype") or ""))[:500]
+    except Exception as e:  # noqa: BLE001  a review that goes wrong mustn't turn a delivered run into a failed one
+        rec["reviewed"] = {"status": "failed", "started": started, "finished": _now(),
+                           "error": f"{type(e).__name__}: {e}"[-500:]}
+    finally:
+        now = _read(state_file)
+        if now and now.pop("reviewing", None) is not None:
+            _write(state_file, now)
+    _write(_run_file(rec["id"]), rec)
+    rv = rec["reviewed"]
+    log(f"Review of run {rec['id']}: {rv['status']}" + (f", improved the workflow {rv['improved']} time(s)"
+                                                         if rv.get("improved") else "")
+        + (f" ({rv['error']})" if rv.get("error") else ""))
 
 
 def describe_cost(work: Path) -> float:

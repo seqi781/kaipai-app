@@ -1314,7 +1314,11 @@ def auto_captions(workdir: Path, cut: dict) -> list[dict]:
         a = _num(x.get("in"), 0.0)
         take(x.get("src"), a, a + _num(x.get("dur"), 0.0), _num(x.get("start"), 0.0), 1.0)
 
-    max_w = 20 if cut.get("aspect") == "16:9" else 13  # 一行最宽多少（一个汉字算 1；竖屏、方屏的字幕一行约 13 个字）
+    # 一行最宽多少（一个汉字算 1）：竖屏、方屏最多 13 个字，横屏 20 个；字号大了按画面实际放得下的算
+    # （左右各留 7%），不然一行字幕在画面上又被折成两行，折的地方可能把一个词拆开（「品/行」）
+    aw, ah = ASPECTS.get(cut.get("aspect"), (9, 16))
+    fits = int(aw * 0.86 / min(aw, ah) / _caption_factor(cut))
+    max_w = max(5, min(20 if aw > ah else 13, fits))
     lines: list[dict] = []
 
     def add(cur: list[list]) -> None:
@@ -1370,6 +1374,13 @@ def _style(name: str, size: int, *, primary: str = "&H00FFFFFF", secondary: str 
             f"{spacing},0,{border},{outline},0,{align},{mh},{mh},{mv},1\n")
 
 
+def _caption_factor(cut: dict) -> float:
+    """字幕字号占画面短边的比例（字幕样式、caption_size 都算上）。"""
+    cs = cut.get("caption_style") if cut.get("caption_style") in CAPTION_STYLES else "plain"
+    return CAPTION_SIZES.get(cut.get("caption_size"), 1.0) * (
+        0.066 if cs in ("karaoke", "typewriter") else 0.055 if cs == "box" else 0.058)
+
+
 def _overlay_ass(cut: dict, W: int, H: int) -> str | None:
     """文字叠加层和字幕写成一份 ASS（时间按成片算）；都没有就 None。"""
     texts = [o for o in cut.get("overlays") or [] if isinstance(o, dict) and o.get("kind") == "text" and o.get("text")]
@@ -1408,7 +1419,7 @@ def _overlay_ass(cut: dict, W: int, H: int) -> str | None:
         cs = cut.get("caption_style") if cut.get("caption_style") in CAPTION_STYLES else "plain"
         timed = cs in ("karaoke", "typewriter")
         k = CAPTION_SIZES.get(cut.get("caption_size"), 1.0)
-        size, mc = round(m * k * (0.066 if timed else 0.055 if cs == "box" else 0.058)), round(W * 0.07)
+        size, mc = round(m * _caption_factor(cut)), round(W * 0.07)  # 一行能放几个字：auto_captions 按同样的算
         # 位置：bottom 离底边 10%；lower 离底边 26%（短视频平台底部压着标题和按钮）；middle 正中
         pos = cut.get("caption_pos") if cut.get("caption_pos") in CAPTION_POS else "bottom"
         align, mv = (5, 0) if pos == "middle" else (2, round(H * (0.26 if pos == "lower" else 0.1)))

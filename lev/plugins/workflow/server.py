@@ -87,7 +87,8 @@ async def workflow_list(name: str | None = None) -> str:
             raise ToolError(str(e)) from None
         fb = W.feedback(wf["name"], last=20)
         if fb:  # what the user asked for so far, oldest first (not part of the workflow: workflow_save ignores it)
-            wf = {**wf, "feedback_so_far": [{"at": x.get("at"), "said": x["text"]} for x in fb]}
+            wf = {**wf, "feedback_so_far": [{"at": x.get("at"), "said": x["text"], **({"by": x["by"]} if x.get("by")
+                                                                                   else {})} for x in fb]}
         return json.dumps(wf, ensure_ascii=False, indent=1)
     all_ = W.list_all()
     return "\n".join(W.describe(wf) for wf in all_) if all_ else "No workflows yet."
@@ -98,7 +99,8 @@ async def workflow_feedback(name: str, feedback: str, changes: list[dict[str, An
     """Fold the user's comment on a workflow, or on something it made, into its steps now, so the next runs get it
     (runs that haven't started yet included; a run already going keeps the old steps). The comment is the go-ahead:
     don't ask first, and tell the user afterwards what changed. Read the steps first (workflow_list name: …).
-    - feedback: what the user said, in their words (it is kept with the date, so later they can see what changed when).
+    - feedback: what the user said, in their words (it is kept with the date, so later they can see what changed when);
+      in a review after a run: "Review: " and what you saw.
     - changes: [{"old": "words copied exactly from the steps", "new": "what they become"}], or {"old": "", "new":
       "…"} to add a paragraph at the end. Change only what the comment is about; write it as a rule for every run
       (e.g. "captions: large, about 1/12 of the frame height"), not about this one video. If it goes against
@@ -108,7 +110,8 @@ async def workflow_feedback(name: str, feedback: str, changes: list[dict[str, An
     _not_in_run("changing a workflow")
     made = W.made_by(Path.cwd())
     try:
-        wf, done = W.improve(name, feedback, changes, project=Path.cwd().name, run=(made or {}).get("run"))
+        wf, done = W.improve(name, feedback, changes, project=Path.cwd().name, run=(made or {}).get("run"),
+                             by="review" if (made or {}).get("reviewing") else None)
     except W.WorkflowError as e:
         raise ToolError(str(e)) from None
 
@@ -134,13 +137,17 @@ async def workflow_delete(name: str) -> str:
 
 
 @mcp.tool(structured_output=False)
-async def workflow_run(name: str, runs: list[dict[str, Any]]) -> str:
+async def workflow_run(name: str, runs: list[dict[str, Any]], review: bool = False) -> str:
     """Run a workflow on new material in the background, once per item of runs. Each item maps the workflow's input
     names to values: a file (in this project's media/, or a full path), a list of files for inputs that take
     several, text for text inputs. Each run makes its own project; runs share this computer with background tasks
     (as many at once as it can take, the others wait) and each stops at the workflow's spending limit. This returns right away, and nobody is told when the
     runs end: tell the user how many started and what each may cost at most, and that you'll check on them when they
-    ask (workflow_runs). Only when the user asked for it."""
+    ask (workflow_runs). Only when the user asked for it.
+    review: after each run, one more turn watches what it made like a first viewer, writes output/复盘.md
+    (review.md for English workflows) and folds problems that would come back every time into the workflow
+    (workflow_feedback), so the workflow keeps getting better by itself; up to $0.5 more per run. Use it when the
+    user wants that (making videos every day, "review them", "keep improving")."""
     _not_in_run("starting runs")
     if not runs:
         raise ToolError("runs is empty: give one {input name: value} per run.")
@@ -153,13 +160,14 @@ async def workflow_run(name: str, runs: list[dict[str, Any]]) -> str:
                 W.resolve_inputs(wf, item, Path.cwd())
             except W.WorkflowError as e:
                 raise W.WorkflowError(f"runs[{i}]: {e}") from None
-        recs = [W.queue(wf["name"], item, Path.cwd()) for item in runs]
+        recs = [W.queue(wf["name"], item, Path.cwd(), review=review) for item in runs]
     except W.WorkflowError as e:
         raise ToolError(str(e)) from None
     for rec in recs:
         W.start(rec)
     return (f"Started {len(recs)} run(s) of {wf['name']!r} in the background, one after another, at most "
-            f"${wf['max_cost_usd']:g} each: " + ", ".join(r["id"] for r in recs))
+            f"${wf['max_cost_usd']:g} each" + (f" (and up to ${W._review_budget(wf):g} for the review after each)"
+                                               if review else "") + ": " + ", ".join(r["id"] for r in recs))
 
 
 def _line(rec: dict) -> str:
@@ -168,6 +176,12 @@ def _line(rec: dict) -> str:
         s += " · " + "; ".join(f"{k}: {v}" for k, v in (rec.get("outputs") or {}).items())
     elif rec.get("error"):
         s += " · " + rec["error"][:200]
+    rv = rec.get("reviewed")
+    if rv:
+        s += f" · review {rv.get('status')}" + (f", improved the workflow {rv['improved']}×" if rv.get("improved")
+                                                else "") + (f": {rv['report']}" if rv.get("report") else "")
+    elif rec.get("review"):
+        s += " · review after"
     return s
 
 

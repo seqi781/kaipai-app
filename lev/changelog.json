@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-09T17:00",
+    "date": "2026-12-09",
+    "zh": [
+      "工作流会自己复盘了：排工作流时说「跑完每条都复盘一下」（命令行加 --review），每条做完，开拍会像第一个观众那样看一遍成片，写一份简短的复盘（复盘.md），再把以后每次都会再犯的问题改进到工作流里，越做越好。已经跑完的也能补一次：lev review 运行编号。",
+      "字幕字号调大以后，不会再把一个词拆在两行了：开拍按画面上实际放得下的字数断句，先断在标点处。"
+    ],
+    "en": [
+      "Workflows review themselves now: when you start runs, ask for “review each one” (or add --review on the command line). After each run, Kaipai watches the video like a first viewer, writes a short review (review.md) and works problems that would come back every time into the workflow, so it keeps getting better. A finished run can be reviewed later too: lev review RUN.",
+      "Larger captions fit on one line now: they are split by how much actually fits on screen, at punctuation first, instead of being wrapped in the middle of a word (mostly a problem with Chinese)."
+    ]
+  },
+  {
     "id": "2026-12-09T15:35",
     "date": "2026-12-09",
     "zh": [
