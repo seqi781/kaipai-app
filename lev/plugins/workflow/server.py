@@ -14,6 +14,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from lev import machine
+from lev import schedules as S
 from lev import tasks as T
 from lev import workflows as W
 
@@ -91,7 +92,11 @@ async def workflow_list(name: str | None = None) -> str:
                                                                                    else {})} for x in fb]}
         return json.dumps(wf, ensure_ascii=False, indent=1)
     all_ = W.list_all()
-    return "\n".join(W.describe(wf) for wf in all_) if all_ else "No workflows yet."
+    out = "\n".join(W.describe(wf) for wf in all_) if all_ else "No workflows yet."
+    ss = S.schedules()
+    if ss:
+        out += "\n\nSchedules (workflow_schedule / workflow_unschedule):\n" + "\n".join(S.describe(x) for x in ss)
+    return out
 
 
 @mcp.tool(structured_output=False)
@@ -168,6 +173,40 @@ async def workflow_run(name: str, runs: list[dict[str, Any]], review: bool = Fal
     return (f"Started {len(recs)} run(s) of {wf['name']!r} in the background, one after another, at most "
             f"${wf['max_cost_usd']:g} each" + (f" (and up to ${W._review_budget(wf):g} for the review after each)"
                                                if review else "") + ": " + ", ".join(r["id"] for r in recs))
+
+
+@mcp.tool(structured_output=False)
+async def workflow_schedule(name: str, times: list[str], inputs: dict[str, Any] | None = None,
+                            timezone: str | None = None, review: bool = False) -> str:
+    """Run a workflow by itself every day at set times, e.g. an account that posts 3 videos a day. Only when the
+    user asked for it. The same workflow with the same inputs replaces its schedule (times, timezone, review).
+    - times: ["08:00", "12:00", "16:00"], in timezone (an IANA name like Asia/Shanghai; default this computer's).
+      Ask yourself whether the user's clock is this computer's: if they said a time in theirs, give their timezone.
+    - inputs: the same for every run. A text input left out is chosen by each run, which sees what the workflow
+      made lately and doesn't repeat it (e.g. leave out the story and every run picks a new one).
+    - review: each run reviews itself afterwards and improves the workflow (see workflow_run).
+    Runs start while 开拍's web service is running (or `lev schedule tick` from a system timer); times missed by
+    more than 3 hours are skipped. Tell the user when the next one is and the most it can cost a day."""
+    _not_in_run("scheduling runs")
+    try:
+        s = S.add(name, times, inputs, timezone, review)
+        wf = W.load(s["workflow"])
+    except (S.ScheduleError, W.WorkflowError) as e:
+        raise ToolError(str(e)) from None
+    day = len(s["times"]) * (wf["max_cost_usd"] + (W._review_budget(wf) if s.get("review") else 0))
+    return (f"Scheduled: {S.describe(s)}. At most ${day:g} a day. Stop it with workflow_unschedule "
+            f"(schedule: {s['id']!r}); runs already started go on.")
+
+
+@mcp.tool(structured_output=False)
+async def workflow_unschedule(schedule: str) -> str:
+    """Stop a schedule (its id: workflow_list shows them). Runs already started go on."""
+    _not_in_run("changing schedules")
+    try:
+        s = S.remove(schedule)
+    except S.ScheduleError as e:
+        raise ToolError(str(e)) from None
+    return f"Stopped: {s['workflow']} at {', '.join(s.get('times') or [])}."
 
 
 def _line(rec: dict) -> str:

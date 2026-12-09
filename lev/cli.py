@@ -937,6 +937,7 @@ USAGE = """Usage:
   lev run WORKFLOW [INPUT=VALUE …]  run a workflow with nobody watching; prints the result as JSON
                                    (--review: afterwards it watches what it made and improves the workflow)
   lev review RUN                   review a run that delivered: watch it, write output/review.md, improve the workflow
+  lev schedule [add|remove|tick]   run a workflow by itself every day at set times (no argument: list them)
   lev task "WHAT TO DO" [FILE …]   hand a job to a background agent in a new project (--budget DOLLARS, default 2)
   lev task [ID] [--stop]           list the background tasks, show one, or stop one
   lev tutorial [ID]                install a tutorial: a ready-made project to replay and try (list: lev tutorial list)
@@ -1021,6 +1022,53 @@ def review_main(args: list[str]) -> None:
         sys.exit(2)
     print(json.dumps(rec, ensure_ascii=False, indent=1))
     sys.exit(0 if (rec.get("reviewed") or {}).get("status") == "done" else 1)
+
+
+def schedule_main(args: list[str]) -> None:
+    """lev schedule …: workflows that run by themselves every day (lev/schedules.py)."""
+    from . import schedules, workflows
+
+    try:
+        if not args:
+            ss = schedules.schedules()
+            print(f"{BOLD}Schedules{RESET} {DIM}({schedules.FILE}){RESET}")
+            for x in ss:
+                print("  " + schedules.describe(x))
+            if not ss:
+                print(f"{DIM}None yet.{RESET}")
+            print(f"{DIM}Add: lev schedule add WORKFLOW --at 08:00,12:00,16:00 [--tz Asia/Shanghai] [--review] "
+                  f"[INPUT=VALUE …] · stop: lev schedule remove ID · runs start while 开拍's web service is running; "
+                  f"without it, run `lev schedule tick` every few minutes from a system timer{RESET}")
+            return
+        if args[0] == "add" and len(args) >= 2:
+            name, at, tz, review, inputs = args[1], "", None, False, {}
+            rest = args[2:]
+            while rest:
+                a = rest.pop(0)
+                if a in ("--at", "--tz") and rest:
+                    v = rest.pop(0)
+                    at, tz = (v, tz) if a == "--at" else (at, v)
+                elif a == "--review":
+                    review = True
+                elif "=" in a and not a.startswith("-"):
+                    k, _, v = a.partition("=")
+                    inputs.setdefault(k, []).append(v)
+                else:
+                    raise schedules.ScheduleError(f"Don't know {a!r}.")
+            x = schedules.add(name, at, {k: v if len(v) > 1 else v[0] for k, v in inputs.items()}, tz, review)
+            print(schedules.describe(x))
+        elif args[0] == "remove" and len(args) == 2:
+            x = schedules.remove(args[1])
+            print(f"Stopped: {x['workflow']} at {', '.join(x.get('times') or [])}.")
+        elif args == ["tick"]:
+            for rec in schedules.tick():
+                print(rec["id"])
+        else:
+            raise schedules.ScheduleError("lev schedule [add WORKFLOW --at HH:MM,… [--tz ZONE] [--review] [INPUT=VALUE …] "
+                                          "| remove ID | tick]")
+    except (schedules.ScheduleError, workflows.WorkflowError) as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(2)
 
 
 def task_main(args: list[str]) -> None:
@@ -1170,6 +1218,9 @@ def main() -> None:
         return
     if args[:1] == ["review"]:  # reviewing a workflow run; a request that starts with "review" needs quotes
         review_main(args[1:])
+        return
+    if args[:1] == ["schedule"]:  # workflows every day; a request that starts with "schedule" needs quotes
+        schedule_main(args[1:])
         return
     if args[:1] == ["task"]:  # background tasks; a request that starts with "task" needs quotes: lev "task …"
         task_main(args[1:])

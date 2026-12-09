@@ -637,7 +637,24 @@ ${cost:g}.""",
 }
 
 
-def _request(wf: dict, given: dict, assets: list[str], lang: str) -> str:
+def _recent(wf: dict, n: int = 30, skip: str | None = None) -> list[str]:
+    """这个工作流最近交付了的运行（新的在前）：日期、给了的文字输入、做出来的第一个文件名。没给的输入由运行自己挑时，
+    让它看看以前挑过什么，别重复（定时跑每天都是同样的输入，就靠这个）。"""
+    texts = {x["name"] for x in wf["inputs"] if x["kind"] == "text"}
+    out = []
+    for r in runs(300):
+        if r.get("workflow") != wf["name"] or r.get("status") != "done" or r.get("id") == skip:
+            continue
+        made = next((Path(f).stem for v in (r.get("outputs") or {}).values()
+                     for f in (v if isinstance(v, list) else [v]) if isinstance(f, str) and "/" in f), "")
+        said = [f"{k}={v}" for k, v in (r.get("inputs") or {}).items() if k in texts and isinstance(v, str)]
+        out.append(f"- {r['id'][:4]}-{r['id'][4:6]}-{r['id'][6:8]} {made}" + (f" ({'; '.join(said)[:200]})" if said else ""))
+        if len(out) >= n:
+            break
+    return out
+
+
+def _request(wf: dict, given: dict, assets: list[str], lang: str, run: str | None = None) -> str:
     zh = lang == "zh"
     lines = []
     for x in wf["inputs"]:
@@ -650,9 +667,16 @@ def _request(wf: dict, given: dict, assets: list[str], lang: str) -> str:
             shown = ", ".join(v) if isinstance(v, list) else v
         lines.append(f"- {x['name']}: {shown}" + (f" ({x['about']})" if x["about"] else ""))
     head = "每次都用的文件（在 media/ 里）：" if zh else "Files every run uses (in media/): "
+    extra = ""
+    if any(x["kind"] == "text" and given.get(x["name"]) is None for x in wf["inputs"]):  # 有要自己挑的
+        recent = _recent(wf, skip=run)
+        if recent:
+            extra = (("这个工作流最近做过的（没给的输入由你来挑时，不要和这些重复）：\n" if zh else
+                      "What this workflow made lately (where you choose an input that wasn't given, don't repeat "
+                      "these):\n") + "\n".join(recent) + "\n")
     return _REQUEST["zh" if zh else "en"].format(
         name=wf["name"], inputs="\n".join(lines) or ("（无）" if zh else "(none)"),
-        assets=(head + ", ".join(assets) + "\n") if assets else "", steps=wf["steps"],
+        assets=((head + ", ".join(assets) + "\n") if assets else "") + extra, steps=wf["steps"],
         outputs="\n".join(f"- {x['name']} ({x['kind']})" + (f": {x['about']}" if x["about"] else "")
                           for x in wf["outputs"]),
         cost=wf["max_cost_usd"])
@@ -970,7 +994,7 @@ async def _run(rec: dict, log) -> None:
     log(f"Project {project['name']}: {work}")
     await asyncio.to_thread(media_index.sync, work, lang, None)  # 和平常一样，先看一遍素材
     seen = describe_cost(work)
-    request = _request(wf, given, assets, lang)
+    request = _request(wf, given, assets, lang, rec["id"])
     cost, end, said = await drive(work, request, lang, max(0.05, wf["max_cost_usd"] - seen), log)
     rec["cost_usd"] = round(seen + cost, 4)
     state = _read(work / ".lev" / "run.json") or {}

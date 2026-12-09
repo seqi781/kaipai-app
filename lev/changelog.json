@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-09T20:14",
+    "date": "2026-12-09",
+    "zh": [
+      "工作流可以每天到点自己跑了：说「这个工作流每天 8 点、12 点、16 点各做一条，做完都复盘」，开拍就会按时自己排上，每次自己挑一个以前没做过的题目，越做越好。开拍的网页服务开着就会按时跑；命令行是 lev schedule。"
+    ],
+    "en": [
+      "Workflows can run by themselves every day: say “run this workflow at 8, 12 and 4 every day and review each one” and Kaipai starts the runs on time; each run picks a topic it hasn't made yet, and the workflow keeps getting better. Runs start while Kaipai's web service is running; on the command line it's lev schedule."
+    ]
+  },
+  {
     "id": "2026-12-09T17:05",
     "date": "2026-12-09",
     "zh": [

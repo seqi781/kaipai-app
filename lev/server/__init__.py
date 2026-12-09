@@ -25,7 +25,7 @@
     GET  /api/cuts?project=ID      versions of the cut (lev/cut.py): id, parent, by, created, title, note,
                                    segs, duration, preview (made yet?), rendering (being made), oldest first
     GET  /api/cut?project=ID&v=v3  one version of the cut (the latest without v)
-    GET  /api/workflows            saved workflows + the last runs (lev/workflows.py; the agent makes them)
+    GET  /api/workflows            saved workflows + the last runs + the schedules (lev/workflows.py, lev/schedules.py)
     DELETE /api/workflows/NAME     delete a workflow (kept aside in ~/lev/workflows/.deleted/)
     PUT  /api/workflows/upload?name=a.mp4   raw file body -> an input for a run (~/lev/runs/uploads/), returns its path
     POST /api/workflows/NAME/run   {runs: [{input: value}]} start runs in the background (files: uploads only)
@@ -71,7 +71,8 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import starlette.websockets
 
-from .. import cut, guide, machine, media_index, plugins, projects, system, sessions, tasks, telemetry, tutorial, workflows
+from .. import (cut, guide, machine, media_index, plugins, projects, schedules, system, sessions, tasks, telemetry,
+                tutorial, workflows)
 from ..naming import AutoNamer, name_from_output
 from . import update
 from ..core import create_agent, providers
@@ -515,6 +516,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="开拍")
     projects.sweep_drafts()  # home page uploads that never started
     threading.Thread(target=system.detect, daemon=True).start()  # what this computer has (lev/system.py)
+    threading.Thread(target=schedules.loop, daemon=True).start()  # workflows that run every day (lev/schedules.py)
     telemetry.upload_soon()  # usage data, at most once a day, installed builds only (lev/telemetry.py)
 
     # ---- providers and models (lev/core/providers.py); keys go in, never come out ----
@@ -704,7 +706,9 @@ def create_app() -> FastAPI:
     @app.get("/api/workflows")
     def workflow_list():
         workflows.sweep_uploads()
-        return {"workflows": workflows.list_all(), "runs": [_run_view(r) for r in workflows.runs(30)]}
+        return {"workflows": workflows.list_all(), "runs": [_run_view(r) for r in workflows.runs(30)],
+                "schedules": [{**x, "next": (n.isoformat(timespec="minutes") if (n := schedules.next_run(x)) else None)}
+                              for x in schedules.schedules()]}
 
     @app.delete("/api/workflows/{name}")
     def workflow_delete(name: str):
