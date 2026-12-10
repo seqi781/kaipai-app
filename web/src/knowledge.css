@@ -1,7 +1,9 @@
 /* ---- knowledge page (Knowledge.tsx): the map on the left, the note on the right ---- */
+/* exactly the window under the 60px top bar: the shell of "home" pages grows with its content, so flex: none (the
+   height counts) and a row that can't grow past it (the long index scrolls inside the panel, the map stays in view) */
 .kb {
-  flex: 1; min-height: 0; height: calc(100dvh - 60px);
-  display: grid; grid-template-columns: minmax(0, 1fr) min(440px, 40vw);
+  flex: none; height: calc(100dvh - 60px);
+  display: grid; grid-template-columns: minmax(0, 1fr) min(440px, 40vw); grid-template-rows: minmax(0, 1fr);
 }
 .kb-map {
   position: relative; min-width: 0; overflow: hidden;
