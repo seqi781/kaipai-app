@@ -329,6 +329,26 @@
               "--setup"
             ]
           ],
+          "ideas": [
+            {
+              "id": "motion-titles",
+              "i18n": {
+                "zh": {
+                  "name": "动效片头和产品展示",
+                  "about": "动画片头、要点、数据图，或者给产品、Logo 做 3D 展示，在这台电脑上渲染。",
+                  "needs": "要展示的文字和数字，或者产品图片、Logo（PNG、SVG、GLB 3D 模型）",
+                  "request": "用动效模板按下面的内容做一段短片：片头标题、要点、数据图或 3D 展示，挑合适的。做好先给我看小样。"
+                },
+                "en": {
+                  "name": "Motion titles and product shows",
+                  "about": "Animated titles, key points and charts, or a 3D show of a product or logo, rendered on this computer.",
+                  "needs": "The words and numbers to show, or product pictures and a logo (PNG, SVG, or a GLB 3D model)",
+                  "request": "Make a short piece with motion templates from what I describe below: an opening title, key points, a chart or a 3D show, whichever fits. Show me a preview first."
+                }
+              },
+              "plugins": []
+            }
+          ],
           "render": [
             "node",
             "${LEV_PLUGINS}/market/remotion/render.mjs",

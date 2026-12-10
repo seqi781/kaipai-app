@@ -1125,6 +1125,8 @@ USAGE = """Usage:
   lev task [ID] [--stop]           list the background tasks, show one, or stop one
   lev tutorial [ID]                install a tutorial: a ready-made project to replay and try (list: lev tutorial list)
   lev tutorial export PROJECT OUT  pack a project as a tutorial (.zip or folder; --link FILE=URL, --no-output)
+  lev works [PROJECT]              the finished videos of every project (or one), apart from the cut drafts
+  lev ideas                        the kinds of video 开拍 can make (start one: lev ideas start ID …)
   lev telemetry [show|on|off|send] usage data: show what is sent once a day, turn it on or off, send now
   lev -h, --help                   show this help
 In a session, /help lists the commands. Projects are in {projects}"""
@@ -1418,6 +1420,105 @@ def tutorial_main(args: list[str]) -> None:
         print()
 
 
+def _secs(s) -> str:
+    return f"{int(s) // 60}:{int(s) % 60:02d}" if isinstance(s, (int, float)) else "?"
+
+
+def works_main(args: list[str]) -> None:
+    """lev works [PROJECT] [--all]: the finished videos of every project, or of one."""
+    from . import works
+
+    all_ = "--all" in args
+    args = [a for a in args if a != "--all"]
+    if len(args) > 1:
+        print("Usage: lev works [PROJECT] [--all]", file=sys.stderr)
+        sys.exit(2)
+    try:
+        if args:
+            p = projects.find_project(args[0])
+            items = [{**w, "project": p["id"], "project_name": p["name"]} for w in works.list_works(p["path"], all_)]
+        else:
+            items = works.all_works()
+    except (projects.ProjectError, works.WorksError) as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(1)
+    if not items:
+        print(f"{DIM}No finished videos yet.{RESET}")
+        return
+    last = None
+    for w in items:
+        if w["project"] != last:
+            last = w["project"]
+            print(f"{BOLD}{w['project_name']}{RESET} {DIM}({w['project']}){RESET}")
+        extra = " · ".join(x for x in (w.get("aspect"), _secs(w.get("duration")),
+                                        f"group: {w['group']}" if w.get("group") else "",
+                                        f"idea: {w['idea']}" if w.get("idea") else "",
+                                        "copy" if w.get("copy") else "",
+                                        "not final" if w.get("final") is False else "") if x)
+        print(f"  {w['id']}  {w['title']}  {DIM}{w['file']} · {extra}{RESET}")
+    print(f"{DIM}{len(items)} finished video{'s' if len(items) != 1 else ''}.{RESET}")
+
+
+IDEAS_USAGE = """Usage:
+  lev ideas                          the kinds of video 开拍 can make, and what each still needs here
+  lev ideas start ID [FILE …] [TEXT] start one in a new project (files go into media/, TEXT is added to the request)
+  lev ideas sample ID PROJECT FILE   show a finished video as the idea's example (--clear: none)
+  lev ideas workflow NAME [--off]    list a saved workflow as an idea (or stop listing it)"""
+
+
+def ideas_main(args: list[str]) -> None:
+    from . import ideas
+
+    try:
+        if not args:
+            for i in ideas.list_ideas():
+                state = f"{CYAN}ready{RESET}" if not i["missing"] else f"{YELLOW}needs {', '.join(i['missing'])}{RESET}"
+                src = i["source"] + (f" {i['plugin']}" if i.get("plugin") else "")
+                print(f"{BOLD}{i['id']}{RESET}  {ideas.text(i, 'en', 'name')}  {DIM}({src}){RESET}  {state}")
+                if about := ideas.text(i, "en", "about"):
+                    print(f"    {about}")
+                if needs := ideas.text(i, "en", "needs"):
+                    print(f"    {DIM}You bring: {needs}{RESET}")
+                if s := i.get("sample"):
+                    print(f"    {DIM}Example: {s['project']}/{s['file']}{RESET}")
+            print(f"{DIM}{IDEAS_USAGE}{RESET}")
+            return
+        cmd, rest = args[0], args[1:]
+        if cmd == "start" and rest:
+            files = [a for a in rest[1:] if Path(a).is_file()]
+            words = [a for a in rest[1:] if not Path(a).is_file()]
+            project, idea = ideas.start(rest[0], files)
+            request = ideas.text(idea, "en", "request") + ("\n\n" + " ".join(words) if words else "")
+            print(f"{BOLD}{ideas.text(idea, 'en', 'name')}{RESET} {DIM}→ {project['path']}"
+                  f"{f' ({len(files)} file(s) in media/)' if files else ''}{RESET}")
+            try:
+                code = asyncio.run(amain(["-c", request]))
+            except KeyboardInterrupt:
+                print()
+                return
+            print(f"{DIM}Carry on with: lev -c{RESET}")
+            if code:
+                sys.exit(code)
+            return
+        if cmd == "sample" and len(rest) == 2 and rest[1] == "--clear":
+            ideas.set_sample(rest[0], None)
+            print("Cleared.")
+            return
+        if cmd == "sample" and len(rest) == 3:
+            i = ideas.set_sample(*rest)
+            print(f"{ideas.text(i, 'en', 'name')}: example is {i['sample']['project']}/{i['sample']['file']}")
+            return
+        if cmd == "workflow" and 1 <= len(rest) <= 2 and rest[1:] in ([], ["--off"]):
+            names = ideas.mark_workflow(rest[0], rest[1:] != ["--off"])
+            print(f"Workflows listed as ideas: {', '.join(names) or 'none'}")
+            return
+    except (ideas.IdeaError, projects.ProjectError, ValueError) as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(1)
+    print(IDEAS_USAGE, file=sys.stderr)
+    sys.exit(2)
+
+
 def telemetry_main(args: list[str]) -> None:
     from . import telemetry
     cmd = args[0] if args else "show"
@@ -1467,6 +1568,12 @@ def main() -> None:
         return
     if args[:1] == ["tutorial"]:  # a request that starts with "tutorial" needs quotes: lev "tutorial …"
         tutorial_main(args[1:])
+        return
+    if args[:1] == ["works"]:  # a request that starts with "works" needs quotes
+        works_main(args[1:])
+        return
+    if args[:1] == ["ideas"]:  # a request that starts with "ideas" needs quotes
+        ideas_main(args[1:])
         return
     # options are handled before anything starts: `lev --help` must not create a project or run a (paid) turn
     if args[:1] in (["-h"], ["--help"]):

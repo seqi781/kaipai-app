@@ -1943,11 +1943,19 @@ def describe(d: dict) -> str:
 
 def export(workdir, version: str | None = None) -> dict:
     """出成片（剪辑插件的 cut_export）。整台电脑同时出几条看机器（machine.max_exports，小机器一条）：几个智能体
-    （前台、后台任务、工作流运行）同时导出会把内存吃光，多的在这里排队等（~/lev/render.lock、render-1.lock …）。"""
-    from . import locks
+    （前台、后台任务、工作流运行）同时导出会把内存吃光，多的在这里排队等（~/lev/render.lock、render-1.lock …）。
+    导出的片子登记成这个项目的一条成片（lev/works.py），返回里多一项 "work"。"""
+    from . import locks, works
     from .projects import LEV_HOME
 
     LEV_HOME.mkdir(parents=True, exist_ok=True)
     seats = [LEV_HOME / ("render.lock" if i == 0 else f"render-{i}.lock") for i in range(machine.max_exports())]
     with locks.seat(seats):
-        return render(workdir, version, "final")
+        out = render(workdir, version, "final")
+    try:
+        cut = load(Path(workdir), out["version"])
+        out["work"] = works.record(Path(workdir), out["file"], out["version"], cut.get("title"), cut.get("aspect"))
+    except Exception as e:  # noqa: BLE001 — the video is made; a failed record must not lose it
+        out["work"] = None
+        out["work_error"] = f"{type(e).__name__}: {e}"
+    return out

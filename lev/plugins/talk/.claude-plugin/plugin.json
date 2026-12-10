@@ -15,6 +15,26 @@
       "tools": [
         { "name": "talk_cut", "side_effect": "read" }
       ],
+      "ideas": [
+        {
+          "id": "talk-cut",
+          "i18n": {
+            "zh": {
+              "name": "口播精剪",
+              "about": "对着镜头说的一段话：留下说得最好的一遍，去掉停顿和口误，配上字幕。",
+              "needs": "一段或几段对着镜头说话的视频",
+              "request": "把 media/ 里的口播视频精剪一下：同一句说了几遍就留最好的一遍，去掉长停顿和口误，配上字幕。剪好先给我看小样。"
+            },
+            "en": {
+              "name": "Talking-head cut",
+              "about": "Someone talking to the camera: keep the best take of each line, cut the pauses and slips, add subtitles.",
+              "needs": "One or a few videos of someone talking to the camera",
+              "request": "Tighten the talking-head video in media/: keep the best take when a line was said several times, cut the long pauses and slips, add subtitles. Show me a preview first."
+            }
+          },
+          "plugins": []
+        }
+      ],
       "i18n": {
         "en": { "name": "Talking-head editing", "description": "For videos of someone talking to the camera: keeps the sentences you want (the best take when something was said several times) and cuts out the long pauses between them, leaving a little breathing room. Works from the speech-to-text transcript." },
         "zh": { "name": "口播剪辑", "description": "剪对着镜头说话的口播视频：留下要的句子（同一句说了几遍就留最好的一遍），去掉句子之间的长停顿，留一点呼吸的余量。基于语音转文字的结果。" }

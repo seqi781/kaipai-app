@@ -16,7 +16,9 @@
         { "name": "cut_read", "side_effect": "read" },
         { "name": "cut_propose", "side_effect": "write" },
         { "name": "cut_edit", "side_effect": "write" },
-        { "name": "cut_export", "side_effect": "write" }
+        { "name": "cut_export", "side_effect": "write" },
+        { "name": "works_list", "side_effect": "read" },
+        { "name": "works_update", "side_effect": "write" }
       ],
       "i18n": {
         "en": { "name": "Cutting desk", "description": "Cut from an edit list: each change is saved as a new version with a quick preview, and the final video is exported when you're happy." },

@@ -18,6 +18,26 @@
         { "name": "news_feed", "side_effect": "read" },
         { "name": "web_download", "side_effect": "write" }
       ],
+      "ideas": [
+        {
+          "id": "web-explainer",
+          "i18n": {
+            "zh": {
+              "name": "网页内容做成视频",
+              "about": "给一个网址或一个话题：读资料、写稿、配音、配画面和字幕，做成一条讲解短视频。",
+              "needs": "一个网址或一个话题；有自己的图片、视频更好",
+              "request": "把下面这个网页（或话题）做成一条 1 分钟左右的竖屏讲解短视频：读资料、写口播稿、配音、配画面和字幕。剪好先给我看小样。"
+            },
+            "en": {
+              "name": "Web page to video",
+              "about": "A link or a topic: read up, write a script, add a voice-over, pictures and subtitles, and make a short explainer.",
+              "needs": "A link or a topic; your own pictures or clips help",
+              "request": "Turn the page (or topic) below into a vertical explainer of about a minute: read up on it, write a voice-over script, voice it, add pictures and subtitles. Show me a preview first."
+            }
+          },
+          "plugins": []
+        }
+      ],
       "i18n": {
         "en": { "name": "Web sources", "description": "Material for scripts from the web: public-domain stories and old books on Wikisource, facts on Wikipedia, the latest news from publishers' own feeds (China News Service, ScienceDaily, BBC, NPR, NASA …), any page read as plain text, and public-domain or CC music and pictures downloaded into the project." },
         "zh": { "name": "网页资料", "description": "从网上找剧本素材：维基文库里的公版故事和古书、维基百科里的资料、各家媒体自己发布的最新新闻（中国新闻网、ScienceDaily、BBC、NPR、NASA 等），把任意网页读成文字，把公版或 CC 授权的音乐、图片下载进项目。" }

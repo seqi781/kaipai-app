@@ -10,7 +10,8 @@
   type（插件类型）、tools（[{name, side_effect, server?, confirm?}]，这些工具免审批；
   confirm: true 的反过来，每次调用前都问用户，用于往外发东西的工具，比如提 PR）、
   i18n（{en|zh: {name, description}}）、
-  env（需要的密钥：[{name, url?, i18n?: {en|zh: 说明}}]，url 是去哪申请）。
+  env（需要的密钥：[{name, url?, i18n?: {en|zh: 说明}}]，url 是去哪申请）、
+  ideas（这个插件能做的「玩法」，见 lev/ideas.py）。
 mcpServers 里的 ${...} 会被替换：
   ${LEV_PYTHON}          运行开拍的 Python
   ${CLAUDE_PLUGIN_ROOT}  插件目录（和 Claude Code 一样）
@@ -219,6 +220,21 @@ def renderer(name: str) -> dict | None:
         _fix_command(cfg)
         return {"cmd": [cfg["command"], *cmd[1:]], "env": cfg.get("env"), "version": str(m.get("version") or "")}
     return None
+
+
+def declared_ideas() -> list[tuple[str, list]]:
+    """插件声明的玩法（清单 metadata.lev.ideas，见 lev/ideas.py）：[(插件名, [玩法, …])]。
+    装了的插件和市场里没装的都算；同名的用市场条目里的（随开拍更新，装好的那份清单是安装时拷的）。"""
+    found = {m["name"]: ((m.get("metadata") or {}).get("lev") or {}).get("ideas") for m, _, _ in _read_manifests()}
+    try:
+        entries = json.loads(MARKET.read_text(encoding="utf-8")).get("plugins") or []
+    except (OSError, ValueError, AttributeError):
+        entries = []
+    for e in entries:
+        ideas = ((e.get("metadata") or {}).get("lev") or {}).get("ideas")
+        if e.get("name") and ideas:
+            found[e["name"]] = ideas
+    return [(name, ideas) for name, ideas in found.items() if isinstance(ideas, list) and ideas]
 
 
 # ---------- 给界面用（命令行 /plugins、网页） ----------

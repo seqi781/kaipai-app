@@ -16,6 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from lev import cut as cutlib
+from lev import ideas, works
 
 mcp = MCPServer("cut")
 
@@ -137,12 +138,51 @@ async def cut_edit(changes: list[dict[str, Any]] | str, note: str, version: str 
 async def cut_export(version: str | None = None) -> str:
     """Render a version of the cut (default: the latest) at full quality (1080p, from the original files)
     into output/<title>.mp4; later exports of the same title get v2, v3. Use it when the user is happy with
-    the preview or asks for the final video. When other agents are exporting too, it waits its turn (this computer exports as many at once as it can take)."""
+    the preview or asks for the final video. When other agents are exporting too, it waits its turn (this computer exports as many at once as it can take).
+    The video is listed as one of this project's finished videos ("work"); see works_update."""
     out = _out(await _call(cutlib.export, Path.cwd(), version))
     if not os.environ.get("LEV_TASK_ID"):  # the agent you talk to writes it; background tasks don't
         out += ("\nWhen this is the final video, write its publishing copy in the user's language (a title, a "
                 "short description, a few tags) into output/ as a .md file with the same name as the video.")
+    out += ("\nIt is now listed as a finished video of this project. When the project makes several (episodes of a "
+            "series, versions for different platforms or sizes), give each a group with works_update; if this "
+            "export was only a test, works_update final=false.")
     return out
+
+
+@mcp.tool(structured_output=False)
+async def works_list(all: bool = False) -> str:
+    """This project's finished videos, newest first: what the user takes away (cut versions are the drafts).
+    Each: id, file, title, aspect, duration, group, idea (the kind of video it is), copy (its publishing-copy .md),
+    version (the cut version it came from). Videos put in output/ some other way are listed too.
+    all: also the ones marked as not finished videos. "ideas" lists the kinds of video 开拍 knows (for idea=…)."""
+    def run():
+        return {"works": works.list_works(Path.cwd(), all),
+                "ideas": [{"id": i["id"], "name": ideas.text(i, "en", "name")} for i in ideas.list_ideas()]}
+    return _out(await _call(run))
+
+
+@mcp.tool(structured_output=False)
+async def works_update(video: str, title: str | None = None, group: str | None = None, cover: float | None = None,
+                       idea: str | None = None, final: bool | None = None, sample: bool = False) -> str:
+    """Change how a finished video is shown (video: its id like w3, or its file name). Only what you pass changes.
+    title: the name people see (the file keeps its name). group: which set it belongs to when the project makes
+    several, e.g. "Episode 3", "Douyin version", "16:9 version" ("" clears it). cover: the second whose frame is its
+    cover (-1: default). idea: the kind of video (an id from works_list's ideas; "" clears it). final: false when it isn't
+    a finished video (a test export), true to bring it back. sample: true only when the user asks to show this video
+    as the example of its idea (the idea's sample on the home page)."""
+    def run():
+        w = works.update(Path.cwd(), video, title, group, cover, idea, final)
+        if sample:
+            if not w.get("idea"):
+                raise works.WorksError("This video has no idea yet: pass idea=… too.")
+            ideas.set_sample(w["idea"], Path.cwd().name, w["file"])
+            w["sample_of"] = w["idea"]
+        return w
+    try:
+        return _out(await asyncio.to_thread(run))
+    except (works.WorksError, ideas.IdeaError, ValueError) as e:
+        raise ToolError(str(e)) from None
 
 
 if __name__ == "__main__":

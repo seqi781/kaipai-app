@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-10T16:05",
+    "date": "2026-12-10",
+    "zh": [
+      "开拍开始分清「成片」和「剪辑版本」：导出的视频会登记成项目的成片，智能体能给它们起名、分组（比如「第 3 集」「横屏版」）、选封面，试导出的可以标成不算。命令行 `lev works` 能看到所有项目的成片。",
+      "新增「玩法」：开拍能做的几种视频（照片配乐成片、口播精剪、网页内容做成视频、动效片头和产品展示，以及标成玩法的工作流），每种写清能做什么、要准备什么、这台电脑还缺什么插件。命令行 `lev ideas` 查看，`lev ideas start` 直接开做。网页上的展示是下一步。"
+    ],
+    "en": [
+      "开拍 now tells finished videos apart from cut drafts: an exported video is listed as one of the project's finished videos, and the agent can name them, group them (\"Episode 3\", \"16:9 version\"), pick a cover, or mark a test export as not one. `lev works` lists the finished videos of every project.",
+      "New: ideas, the kinds of video 开拍 can make (photos to music, talking-head cut, web page to video, motion titles and product shows, and workflows listed as ideas), each saying what it makes, what you bring and which plugins this computer still lacks. See them with `lev ideas`, start one with `lev ideas start`. Showing them on the web page comes next."
+    ]
+  },
+  {
     "id": "2026-12-10T15:52",
     "date": "2026-12-10",
     "zh": [
