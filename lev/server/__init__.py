@@ -128,7 +128,9 @@ class Connection:
     """One browser tab <-> one agent.
 
     Client -> server:
-        {type:"user", text}            send a request (ignored while a turn is running)
+        {type:"user", text}            send a request; while a turn is running, it goes to the agent mid-turn
+                                       (agent.say: after the current step; an "event" steer when it's passed on)
+        {type:"stop"}                  stop the running turn; the conversation stays (its done event has stopped)
         {type:"approve", id, allow}    answer an approval_request
         {type:"reset"}                 new session (clears the conversation)
         {type:"lang", lang:"zh"|"en"}  switch language mode (restarts the session)
@@ -158,6 +160,9 @@ class Connection:
         self.agent = None
         self.cost = 0.0
         self.turn: asyncio.Task | None = None
+        self.in_agent = False  # the running turn is with the agent (not still looking at new media)
+        self.early: list[str] = []  # said mid-turn before the agent started on it
+        self.wrapping = False  # the turn is over, only naming the project / the status are left
         self.approvals: dict[str, asyncio.Future] = {}
         self.ids = itertools.count(1)
         self.send_lock = asyncio.Lock()
@@ -232,6 +237,7 @@ class Connection:
     # ---- turns ----
 
     async def run_turn(self, text: str) -> None:
+        self.wrapping = False
         await self.send({"type": "turn_start"})
         calls: dict[str, tuple[str, dict]] = {}
         turn = self.record.turn(text)  # .lev/sessions/ (lev/sessions.py)
@@ -243,6 +249,10 @@ class Connection:
                 asyncio.run_coroutine_threadsafe(self.send({"type": "indexing", "done": done, "total": total}), loop)
 
             await asyncio.to_thread(media_index.sync, self.workdir, self.lang, progress)
+            self.in_agent = True
+            for said in self.early:
+                self.agent.say(said)
+            self.early.clear()
             async for ev in self.agent.run(text):
                 turn.event(ev)
                 msg = {"type": "event", "kind": ev.kind, "text": ev.text, "data": ev.data}
@@ -268,6 +278,8 @@ class Connection:
             await self.send({"type": "event", "kind": "error", "text": f"{type(e).__name__}: {e}",
                              "data": {}})
         finally:
+            self.in_agent = False
+            self.wrapping = True
             turn.finish()
             self.deny_all()
             await self.send({"type": "turn_end"})
@@ -297,14 +309,31 @@ class Connection:
             text = (msg.get("text") or "").strip()
             if not text:
                 return
+            if self.turn and not self.turn.done() and self.wrapping:
+                try:  # the turn just ended (the page already saw turn_end): a new request
+                    await self.turn
+                except BaseException:  # noqa: BLE001
+                    pass
             if self.turn and not self.turn.done():
-                await self.send({"type": "error", "text": "busy"})
+                if self.agent and self.in_agent:
+                    self.agent.say(text)  # mid-turn: passed on after the current step
+                else:  # still looking at new media: kept until the agent starts
+                    self.early.append(text)
                 return
             if not self.agent:
                 await self.start_agent()
             if self.namer.wanted(self.project):
                 asyncio.create_task(self.auto_name(text))  # runs alongside the turn
             self.turn = asyncio.create_task(self.run_turn(text))
+        elif t == "stop":
+            if not (self.turn and not self.turn.done()):
+                return
+            self.deny_all()
+            self.early.clear()
+            if self.agent and self.in_agent:
+                await self.agent.interrupt()
+            else:  # the agent hasn't started on it yet (new media being looked at): drop the turn
+                await self.cancel_turn()
         elif t == "approve":
             fut = self.approvals.get(str(msg.get("id")))
             if fut and not fut.done():

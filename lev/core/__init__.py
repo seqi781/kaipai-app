@@ -65,7 +65,8 @@ class Agent(Protocol):
     async def reset(self) -> None: ...  # 清空对话，开始新任务
     async def set_model(self, model: str) -> None: ...  # 同一服务商里换模型，对话接着
     async def status(self) -> dict: ...  # 给状态栏用：core / model / mode / context_pct
-    # 这一轮进行中：插话，下一个工具调用结束时交给模型（之后没有工具调用了，就在这轮末尾接着说），给出 steer 事件
+    # 这一轮进行中：插话，下一个工具调用结束时交给模型（之后没有工具调用了，就在这轮末尾接着说），给出 steer 事件。
+    # run() 开始前说的也算（等它开始做时交给它）；这一轮出错或被停下时，还没交出去的丢掉
     def say(self, text: str) -> None: ...
     async def interrupt(self) -> None: ...  # 停下这一轮（run() 以 done、data.stopped 结束），对话还在；没插上的话丢掉
 

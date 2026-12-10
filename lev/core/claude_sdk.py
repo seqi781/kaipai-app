@@ -173,6 +173,8 @@ class ClaudeSdkAgent:
             else:
                 text = f"Something went wrong, so the conversation was restarted. Please say your request again. ({type(e).__name__}: {str(e)[:200]})"
             yield Event("error", text)
+        finally:
+            self.notes.clear()  # not passed on (an error, a stop): not for the next turn
 
     async def _plugins_ready(self) -> None:
         """Before a turn: wait for plugins still connecting (the CLI connects them in the background and the
@@ -226,7 +228,6 @@ class ClaudeSdkAgent:
 
     async def _run(self, request: str) -> AsyncIterator[Event]:
         self.stopping, self.asked, cost = False, False, None
-        self.notes.clear()
         self.delivered.clear()
         try:
             await self._plugins_ready()

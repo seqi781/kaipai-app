@@ -405,6 +405,9 @@ img.player { object-fit: contain; }
   font-size: 18px; font-weight: 700; display: grid; place-items: center;
 }
 .send:hover:not(:disabled) { background: var(--accent-hover); }
+.send.stop { background: var(--ink); font-size: 13px; }
+.send.stop:hover:not(:disabled) { background: var(--bad); }
+.steer-note { text-align: right; color: var(--night-faint); font-size: 12px; margin: -10px 2px 12px; }
 .status {
   display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 8px 4px 0;
   color: var(--night-faint); font-size: 12px; font-family: var(--mono);

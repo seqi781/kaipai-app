@@ -38,6 +38,7 @@ import {
 
 export type SavedItem =
   | { kind: "text"; text: string }
+  | { kind: "user"; text: string } // said mid-turn
   | {
       kind: "tool";
       name: string;

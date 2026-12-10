@@ -27,7 +27,7 @@ import {
 // ---- types ----
 
 type Item =
-  | { kind: "user"; text: string }
+  | { kind: "user"; text: string; steer?: "queued" | "passed" } // steer: said while 开拍 was working
   | { kind: "assistant"; text: string; streaming: boolean }
   | { kind: "tool"; id: string; call: string; result?: string[]; isError?: boolean; pending: boolean }
   | {
@@ -120,6 +120,8 @@ function replaySteps(sessions: Session[], project: string, outputs: Set<string>,
       add(
         it.kind === "text"
           ? { kind: "assistant", text: it.text, streaming: false }
+          : it.kind === "user"
+            ? { kind: "user", text: it.text, steer: "passed" }
           : { kind: "tool", id: `rp${steps.length}`, call: it.call, result: it.result, isError: it.error, pending: false },
       );
       const v = madeVersion(it);
@@ -189,6 +191,7 @@ export default function App() {
   const [conn, setConn] = useState<Conn>("connecting");
   const [status, setStatus] = useState<Status>({});
   const [working, setWorking] = useState(false);
+  const [stopping, setStopping] = useState(false); // the stop button was pressed, the turn hasn't ended yet
   // new media being looked at before the agent starts (server "indexing" messages)
   const [indexing, setIndexing] = useState<{ done: number; total: number } | null>(null);
   const [startedAt, setStartedAt] = useState(0);
@@ -336,6 +339,7 @@ export default function App() {
         case "turn_start":
           setLiveOpen(true);
           setWorking(true);
+          setStopping(false);
           setStartedAt(Date.now());
           break;
         case "indexing":
@@ -343,6 +347,7 @@ export default function App() {
           break;
         case "turn_end":
           setWorking(false);
+          setStopping(false);
           setIndexing(null);
           setCutting(null);
           setExporting(false);
@@ -460,6 +465,12 @@ export default function App() {
           copy[i] = { ...done, call: (copy[i] as any).call };
           return copy;
         });
+        break;
+      case "steer": // what the user said mid-turn reached 开拍
+        setItems((xs) => xs.map((x) => (x.kind === "user" && x.steer === "queued" ? { ...x, steer: "passed" } : x)));
+        break;
+      case "done":
+        if (ev.data?.stopped) push({ kind: "notice", text: t("stopped") });
         break;
       case "error":
         push({ kind: "error", text: ev.text || "error" });
@@ -640,8 +651,22 @@ export default function App() {
     return true;
   };
 
+  // while 开拍 works: what's typed goes to it mid-turn (passed on after the current step)
+  const steer = (text: string) => {
+    if (!text || !working || stopping || conn !== "open" || !send({ type: "user", text })) return false;
+    push({ kind: "user", text, steer: "queued" });
+    return true;
+  };
+
+  const stop = () => {
+    if (!working || stopping || conn !== "open" || !send({ type: "stop" })) return;
+    setStopping(true);
+    setItems((xs) => xs.filter((x) => !(x.kind === "user" && x.steer === "queued"))); // not passed on: dropped
+  };
+
   const submit = () => {
-    if (say(input.trim())) setInput("");
+    const text = input.trim();
+    if (working ? steer(text) : say(text)) setInput("");
   };
 
   // "Export final video" on the desk asks 开拍 in the chat, which exports with the cut plugin
@@ -755,6 +780,9 @@ export default function App() {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
+            } else if (e.key === "Escape" && working && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              stop();
             }
           }}
         />
@@ -771,15 +799,28 @@ export default function App() {
               setModelOpen(true);
             }}
           />
-          <button
-            className="send"
-            onClick={submit}
-            disabled={!input.trim() || working || conn !== "open"}
-            aria-label={t("send")}
-            title={t("send")}
-          >
-            ↑
-          </button>
+          {working && (
+            <button
+              className="send stop"
+              onClick={stop}
+              disabled={stopping || conn !== "open"}
+              aria-label={t("stop")}
+              title={t("stopHint")}
+            >
+              ■
+            </button>
+          )}
+          {(!working || input.trim()) && (
+            <button
+              className="send"
+              onClick={submit}
+              disabled={!input.trim() || stopping || conn !== "open"}
+              aria-label={working ? t("steer") : t("send")}
+              title={working ? t("steerHint") : t("send")}
+            >
+              ↑
+            </button>
+          )}
         </div>
       </div>
       <footer className="status">
@@ -800,7 +841,7 @@ export default function App() {
   );
 
   // the running turn for the canvas: the last request and everything after it
-  const lastUser = items.findLastIndex((x) => x.kind === "user");
+  const lastUser = items.findLastIndex((x) => x.kind === "user" && !x.steer);
   const live: LiveTurn | null =
     liveOpen && lastUser >= 0
       ? {
@@ -1181,9 +1222,12 @@ function ItemView({
       );
     case "user":
       return (
-        <div className="msg user">
-          <div className="pre">{item.text}</div>
-        </div>
+        <>
+          <div className="msg user">
+            <div className="pre">{item.text}</div>
+          </div>
+          {item.steer && <div className="steer-note">{t(item.steer === "queued" ? "steerQueued" : "steerPassed")}</div>}
+        </>
       );
     case "assistant":
       return (

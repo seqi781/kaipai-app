@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T12:41",
+    "date": "2026-12-10",
+    "zh": [
+      "网页上也能在开拍干活时插话、喊停了：干活时照常在输入框里打字发送，它做完手上这一步就照你说的调整，消息下面会显示「已告诉开拍」；输入框旁边的 ■ 按钮（或按 Esc）只停下这一轮，对话还在，接着说下一步就行。"
+    ],
+    "en": [
+      "In the web app you can now talk to Kaipai while it works and stop it: type and send as usual, and it adjusts once the current step is done (your message shows “Passed on to 开拍”); the ■ button next to the input box (or Esc) stops just this turn, and the conversation stays, so say what to do next."
+    ]
+  },
+  {
     "id": "2026-12-10T12:07",
     "date": "2026-12-10",
     "zh": [

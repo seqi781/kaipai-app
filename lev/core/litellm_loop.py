@@ -417,7 +417,6 @@ class LiteLLMAgent:
     async def run(self, request: str) -> AsyncIterator[Event]:
         self.turn_cost = None
         self._stop.clear()
-        self.notes.clear()
         keep = len(self.messages)
         try:
             async for ev in self._run(request):
@@ -431,6 +430,8 @@ class LiteLLMAgent:
             else:
                 text = f"Something went wrong; please say your request again. ({name}: {msg[:300]})"
             yield Event("error", text, {"cost_usd": self.turn_cost})
+        finally:
+            self.notes.clear()  # not passed on (an error, a stop): not for the next turn
 
     async def _run(self, request: str) -> AsyncIterator[Event]:
         import litellm
