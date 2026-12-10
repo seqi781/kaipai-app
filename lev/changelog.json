@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-10T17:41",
+    "date": "2026-12-10",
+    "zh": [
+      "抖音、小红书、Instagram 的视频只给打开过它们的浏览器。爆款拆解下载不了时，开拍会告诉你两个办法：用浏览器扩展（比如「Get cookies.txt LOCALLY」）把浏览器的 cookies 导出成 cookies.txt，放进开拍的数据文件夹（`~/lev/cookies.txt`），以后这类链接就能直接下；或者把视频存下来发给开拍。YouTube、B 站、TikTok 的链接直接能下。",
+      "后台任务的要求以链接开头时，任务名不再是一串链接字母，而是取后面的那句话。"
+    ],
+    "en": [
+      "Douyin, Xiaohongshu and Instagram only give videos to a browser that has visited them. When a viral breakdown can't download one, 开拍 tells you the two ways: export your browser's cookies as cookies.txt with a browser extension (such as \"Get cookies.txt LOCALLY\") into 开拍's data folder (`~/lev/cookies.txt`), and such links download from then on; or save the video and send it to 开拍. YouTube, Bilibili and TikTok links download directly.",
+      "A background task whose request starts with a link is no longer named after the link's letters; it takes the words after it."
+    ]
+  },
+  {
     "id": "2026-12-10T17:25",
     "date": "2026-12-10",
     "zh": [

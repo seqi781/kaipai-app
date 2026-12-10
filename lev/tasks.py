@@ -136,8 +136,12 @@ def _open_count() -> int:
 
 
 def _title(brief: str, title) -> str:
-    t = str(title or "").strip() or next((s for s in brief.splitlines() if s.strip()), "")
-    t = re.sub(r"\s+", " ", re.sub(r'[\x00-\x1f<>:"/\\|?*`]', "", t)).strip(" .。")
+    """The given title, or the brief's first line; links are taken out (a brief that starts "Remake https://…"
+    was named after the link's letters)."""
+    def clean(s: str) -> str:
+        s = re.sub(r"https?://\S+|www\.\S+", "", s)
+        return re.sub(r"\s+", " ", re.sub(r'[\x00-\x1f<>:"/\\|?*`]', "", s)).strip(" .。:：,，;；-—()（）")
+    t = clean(str(title or "")) or next((c for c in map(clean, brief.splitlines()) if c), "")
     return t[:40] or "Task"
 
 
