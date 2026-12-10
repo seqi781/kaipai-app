@@ -552,9 +552,11 @@ class LiteLLMAgent:
                     images.append(image)
                 yield Event("tool_result", out, {"is_error": err, "id": c["id"], "name": c["name"]})
                 self.messages.append({"role": "tool", "tool_call_id": c["id"], "content": out[:MAX_OUT]})
-            if images:  # tool results can't carry pictures in this format: show them in a user message
+            if images:  # tool results can't carry pictures in this format: show them in a user message,
+                # labelled without words (no English "user" line in someone else's conversation: a model may
+                # take it as the user switching language; seen twice in a long Chinese run)
                 self.messages.append({"role": "user", "content": [
-                    {"type": "text", "text": "Images from the Read calls above: " + ", ".join(p for p, _ in images)},
+                    {"type": "text", "text": "[Read] " + ", ".join(p for p, _ in images)},
                     *({"type": "image_url", "image_url": {"url": url}} for _, url in images)]})
             if stopped or self._stop.is_set():
                 yield self._stopped()
