@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T12:58",
+    "date": "2026-12-10",
+    "zh": [
+      "新的内置插件「网页配方」：教开拍一次怎么从某个网站上拿东西，比如「从这个页面拿提示词，要标题、正文和分类」。它先抓出几条给你看，你说对了才存成配方；以后说「照着配方抓一下」，它直接照规则抓，几乎不花模型的钱，结果存进项目的素材里，工作流里也能用。网站改版、抓不到了，它会发现并自己修好再告诉你。长网页也能整页存成文件，方便在里面找。"
+    ],
+    "en": [
+      "New built-in plugin, Web recipes: teach Kaipai once how to take things from a website, e.g. “take the prompts from this page, with title, text and category”. It shows you the first few it got and saves the recipe once you say it's right; later, “use the recipe” runs the rules directly at almost no model cost, puts the results in the project's media, and works inside workflows too. When the site changes and the recipe stops working, it notices, fixes it and tells you. Long pages can also be saved whole as a file to search through."
+    ]
+  },
+  {
     "id": "2026-12-10T12:41",
     "date": "2026-12-10",
     "zh": [

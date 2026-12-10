@@ -1,0 +1,28 @@
+{
+  "name": "recipe",
+  "version": "0.1.0",
+  "description": "Web recipes: the user shows once what to take from a kind of web page and checks the result; the recipe is kept and repeated later without a model working it out again.",
+  "mcpServers": {
+    "recipe": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.recipe.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "page_save", "side_effect": "write" },
+        { "name": "recipe_try", "side_effect": "read" },
+        { "name": "recipe_save", "side_effect": "write" },
+        { "name": "recipe_run", "side_effect": "write" },
+        { "name": "recipe_list", "side_effect": "read" }
+      ],
+      "i18n": {
+        "en": { "name": "Web recipes", "description": "Teach 开拍 once how to take things from a website (prompts, news, products, material…): it tries, shows you what it got, and once you say it's right keeps the method as a recipe. Later it repeats the recipe by itself, also inside workflows, and notices when the site has changed. Long pages can also be saved as a file to search through." },
+        "zh": { "name": "网页配方", "description": "教开拍一次怎么从某个网站上拿东西（提示词、新闻、商品、素材……）：它先试着抓，给你看抓到的，你说对了就把做法存成配方。以后它自己照着抓，工作流里也能用，网站改版了它会发现。长网页也能整页存成文件，方便在里面找。" }
+      }
+    }
+  }
+}

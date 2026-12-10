@@ -13,6 +13,7 @@ dependencies = [
     "websockets",
     "faster-whisper>=1.1",  # 语音转文字（lev/transcript.py），CPU 上跑，MIT 许可
     "pypdf>=5",  # 核心 B 的 Read 读 PDF 文字（lev/core/litellm_loop.py），纯 Python，BSD 许可
+    "beautifulsoup4>=4.12",  # 网页配方按 CSS 选择器取内容（lev/recipes.py），纯 Python，MIT 许可
 ]
 
 [project.scripts]
