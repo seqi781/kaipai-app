@@ -35,7 +35,7 @@ sources: [digitalsamba/agent-video-toolkit]
 
 ## 在开拍里
 - `ai_voice(text, voice, name)`：48 种声音（含方言、英文），每 1 万字 ¥3，WAV；**不能调语速**，靠标点和拆句控制节奏。文本没过安全检查就别重试，告诉用户。
-- `kokoro_speak(text, voice, speed, name)`：本地免费，速度约等于时长；`voice` 3~57 中文女声、58~102 中文男声、0~2 英文女声；`speed` 0.5~2.0。或者 `piper_speak(text, "zh" | "en", speed)`：很快，每种语言一个声音，中文声音读不了英文词。本地语音插件装了哪个就用哪个。
+- `kokoro_speak(text, voice, speed, name)`：本地免费，速度约等于时长；`voice` 3~57 中文女声、58~102 中文男声、0~2 英文女声；`speed` 0.5~2.0。中文每个逗号会停约 0.3 秒，做快节奏的科普时：`speed` 1.3，再用 ffmpeg 的 `silencedetect` 找出停顿，每处剪到约 0.16 秒，节奏才接近爆款（实测：37 秒 → 34 秒）。或者 `piper_speak(text, "zh" | "en", speed)`：很快，每种语言一个声音，中文声音读不了英文词。本地语音插件装了哪个就用哪个。
 - 放进剪辑单：每句一条 `sounds`，`{"src": "media/vo-03.wav", "start": 6.2, "volume": 1.0}`，不写 `dur` 就放完整个文件；下一句的 `start` = 这句的 `start` + 它的时长 + 停顿。工具会返回时长，也可以用 `ffprobe -v error -show_entries format=duration -of csv=p=0 media/vo-03.wav` 查。
 - 字幕：`transcribe(file, hint=原文)`，再 `transcript_fix(file, script=原文)` 让字幕每个字都来自原文，然后剪辑单写 `captions: "auto"`。
 - 有配乐就开 `duck: true`（见 [[ducking]]）。
@@ -72,7 +72,7 @@ Voice-over production means choosing the voice, generating (or recording) the na
 
 ## In 开拍
 - `ai_voice(text, voice, name)`: 48 voices (Chinese dialects and English included), ¥3 per 10,000 characters, WAV; **speed can't be changed**, so control pace with punctuation and by splitting lines. If the text fails the safety check, don't retry: tell the user.
-- `kokoro_speak(text, voice, speed, name)`: local and free, taking about as long as the audio; `voice` 3–57 Chinese female, 58–102 Chinese male, 0–2 English female; `speed` 0.5–2.0. Or `piper_speak(text, "zh" | "en", speed)`: very fast, one voice per language, and the Chinese voice can't read English words. Use whichever local voice plugin is installed.
+- `kokoro_speak(text, voice, speed, name)`: local and free, taking about as long as the audio; `voice` 3–57 Chinese female, 58–102 Chinese male, 0–2 English female; `speed` 0.5–2.0. In Chinese it pauses about 0.3 s at every comma; for a brisk explainer, use `speed` 1.3, then find the pauses with ffmpeg's `silencedetect` and cut each to about 0.16 s, which brings the pace close to viral explainers (measured: 37 s → 34 s). Or `piper_speak(text, "zh" | "en", speed)`: very fast, one voice per language, and the Chinese voice can't read English words. Use whichever local voice plugin is installed.
 - Into the cut: one `sounds` entry per line, `{"src": "media/vo-03.wav", "start": 6.2, "volume": 1.0}`, leaving out `dur` to play the whole file; the next line's `start` = this line's `start` + its length + the pause. The tools return the length; or check it with `ffprobe -v error -show_entries format=duration -of csv=p=0 media/vo-03.wav`.
 - Captions: `transcribe(file, hint=the text)`, then `transcript_fix(file, script=the text)` so every word of the captions comes from your script, then `captions: "auto"` in the cut.
 - With music, turn on `duck: true` (see [[ducking]]).

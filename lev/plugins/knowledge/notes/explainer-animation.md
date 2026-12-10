@@ -46,6 +46,13 @@ sources: [iart-ai/motion-skills, Alisa0808/vox-director, BusyBee3333/animated-ex
 - 比喻太多、太跳。
 - 没先看静帧就把每张图都做成视频，钱花了画风却不一致。
 
+## 一次实测学到的（2026-12-10）
+照一条 578 万播放的 3D 人体科普短片，做了一条中文的「切洋葱为什么会流泪」：
+- **看不见的东西给颜色，每张首帧都写同样的颜色**。比如原料是金色、酶是蓝色、催泪气是黄绿色，观众一下就能跟上。同一个结构（同一个细胞）用参考图保持一样。
+- **先配音，再按每个字的时间切画面**：一个节拍一条生成片段。11 条一次都能用，视频花了 2.65 元。
+- **动作要落在某个字上**：同一条片段拆成两段，前段慢放憋住，后段原速爆发。
+- **拆这类片子，镜头数会偏少**：它们多半靠连续推拉、在身上「开窗」穿进去、变形来换场景，这些不算换镜头。看节奏要出每秒 4 帧的接触表，自己数画面节拍（那条片子测出 7 个镜头，实际约 12 拍）。
+
 ## 在开拍里
 1. 先写旁白（见 [[voiceover-writing]]），用 `ai_voice` 或本地的 `kokoro_speak`、`piper_speak` 配音，再 `transcribe` 拿到每句话的时间。
 2. 定画风：一句固定的风格描述放进每条 `ai_image` 提示词；有吉祥物就用 `reference_images` 保持长相一致。先出全部静帧，看过再用 `ai_video`（2~10 秒，`images` 第一张是起始画面，每秒 ¥0.05）让需要动的镜头动起来。
@@ -92,6 +99,13 @@ More styles drawn purely in code: [[code-video-styles]]; setting a style for gen
 - Screens full of text: the script pasted onto the picture.
 - Too many metaphors, jumping between them.
 - Animating every image before reviewing the stills: money spent, and the style still drifts.
+
+## What one real run taught (2026-12-10)
+Remaking a 3D body explainer with 5.8M views as a Chinese short on why cutting onions makes you cry:
+- **Give invisible things a colour, and write the same colours into every starting frame**: raw material gold, enzyme blue, tear gas yellow-green, and viewers follow at once. Keep one structure (the same cell) the same with a reference image.
+- **Voice first, then cut the pictures on the word timings**: one generated clip per beat. All 11 were usable on the first try; the clips cost ¥2.65.
+- **To land an action on a word**, split one clip into two segments: the first slowed down, holding, the second at normal speed, bursting.
+- **Breaking down films like this, the shot count comes out low**: they change scene mostly with continuous pushes, "windows" into the body and morphs, which aren't shot changes. For the pace, make a contact sheet at 4 frames a second and count the visual beats yourself (that film measured 7 shots; it has about 12 beats).
 
 ## In 开拍
 1. Write the voice-over first (see [[voiceover-writing]]); voice it with `ai_voice` or the local `kokoro_speak` / `piper_speak`, then `transcribe` it to get each line's timing.
