@@ -123,7 +123,14 @@ def _mask(key: str) -> str:
 
 
 def _ready(p: dict) -> bool:
-    return p["type"] == "claude" or bool(p.get("api_key") and p.get("base_url"))
+    """Can this provider run now? Claude needs a real login/credentials; others need key + URL.
+
+    Claude used to be always ready, so the UI showed it as usable even with no login.
+    """
+    if p["type"] == "claude":
+        from .. import system
+        return system.claude_logged_in()
+    return bool(p.get("api_key") and p.get("base_url"))
 
 
 def list_providers() -> list[dict]:
@@ -161,6 +168,11 @@ def resolve(provider: str | None = None, model: str | None = None) -> dict:
     if p is None:
         raise ProviderError(f"Unknown provider: {pid}")
     if not _ready(p):
+        if p["type"] == "claude":
+            raise ProviderError(
+                "Claude isn't logged in on this computer; run `claude` once and log in "
+                "(Kaipai ships its own Claude SDK — the Claude Code CLI is only needed to sign in)."
+            )
         raise ProviderError(f"Provider {pid} needs an API key and address first.")
     if model is None:
         model = sel["model"] if pid == sel["provider"] else ""
@@ -251,7 +263,10 @@ def remote_models(pid: str) -> list[str]:
 
 
 def test(pid: str, model: str = "") -> dict:
-    """Send a tiny message: {"ok": True} or {"ok": False, "error": "..."} (Claude is assumed fine)."""
+    """Check the provider can be used: {"ok": True} or {"ok": False, "error": "..."}.
+
+    Claude: credentials must be present (same check as ready/resolve). OpenAI-compatible: a tiny chat call.
+    """
     try:
         r = resolve(pid, model)
         if r["type"] == "claude":

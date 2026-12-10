@@ -203,7 +203,7 @@ export default function ModelPanel({
                 {x.id === using.provider ? (
                   <small>{t("modelInUse")}</small>
                 ) : (
-                  !x.ready && <small className="warn">{t("modelNeedsKey")}</small>
+                  !x.ready && <small className="warn">{t(x.type === "claude" ? "modelNeedsLogin" : "modelNeedsKey")}</small>
                 )}
               </button>
             ))}
