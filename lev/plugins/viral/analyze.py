@@ -164,6 +164,26 @@ def frame(path: Path, t: float, dst: Path, label: str = "", width: int = 0, font
     return False
 
 
+def strip(path: Path, a: float, b: float, dst: Path, w: int, h: int, label: str = "", font: str | None = None) -> bool:
+    """One shot as three frames side by side, from 15 %, 50 % and 85 % of it (a..b seconds), so the camera's and
+    the subject's movement shows; a single frame when the shot is too short."""
+    d = b - a
+    cw, ch = cell_size(w, h)
+    if d >= 0.6:
+        vf = (f"fps=1/{0.35 * d:.4f},scale={cw}:{ch}:force_original_aspect_ratio=decrease,"
+              f"pad={cw}:{ch}:(ow-iw)/2:(oh-ih)/2:color=0x111111,tile=3x1:padding=4:color=0x111111")
+        if label and font:
+            vf += (f",drawtext=fontfile='{font}':text='{label}':x=8:y=8:fontsize=h/16:fontcolor=white:"
+                   "box=1:boxcolor=black@0.55:boxborderw=6")
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        r = machine.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{a + 0.15 * d:.3f}", "-i", str(path),
+                         "-t", f"{0.72 * d:.3f}", "-vf", vf, "-frames:v", "1", "-q:v", "4", str(dst)],
+                        capture_output=True, timeout=120)
+        if r.returncode == 0 and dst.exists() and dst.stat().st_size:
+            return True
+    return frame(path, (a + b) / 2, dst, label, width=cw, font=font)
+
+
 def frames_for(shot_list: list[dict]) -> list[list[dict]]:
     """Which shots share a frame on the sheets: one each, or (more than MAX_FRAMES) the shortest neighbours together."""
     groups = [[s] for s in shot_list]
@@ -327,18 +347,77 @@ def sound(path: Path, duration: float, cuts: list[float]) -> dict:
     if y is None:
         return {"has_audio": False}
     out: dict = {"has_audio": True, **loudness(path, duration)}
-    tb = tempo_beats(onset_envelope(y))
+    env = onset_envelope(y)
+    # loudness (RMS, dB) and how much new sound starts, second by second: for the energy curve
+    n = max(1, int(math.ceil(min(duration, len(y) / SR))))
+    rms = [float(np.sqrt(np.mean(np.square(y[i * SR:(i + 1) * SR])))) if len(y[i * SR:(i + 1) * SR]) else 0.0
+           for i in range(n)]
+    out["db_by_s"] = [round(20 * math.log10(max(r, 1e-5)), 1) for r in rms]
+    fr = SR / HOP
+    out["onset_by_s"] = [round(float(env[int(i * fr):int((i + 1) * fr)].mean()), 3) if len(env[int(i * fr):int((i + 1) * fr)])
+                         else 0.0 for i in range(n)]
+    tb = tempo_beats(env)
     if tb:
         beats = tb.pop("beats")
         period = 60 / tb["bpm"]
         on = sum(1 for c in cuts if beats and min(abs(c - b) for b in beats) <= ON_BEAT)
+        halves = [(a + b) / 2 for a, b in zip(beats, beats[1:])]
+        half = sum(1 for c in cuts if halves and min(abs(c - h) for h in halves) <= ON_BEAT)
         out.update(tb)
         out["steady_beat"] = tb["strength"] >= 0.3
         out["beats"] = beats[:400]
         if cuts and out["steady_beat"]:
             out["cuts_on_beat"] = round(on / len(cuts), 2)
+            out["cuts_on_half_beat"] = round(half / len(cuts), 2)
             out["cuts_on_beat_by_chance"] = round(min(1.0, 2 * ON_BEAT / period), 2)
     return out
+
+
+def _norm(xs: list[float]) -> np.ndarray:
+    a = np.asarray(xs, dtype=np.float64)
+    if not len(a):
+        return a
+    lo, hi = np.percentile(a, 5), np.percentile(a, 95)
+    return np.clip((a - lo) / (hi - lo), 0, 1) if hi - lo > 1e-9 else np.zeros_like(a)
+
+
+def energy(duration: float, shot_list: list[dict], scores: list[tuple[float, float]], snd: dict) -> dict:
+    """How intense each second is (0..1): loudness, new sounds starting, cuts and movement on screen together,
+    each scaled between its own quiet and busy moments. {"by_s": [...], "peaks": [seconds]}."""
+    n = max(1, int(math.ceil(duration)))
+    cuts = [s["start"] for s in shot_list[1:]]
+    cut_rate = [sum(1 for c in cuts if i - 0.5 <= c < i + 1.5) for i in range(n)]
+    m_sum, m_cnt = np.zeros(n), np.zeros(n)
+    for t, sc in scores:
+        if sc < CUT_SCORE and 0 <= int(t) < n:  # movement, not the cuts themselves
+            m_sum[int(t)] += sc
+            m_cnt[int(t)] += 1
+    motion = np.divide(m_sum, m_cnt, out=np.zeros(n), where=m_cnt > 0)
+    parts = [(_norm(cut_rate), 0.25), (_norm(motion), 0.2)]
+    if snd.get("db_by_s"):
+        parts += [(_norm(snd["db_by_s"][:n] + [snd["db_by_s"][-1]] * (n - len(snd["db_by_s"][:n]))), 0.3),
+                  (_norm(snd["onset_by_s"][:n] + [0.0] * (n - len(snd["onset_by_s"][:n]))), 0.25)]
+    total = sum(w for _, w in parts)
+    curve = sum(a * w for a, w in parts) / total
+    curve = np.convolve(np.pad(curve, 1, mode="edge"), [0.25, 0.5, 0.25], mode="valid") if n > 2 else curve
+    peaks = [i for i in range(n) if curve[i] >= 0.6 and curve[i] == curve[max(0, i - 2):i + 3].max()]
+    return {"by_s": [round(float(x), 2) for x in curve], "peaks": peaks}
+
+
+def sparkline(xs: list[float], width: int = 60) -> str:
+    """The curve as one line of block characters (seconds grouped when the video is long)."""
+    if not xs:
+        return ""
+    step = max(1, math.ceil(len(xs) / width))
+    vals = [max(xs[i:i + step]) for i in range(0, len(xs), step)]
+    return "".join("▁▂▃▄▅▆▇█"[min(7, int(v * 8))] for v in vals) + (f"  (one mark = {step} s)" if step > 1 else "")
+
+
+def loops(sig: np.ndarray) -> bool:
+    """Does the last frame look like the first (a video made to loop)?"""
+    if len(sig) < 4 or float(sig[1].std()) < 0.05 or not 0.06 < float(sig[1].mean()) < 0.94:
+        return False
+    return float(np.abs(sig[-2] - sig[1]).mean()) < 0.06
 
 
 # ---------- speech ----------
@@ -375,11 +454,15 @@ async def describe(items: list[tuple[float, str]], size: tuple[int, int], durati
     for k in range(0, len(items), 24):
         batch = items[k:k + 24]
         header = (f"A short video that did well online ({size[0]}x{size[1]}, {duration:.0f}s, {len(items)} shots). "
-                  f"These frames are shots {k + 1}-{k + len(batch)}, in order, one from the middle of each shot "
-                  "(labelled with the shot number and its start). For each frame write one short line for a "
-                  "filmmaker who will remake the video with new material: shot size (extreme close-up, close-up, "
-                  "medium, wide…) and angle; who or what is shown and what they do; the setting; any text on "
-                  "screen, quoted exactly; anything striking (an effect, a product, a reaction, a graphic).")
+                  f"Each image is one shot (shots {k + 1}-{k + len(batch)} here, in order, labelled with the shot "
+                  "number and its start): three frames from its start, middle and end, left to right (one frame "
+                  "when the shot is very short). For each image write one short line for a filmmaker who will "
+                  "remake the video with new material: how it was likely made (filmed with a camera, AI-generated "
+                  "video, screen recording, a still photo with a zoom or pan, motion graphics or animation, a text "
+                  "card); shot size (extreme close-up, close-up, medium, wide…) and angle; the camera's move "
+                  "across the frames (static, push in, pull out, pan, tilt, tracking, orbit, handheld) and what "
+                  "the subject does; the setting; any text on screen, quoted exactly; anything striking (an "
+                  "effect, a product, a reaction, a graphic). Don't guess what isn't in the frames.")
         try:
             d = await describe_media(header, batch, lang)
         except Exception:  # noqa: BLE001  no model, no key, offline: the agent looks at the sheets itself

@@ -98,9 +98,25 @@ def _measure(video: Path, out: Path) -> dict:
     sheets = A.sheets(images, out, A.cell_size(v["width"], v["height"]))
     hook = A.hook_strip(video, v["duration"], out, v["width"], v["height"], font)
     cuts = [s["start"] for s in shots[1:]]
-    return {"video": v, "shots": shots, "groups": [[s["n"] for s in g] for g in groups],
-            "pacing": A.pacing(shots, v["duration"]), "sound": A.sound(video, v["duration"], cuts) if v["audio"]
-            else {"has_audio": False}, "sheets": [_rel(p) for p in sheets], "hook_image": _rel(hook) if hook else None}
+    snd = A.sound(video, v["duration"], cuts) if v["audio"] else {"has_audio": False}
+    pacing = {**A.pacing(shots, v["duration"]), "loops": A.loops(sig)}
+    return {"video": v, "shots": shots, "groups": [[s["n"] for s in g] for g in groups], "pacing": pacing,
+            "sound": snd, "energy": A.energy(v["duration"], shots, scores, snd), "sheets": [_rel(p) for p in sheets],
+            "hook_image": _rel(hook) if hook else None}
+
+
+def _strips(video: Path, m: dict, out: Path) -> dict[int, Path]:
+    """Three frames of every shot (or group of shots) side by side, for the vision model: {group index: image}."""
+    by_n = {s["n"]: s for s in m["shots"]}
+    font = A._font()  # noqa: SLF001
+    made = {}
+    for i, g in enumerate(m["groups"]):
+        a, b = by_n[g[0]]["start"], by_n[g[-1]]["end"]
+        dst = out / "strips" / f"{g[0]:03d}.jpg"
+        label = f"#{g[0]}" + (f"-{g[-1]}" if len(g) > 1 else "") + f"  {a:.1f}s"
+        if A.strip(video, a, b, dst, m["video"]["width"], m["video"]["height"], label, font):
+            made[i] = dst
+    return made
 
 
 def _fmt_n(x, lang: str = "en") -> str:
@@ -126,14 +142,21 @@ def _summary(rec: dict) -> list[str]:
         out.append(f"Pacing: {p['shots']} shots, average {p['avg_shot']} s (median {p['median_shot']}, "
                    f"{p['shortest']}–{p['longest']}); first cut at {p['first_cut'] if p['first_cut'] is not None else '—'} s, "
                    f"{p['cuts_in_first_3s']} cuts in the first 3 s; cuts per quarter {'/'.join(map(str, p['cuts_by_quarter']))}"
-                   + (f"; transitions: {trans}" if trans else "") + ".")
+                   + (f"; transitions: {trans}" if trans else "") + "."
+                   + (" The last frame matches the first: it loops." if p.get("loops") else ""))
+    en = rec.get("energy") or {}
+    if en.get("by_s"):
+        out.append(f"Energy by second (loudness, new sounds, cuts, movement): {A.sparkline(en['by_s'])}"
+                   + (f"; peaks at {', '.join(f'{t} s' for t in en['peaks'][:8])}" if en.get("peaks") else ""))
     if snd.get("has_audio"):
         s = f"Sound: {snd.get('lufs', '?')} LUFS (peak {snd.get('peak_db', '?')} dBFS)"
         if snd.get("bpm"):
             s += (f"; {'steady beat' if snd.get('steady_beat') else 'no clear steady beat'} ~{snd['bpm']} BPM "
                   f"(strength {snd['strength']})")
             if "cuts_on_beat" in snd:
-                s += (f"; {snd['cuts_on_beat']:.0%} of cuts on a beat (by chance ~{snd['cuts_on_beat_by_chance']:.0%})")
+                s += (f"; {snd['cuts_on_beat']:.0%} of cuts on a beat"
+                      + (f", {snd['cuts_on_half_beat']:.0%} on the half beat" if "cuts_on_half_beat" in snd else "")
+                      + f" (by chance ~{snd['cuts_on_beat_by_chance']:.0%} each)")
         out.append(s + ".")
     else:
         out.append("Sound: none.")
@@ -204,11 +227,12 @@ async def viral_breakdown(source: str, lang: str = "en", describe: bool = True) 
         if describe:
             groups = m["groups"]
             by_n = {s["n"]: s for s in m["shots"]}
-            items = [(by_n[g[0]]["start"], str(work / by_n[g[0]]["image"])) for g in groups if by_n[g[0]].get("image")]
+            made = await asyncio.to_thread(_strips, video, m, folder)
+            items = [(by_n[g[0]]["start"], str(made[i])) for i, g in enumerate(groups) if made.get(i)]
             lines = await A.describe(items, (m["video"]["width"], m["video"]["height"]), m["video"]["duration"], lg)
             k = 0
-            for g in groups:
-                if not by_n[g[0]].get("image"):
+            for i, g in enumerate(groups):
+                if not made.get(i):
                     continue
                 if k < len(lines):
                     for n in g:
@@ -222,7 +246,7 @@ async def viral_breakdown(source: str, lang: str = "en", describe: bool = True) 
         raise ToolError(f"The breakdown failed: {type(e).__name__}: {str(e)[:300]}") from None
     rec = {"format": "lev.breakdown@1", "id": bid, "made": datetime.now().isoformat(timespec="seconds"),
            "lang": lg, "source": info, "file": _rel(video), "video": m["video"], "shots": m["shots"],
-           "pacing": m["pacing"], "sound": m["sound"], "speech": sp, "sheets": m["sheets"],
+           "pacing": m["pacing"], "sound": m["sound"], "energy": m["energy"], "speech": sp, "sheets": m["sheets"],
            "hook_image": m["hook_image"], "remakes": []}
     A.save(folder, rec)
     look = ([f"{rec['hook_image']} (the first 3 s, a frame every 0.5 s)"] if rec["hook_image"] else []) + [
@@ -231,7 +255,10 @@ async def viral_breakdown(source: str, lang: str = "en", describe: bool = True) 
     said = [f"  {x['start']:6.2f}–{x['end']:6.2f}  {x['text']}" for x in (sp.get("lines") or [])[:80]]
     return "\n".join(
         [f"Breakdown {bid} (.lev/breakdowns/{bid}/):", *_summary(rec), "",
-         "Shots (n, start–end, length, → how it changes to the next, movement, what it shows):", *_shot_lines(rec)]
+         "Shots (n, start–end, length, → how it changes to the next, movement, what it shows). The times, "
+         "transitions and movement are measured; what it shows is a vision model's reading of three frames per "
+         "shot (start, middle, end) — check it against the sheets, and in your breakdown keep apart what was "
+         "measured, what you saw, what you heard and what you infer:", *_shot_lines(rec)]
         + (["", "What is said:", *said] if said else [])
         + ["", "Look at these images now (Read them): " + "; ".join(look),
            "Then write the breakdown: the hook (first frame, first words, text on screen), the structure beat by beat "
@@ -336,7 +363,10 @@ async def viral_plan(id: str, clips: int = 12, aspect: str = "") -> str:  # noqa
          "Keep: the structure, timing, shot sizes, moves, transitions, caption style and sound design. Replace: "
          "every picture, the words, the voice, the music — nothing of the original goes in.", "",
          "Clips to make (write a prompt for each for the user's subject; generate them together with ai_videos, "
-         "naming them as shown):", *lines]
+         "naming them as shown). Shots the descriptions call screen recordings, motion graphics, text cards or "
+         "photos are better made that way than generated (a screen recording, a remotion motion, a cut text card, "
+         "an ai_image with a move): leave them out of the clips you generate and put those pieces in their place:",
+         *lines]
         + (["", "Script slots (new lines for the new subject, about the same length; read with ai_voice or "
             "kokoro_speak and put them in sounds at these times):", *script] if script else [])
         + (["", "Music: " + music[0]] if music else [])
@@ -392,10 +422,17 @@ async def viral_compare(id: str, video: str) -> str:  # noqa: A002
     table = ["| | original | remake |", "|---|---|---|"] + [f"| {k} | {a} | {b} |" for k, a, b in rows]
     rec["remakes"] = [x for x in rec.get("remakes") or [] if x.get("file") != rel] + [
         {"file": rel, "made": datetime.now().isoformat(timespec="seconds"), "video": b_v, "pacing": b_p,
-         "sound": {k: v for k, v in b_s.items() if k != "beats"}, "sheets": m["sheets"],
+         "sound": {k: v for k, v in b_s.items() if k not in ("beats", "db_by_s", "onset_by_s")},
+         "energy": m["energy"], "sheets": m["sheets"],
          "speech": {k: v for k, v in sp.items() if k != "lines"}}]
     A.save(folder, rec)
-    return "\n".join([f"{rel} next to breakdown {rec['id']}:", *table, "",
+    curves = []
+    if (rec.get("energy") or {}).get("by_s") and m["energy"].get("by_s"):
+        n = max(len(rec["energy"]["by_s"]), len(m["energy"]["by_s"]))
+        curves = ["", "Energy by second (same scale; a mark per second, or per group of seconds when long):",
+                  "  original " + A.sparkline(rec["energy"]["by_s"], width=max(60, n) if n <= 90 else 60),
+                  "  remake   " + A.sparkline(m["energy"]["by_s"], width=max(60, n) if n <= 90 else 60)]
+    return "\n".join([f"{rel} next to breakdown {rec['id']}:", *table, *curves, "",
                       "Look at the remake's sheets next to the original's: " + ", ".join(m["sheets"] + rec.get("sheets", [])),
                       "Where a number is far off (a late first cut, longer shots, quieter), say whether it's on "
                       "purpose; fix the rest with cut_edit and export again."])
