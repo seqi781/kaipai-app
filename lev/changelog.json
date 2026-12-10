@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T14:13",
+    "date": "2026-12-10",
+    "zh": [
+      "更新开拍时，还在排队的后台任务和工作流运行不会再一开始就失败了：轮到它们时如果发现开拍更新过，会自动换成新版本重新开始。"
+    ],
+    "en": [
+      "Updating Kaipai no longer makes queued background tasks and workflow runs fail as soon as they start: if Kaipai was updated while they waited, they start again on the new version when their turn comes."
+    ]
+  },
+  {
     "id": "2026-12-10T13:34",
     "date": "2026-12-10",
     "zh": [

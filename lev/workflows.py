@@ -987,14 +987,40 @@ def take_slot():
     return None
 
 
-async def wait_slot(log, waiting: str):
-    """take_slot, waiting (polling, so a stop can end the wait) until there is one."""
+def _code() -> tuple:
+    """开拍代码的指纹：lev/ 下每个 .py 的路径、大小、修改时间、inode。更新（git pull、重装）都会改掉它。"""
+    root = Path(__file__).resolve().parent
+    files = []
+    for p in root.rglob("*.py"):
+        with contextlib.suppress(OSError):
+            s = p.stat()
+            files.append((str(p.relative_to(root)), s.st_size, s.st_mtime_ns, s.st_ino))
+    return tuple(sorted(files))
+
+
+_LOADED = _code()  # 这个进程启动时读进来的那一版
+
+
+async def wait_slot(log, waiting: str, again: list[str] | None = None):
+    """take_slot, waiting (polling, so a stop can end the wait) until there is one.
+
+    again = the `lev` command that carries on with this same job (`task --run ID`, `run --id ID`, `review ID`). If
+    开拍 was updated while this waited, the old code this process has loaded and the new code it would load from now
+    on don't go together (a queued task failed with an ImportError that way), so it lets the slot go and becomes that
+    command on the new version: same pid, log and systemd scope, the job still queued. Not on Windows (no real exec)."""
     told = False
     while (f := take_slot()) is None:
         if not told:
             log(waiting)
             told = True
         await asyncio.sleep(2)
+    if again and os.name != "nt" and _code() != _LOADED:
+        f.close()
+        log("开拍 was updated while this was waiting: starting again on the new version…")
+        for s in (sys.stdout, sys.stderr):
+            with contextlib.suppress(Exception):
+                s.flush()
+        os.execv(sys.executable, [sys.executable, *module_args("lev.cli", *again)])
     return f
 
 
@@ -1006,7 +1032,8 @@ async def execute(rid: str, log=None) -> dict:
         raise WorkflowError(f"Run {rid} is {rec.get('status')}, not queued.")
     rec["pid"] = os.getpid()
     _write(_run_file(rid), rec)
-    with await wait_slot(log, f"Waiting for a free slot (this computer runs {machine.max_agents()} at a time)…"):
+    with await wait_slot(log, f"Waiting for a free slot (this computer runs {machine.max_agents()} at a time)…",
+                         again=["run", "--id", rid]):
         rec.update(status="running", started=_now())
         _write(_run_file(rid), rec)
         t0 = time.time()
@@ -1034,7 +1061,8 @@ async def review(rid: str, log=None) -> dict:
         raise WorkflowError(f"Run {rid} is {rec.get('status')}: only runs that delivered can be reviewed.")
     if (rec.get("reviewed") or {}).get("status") == "running" and _alive((rec.get("reviewed") or {}).get("pid")):
         raise WorkflowError(f"Run {rid} is being reviewed right now.")
-    with await wait_slot(log, f"Waiting for a free slot (this computer runs {machine.max_agents()} at a time)…"):
+    with await wait_slot(log, f"Waiting for a free slot (this computer runs {machine.max_agents()} at a time)…",
+                         again=["review", rid]):
         await _review(rec, log)
     return rec
 

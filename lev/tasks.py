@@ -404,7 +404,8 @@ async def execute(tid: str, log=None) -> dict:
     try:
         try:
             slot = await W.wait_slot(log, "Waiting for a free slot (this computer runs "
-                                     f"{machine.max_agents()} agents at a time)…")  # shared with workflow runs
+                                     f"{machine.max_agents()} agents at a time)…",  # shared with workflow runs
+                                     again=["task", "--run", tid])
             rec = W._read(_file(tid)) or rec  # noqa: SLF001
             rec.update(status="running", started=_now())
             W._write(_file(tid), rec)  # noqa: SLF001
