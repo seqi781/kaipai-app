@@ -78,6 +78,8 @@ DIS_MIN = 20.0  # a short dissolve joins two pictures at least this different (m
 DIS_MOVE = 2.0  # ... that differ this many times more than the picture moves over the same time on the calmer side
 DIS_BLEND = 0.2  # ... and its middle frame is this close to a mix of them (a jerk of the camera: about 0.25)
 BLEND = 0.3  # a gradual change counts as a dissolve when its middle frame is this close to a mix of both sides
+FLASH = 0.9  # a hard cut into a picture this bright (0..1) that darkens again soon after goes through white
+DIP = 0.06  # ... into one this dark that brightens again, through black
 
 
 def scan(path: Path, duration: float, fps: float | None) -> tuple[list[tuple[float, float]], np.ndarray, np.ndarray, int]:
@@ -216,12 +218,30 @@ def dissolves(rgb: np.ndarray, rate: int, duration: float, hard: list[float]) ->
     return [round(c, 2) for c, _ in out if all(abs(c - x) >= 0.2 for x in hard) and 0.3 < c < duration - 0.3]
 
 
+def _through(lum: np.ndarray, rate: int, t: float) -> str:
+    """How a hard cut at t goes: "white" when the picture within 0.2 s of it is near white and 0.2-0.6 s before and
+    after it clearly darker (a cut into a flash that fades out), "black" the other way round, else "cut" (a cut to a
+    white wall stays a cut: it doesn't darken again). lum: brightness 0..1 of each small colour frame."""
+    j, w = round(t * rate), max(1, round(0.2 * rate))
+    far = max(w + 1, round(0.6 * rate))
+    near, before, after = lum[max(0, j - w):j + w + 1], lum[max(0, j - far):max(0, j - w)], lum[j + w + 1:j + far + 1]
+    if not len(near) or not len(before) or not len(after):
+        return "cut"
+    hi, lo = float(near.max()), float(near.min())
+    if hi >= FLASH and hi - float(before.mean()) >= 0.25 and hi - float(after.mean()) >= 0.25:
+        return "white"
+    if lo <= DIP and float(before.mean()) - lo >= 0.1 and float(after.mean()) - lo >= 0.1:
+        return "black"
+    return "cut"
+
+
 def transitions(scores: list[tuple[float, float]], sig: np.ndarray, duration: float,
                 rgb: np.ndarray | None = None, rate: int = 30) -> list[dict]:
     """Where shots change: [{t, kind}]. Hard cuts from the small colour frames (hard_cuts; without them, from
     ffmpeg's scene score, which only sees brightness); gradual ones (dissolves, fades) from the tiny grey frames
     compared 0.6 s apart: a short peak of change, not a pan's plateau; then short dissolves the grey frames miss
-    (next to a cut, between moving shots) from the colour frames (dissolves).
+    (next to a cut, between moving shots) from the colour frames (dissolves). A hard cut into a flash of white or
+    black that fades out again counts as "white" / "black" (_through).
     kind: "cut", "fade" (one picture melts into the next), "black" / "white" (through black / white)."""
     hard = []
     if rgb is not None and len(rgb) >= 3:
@@ -233,6 +253,10 @@ def transitions(scores: list[tuple[float, float]], sig: np.ndarray, duration: fl
             if sc >= CUT_SCORE and (not hard or t - hard[-1] >= MIN_SHOT) and MIN_SHOT <= t <= duration - MIN_SHOT:
                 hard.append(t)
     out = [{"t": round(t, 2), "kind": "cut"} for t in hard]
+    if rgb is not None and len(rgb) >= 3:  # a cut into a flash of white (or black) that fades out: through white
+        lum = rgb.mean(axis=1, dtype=np.float32) / 255.0
+        for c in out:
+            c["kind"] = _through(lum, rate, c["t"])
     n, k, w = len(sig), max(1, round(0.3 * SIG_FPS)), SIG_FPS
     if n > 2 * k + 2:
         d = np.zeros(n, dtype=np.float32)

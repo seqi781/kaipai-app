@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-10T21:28",
+    "date": "2026-12-10",
+    "zh": [
+      "爆款拆解能认出「一刀切进白光、再淡出」的闪白了，以前会被当成普通硬切。",
+      "后台任务自动起的名字，删掉链接后不再留下多余的冒号和空格。"
+    ],
+    "en": [
+      "Breakdowns now recognise a cut into a white flash that fades out; it used to count as a plain cut.",
+      "A background task's automatic name no longer keeps the stray colon and space left where a link was taken out."
+    ]
+  },
+  {
     "id": "2026-12-10T20:59",
     "date": "2026-12-10",
     "zh": [

@@ -139,8 +139,10 @@ def _title(brief: str, title) -> str:
     """The given title, or the brief's first line; links are taken out (a brief that starts "Remake https://…"
     was named after the link's letters)."""
     def clean(s: str) -> str:
-        s = re.sub(r"https?://\S+|www\.\S+", "", s)
-        return re.sub(r"\s+", " ", re.sub(r'[\x00-\x1f<>:"/\\|?*`]', "", s)).strip(" .。:：,，;；-—()（）")
+        s = re.sub(r"[:：]?\s*(?:https?://|www\.)\S+", " ", s)  # the link, and a colon just before it
+        s = re.sub(r"\s+", " ", re.sub(r'[\x00-\x1f<>:"/\\|?*`]', "", s))
+        s = re.sub(r" (?=[（「『【《])", "", s)  # "视频 （YouTube…" → "视频（YouTube…"
+        return s.strip(" .。:：,，;；-—()（）")
     t = clean(str(title or "")) or next((c for c in map(clean, brief.splitlines()) if c), "")
     return t[:40] or "Task"
 
