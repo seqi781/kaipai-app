@@ -387,9 +387,9 @@ async def viral_plan(id: str, clips: int = 12, aspect: str = "") -> str:  # noqa
 async def viral_compare(id: str, video: str) -> str:  # noqa: A002
     """Measure a remake (a video in output/ or media/) the way the original breakdown (id like "b1") was measured
     and put the numbers side by side: length, shots, average shot, first cut, cuts in the first 3 s, cuts per
-    quarter, transitions, beat and cuts on the beat, loudness, speech rate. Also makes contact sheets of the remake
-    to look at next to the original's. Use it after exporting a remake, fix what's far off, and tell the user how
-    close it is."""
+    quarter, transitions, beat and cuts on the beat, loudness, how much of the time someone speaks, when the first
+    words come and how fast they're spoken. Also makes contact sheets of the remake to look at next to the
+    original's. Use it after exporting a remake, fix what's far off, and tell the user how close it is."""
     folder, rec = _load(id)
     path = _project_video(video)
     rel = _rel(path)
@@ -409,6 +409,16 @@ async def viral_compare(id: str, video: str) -> str:  # noqa: A002
         return (f"{s['chars_per_s']} ch/s" if "chars_per_s" in s else f"{s['words_per_min']} wpm"
                 if "words_per_min" in s else "—") if s else "—"
 
+    def share(s):  # how much of the time someone speaks ("—": not transcribed, "none": nobody speaks)
+        if not s or "coverage" not in s:
+            return "—"
+        return f"{s['coverage']:.0%}" if s.get("first_words_at") is not None else "none"
+
+    def first(s):
+        return s["first_words_at"] if s and s.get("first_words_at") is not None else "—"
+
+    a_sp = rec.get("speech") or {}
+
     rows = [("length (s)", round(a_v["duration"], 1), round(b_v["duration"], 1)),
             ("aspect", a_v["aspect"], b_v["aspect"]),
             ("shots", a_p.get("shots"), b_p.get("shots")),
@@ -423,7 +433,9 @@ async def viral_compare(id: str, video: str) -> str:  # noqa: A002
             ("cuts on a beat", f"{a_s['cuts_on_beat']:.0%}" if "cuts_on_beat" in a_s else "—",
              f"{b_s['cuts_on_beat']:.0%}" if "cuts_on_beat" in b_s else "—"),
             ("loudness (LUFS)", a_s.get("lufs", "—"), b_s.get("lufs", "—")),
-            ("speech", rate(rec.get("speech") or {}), rate(sp))]
+            ("speech (share of the time)", share(a_sp), share(sp)),
+            ("first words at (s)", first(a_sp), first(sp)),
+            ("speech rate", rate(a_sp), rate(sp))]
     table = ["| | original | remake |", "|---|---|---|"] + [f"| {k} | {a} | {b} |" for k, a, b in rows]
     rec["remakes"] = [x for x in rec.get("remakes") or [] if x.get("file") != rel] + [
         {"file": rel, "made": datetime.now().isoformat(timespec="seconds"), "video": b_v, "pacing": b_p,
@@ -439,8 +451,8 @@ async def viral_compare(id: str, video: str) -> str:  # noqa: A002
                   "  remake   " + A.sparkline(m["energy"]["by_s"], width=max(60, n) if n <= 90 else 60)]
     return "\n".join([f"{rel} next to breakdown {rec['id']}:", *table, *curves, "",
                       "Look at the remake's sheets next to the original's: " + ", ".join(m["sheets"] + rec.get("sheets", [])),
-                      "Where a number is far off (a late first cut, longer shots, quieter), say whether it's on "
-                      "purpose; fix the rest with cut_edit and export again."])
+                      "Where a number is far off (a late first cut, longer shots, quieter, later first words), say "
+                      "whether it's on purpose; fix the rest with cut_edit and export again."])
 
 
 def _beats(path: Path) -> dict:
