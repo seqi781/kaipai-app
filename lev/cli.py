@@ -419,9 +419,13 @@ class Session:
                     print(f"      {YELLOW}this ffmpeg can't do: {why}. Install a full ffmpeg "
                           f"(macOS: brew install ffmpeg-full){RESET}")
             else:
-                print(f"  {DIM}○ {tid:<9} not installed · {t['for']}{RESET}")
+                # Claude Code on PATH is optional: Kaipai's Agent SDK ships its own CLI; login credentials matter
+                note = ("Claude Code CLI (optional — 开拍 ships its own; needed only to sign in)"
+                        if tid == "claude" else t["for"])
+                print(f"  {DIM}○ {tid:<9} not installed · {note}{RESET}")
         a = info["accounts"]
-        claude = (f"{CYAN}logged in{RESET} ({a['claude']['how']}) — 开拍's Claude core uses this" if a["claude"]["logged_in"]
+        claude = (f"{CYAN}logged in{RESET} ({a['claude']['how']}) — 开拍's Claude core uses this "
+                  f"(CLI on PATH not required)" if a["claude"]["logged_in"]
                   else f"{YELLOW}not logged in{RESET} — run `claude` once and log in to use the Claude core")
         codex = ("not installed" if not a["codex"]["installed"] else
                  f"logged in ({a['codex']['how']})" + (", has an OpenAI API key" if a["codex"]["api_key"] else "")
@@ -461,8 +465,10 @@ class Session:
                 for x in items.values():
                     on = x["id"] == cur["provider"]
                     mark = f"{CYAN}●{RESET}" if on else (f"{DIM}○{RESET}" if x["ready"] else f"{YELLOW}○{RESET}")
-                    state = ("Claude login" if x["type"] == "claude" else f"key {x['key']}") if x["ready"] else \
-                        f"{YELLOW}needs key{RESET}"
+                    if x["ready"]:
+                        state = "Claude login" if x["type"] == "claude" else f"key {x['key']}"
+                    else:
+                        state = f"{YELLOW}needs login{RESET}" if x["type"] == "claude" else f"{YELLOW}needs key{RESET}"
                     print(f"  {mark} {x['id']:<12} {x['name']['en']:<24} {state}  {DIM}{x['base_url']}{RESET}")
                     models = [f"{BOLD}{m['id']}{RESET}" if on and m["id"] == cur["model"] else m["id"]
                               for m in x["models"]]
@@ -529,7 +535,10 @@ class Session:
         rows: list[tuple] = []
         start = 0
         for x in items:
-            state = ("Claude login" if x["type"] == "claude" else f"key {x['key']}") if x["ready"] else "needs a key"
+            if x["ready"]:
+                state = "Claude login" if x["type"] == "claude" else f"key {x['key']}"
+            else:
+                state = "needs login" if x["type"] == "claude" else "needs a key"
             rows.append((None, f"{x['name']['en']} · {state}"))
             ids = ([""] if x["type"] == "claude" else []) + [m["id"] for m in x["models"]]
             if x["id"] == cur["provider"] and using and using not in ids:

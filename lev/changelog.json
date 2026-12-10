@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T17:30",
+    "date": "2026-12-10",
+    "zh": [
+      "Claude 能不能用，改成看真正的登录凭证：以前只要 ~/.claude.json 里有账号资料，或者模型列表里 Claude 一律标成可用，没装 Claude Code、也没凭证也会显示「能用」；现在只认 OAuth token、~/.claude/.credentials.json、钥匙串里的 Claude Code 凭证或 ANTHROPIC_API_KEY。开拍自带 Claude SDK，不必装 Claude Code 命令；装它只为登录。"
+    ],
+    "en": [
+      "Claude readiness now follows real login credentials: it no longer treats a leftover oauthAccount profile in ~/.claude.json as signed in, and no longer marks Claude always ready in the model list. It checks an OAuth token, ~/.claude/.credentials.json, the macOS Keychain Claude Code item, or ANTHROPIC_API_KEY. Kaipai ships its own Claude SDK — you don't need the Claude Code CLI; install it only to sign in."
+    ]
+  },
+  {
     "id": "2026-12-09T20:14",
     "date": "2026-12-09",
     "zh": [

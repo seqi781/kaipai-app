@@ -57,8 +57,8 @@ kaipai /model     # model providers and which ones still need a key
 ```
 
 Then, in this order:
-1. **Claude Code is logged in** (`/setup` says so): nothing to do — Kaipai uses it.
-2. **Claude Code is installed but not logged in**: ask the user to run `claude` in a terminal and log in (you can't do it for them). Then run `kaipai /setup` again.
+1. **Claude is logged in** (`/setup` says logged in): nothing to do — Kaipai uses it. Kaipai ships its own Claude SDK, so the `claude` CLI need **not** be installed; `claude · not installed` under Tools is fine if Logins says logged in.
+2. **Only real credentials count as logged in**: a leftover `oauthAccount` profile in `~/.claude.json` is not enough. If not logged in, ask the user to install [Claude Code](https://claude.com/claude-code) once, run `claude` in a terminal and log in (you can't do it for them). Then run `kaipai /setup` again. After a successful login, uninstalling the CLI is fine — Kaipai still uses the Keychain / credentials file.
 3. **`/setup` found API keys** in the environment or shell files: run `kaipai /setup apply` — it sets them up.
 4. **Otherwise** ask the user which provider they have an account with — DeepSeek, OpenAI, OpenRouter, Alibaba Cloud Bailian, or another OpenAI-compatible service — and let them enter the key themselves: in Kaipai in the browser, click the model button under the message box (left of Send) → the provider → "Add a key…".
    - Only if the user insists on giving you the key: `printf '%s' 'THE_KEY' | kaipai /model key PROVIDER` (stdin, not a command-line argument), then `kaipai /model PROVIDER MODEL` to use it.

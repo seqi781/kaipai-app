@@ -117,7 +117,7 @@ export default function ModelMenu({
               <div key={p.id} className="mm-group" role="group" aria-label={name(p)}>
                 <div className="mm-head" aria-hidden="true">
                   {name(p)}
-                  {!p.ready && <small>{t("modelNeedsKey")}</small>}
+                  {!p.ready && <small>{t(p.type === "claude" ? "modelNeedsLogin" : "modelNeedsKey")}</small>}
                 </div>
                 {p.ready &&
                   ids.map((m) => {
@@ -130,7 +130,7 @@ export default function ModelMenu({
                   })}
                 {(!p.ready || ids.length === 0) && (
                   <button type="button" className="mm-setup" onClick={() => manage(p.id)}>
-                    {p.ready ? t("modelPickOne") : t("modelSetKey")}
+                    {p.ready ? t("modelPickOne") : t(p.type === "claude" ? "modelSetLogin" : "modelSetKey")}
                   </button>
                 )}
               </div>

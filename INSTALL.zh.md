@@ -57,8 +57,8 @@ kaipai /model     # 各个模型服务商，哪些还缺 Key
 ```
 
 然后按这个顺序：
-1. **Claude Code 已经登录**（`/setup` 里显示）：什么都不用做，开拍直接用它。
-2. **装了 Claude Code 但没登录**：请用户在终端里运行 `claude` 并登录（你没法替他登录），然后再跑一次 `kaipai /setup`。
+1. **Claude 已经登录**（`/setup` 里显示 logged in）：什么都不用做，开拍直接用它。开拍自带 Claude SDK，**不必**本机装着 `claude` 命令；Tools 里 `claude · not installed` 没关系，只要 Logins 里是 logged in。
+2. **有凭证才算登录**：不要把「以前用过 Claude、还留着 ~/.claude.json 账号资料」当成已登录。没登录时请用户装一次 [Claude Code](https://claude.com/claude-code)、在终端运行 `claude` 并登录（你没法替他登录），然后再跑一次 `kaipai /setup`。登录成功后即使卸掉 CLI，开拍仍可用钥匙串 / 凭证文件。
 3. **`/setup` 在环境变量或 shell 配置里找到了 API Key**：运行 `kaipai /setup apply`，自动配好。
 4. **都没有**：问用户有哪家的账号——DeepSeek、OpenAI、OpenRouter、阿里云百炼，或者别的兼容 OpenAI 接口的服务——让他自己在浏览器里的开拍填 Key：输入框下面、发送键左边的模型按钮 → 选服务商 →「填 key…」。
    - 只有用户坚持把 Key 交给你时：`printf '%s' '这里是KEY' | kaipai /model key 服务商ID`（从标准输入传，不要放在命令参数里），再用 `kaipai /model 服务商ID 模型` 选上。

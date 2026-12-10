@@ -55,7 +55,7 @@ TOOLS = {
     "npx": (["npx"], "--version", "plugins run with npx (e.g. the browser)"),
     "git": (["git"], "--version", "installing plugins from GitHub"),
     "docker": (["docker"], "--version", "plugins that run in containers"),
-    "claude": (["claude"], "--version", "Claude Code"),
+    "claude": (["claude"], "--version", "Claude Code CLI (optional — 开拍 ships its own; needed to sign in)"),
     "codex": (["codex"], "--version", "OpenAI Codex CLI"),
     "gemini": (["gemini"], "--version", "Google Gemini CLI"),
     "ollama": (["ollama"], "--version", "local LLMs"),
@@ -287,19 +287,53 @@ def key_value(var: str) -> str:
     return src[0][1] if src else ""
 
 
-def _accounts(tools: dict) -> dict:
-    claude_json = _read_json(HOME / ".claude.json")
-    claude_how = None
+def _claude_keychain_login() -> bool:
+    """True if macOS Keychain has Claude Code OAuth credentials (what the Agent SDK reads).
+
+    Existence only — never prints or returns the secret. Non-macOS → False.
+    """
+    if platform.system() != "Darwin":
+        return False
+    try:
+        user = os.environ.get("USER") or ""
+        cmd = ["security", "find-generic-password", "-s", "Claude Code-credentials"]
+        if user:
+            cmd[2:2] = ["-a", user]  # → find-generic-password -a USER -s "Claude Code-credentials"
+        return subprocess.run(cmd, capture_output=True, timeout=5, check=False).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def claude_how() -> str | None:
+    """How Kaipai's Claude core can authenticate, or None.
+
+    Matches what the Claude Agent SDK actually uses: OAuth token env, ~/.claude/.credentials.json,
+    macOS Keychain service "Claude Code-credentials", or ANTHROPIC_API_KEY.
+    ~/.claude.json's oauthAccount is only a profile leftover — not proof of credentials (and not
+    enough after uninstalling Claude Code).
+    """
     if os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
-        claude_how = "token"
-    elif (HOME / ".claude" / ".credentials.json").exists() or claude_json.get("oauthAccount"):
-        claude_how = "login"
-    elif os.environ.get("ANTHROPIC_API_KEY"):
-        claude_how = "api_key"
+        return "token"
+    if (HOME / ".claude" / ".credentials.json").exists():
+        return "login"
+    if _claude_keychain_login():
+        return "login"
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return "api_key"
+    return None
+
+
+def claude_logged_in() -> bool:
+    """Live check: can Kaipai's Claude core use credentials on this computer right now?"""
+    return bool(claude_how())
+
+
+def _accounts(tools: dict) -> dict:
+    how = claude_how()
     codex = _read_json(HOME / ".codex" / "auth.json")
     return {
         # core A (Claude Agent SDK) uses Claude Code's login; the SDK brings its own copy of the CLI
-        "claude": {"installed": tools["claude"]["found"], "logged_in": bool(claude_how), "how": claude_how},
+        "claude": {"installed": tools["claude"]["found"], "logged_in": bool(how), "how": how},
         "codex": {"installed": tools["codex"]["found"], "logged_in": bool(codex),
                   "how": codex.get("auth_mode") or ("api_key" if codex.get("OPENAI_API_KEY") else None),
                   "api_key": bool(codex.get("OPENAI_API_KEY"))},
