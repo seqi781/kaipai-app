@@ -319,6 +319,17 @@ class LiteLLMAgent:
         if self.messages and self.messages[0]["role"] == "system":  # plugin instructions arrive with the plugins
             self.messages[0]["content"] = self._system()
 
+    def _plugin_log(self):
+        """Where a plugin's own messages (its stderr) go: .lev/plugins.log in the project, out of the terminal and
+        the task log (core A keeps them out of sight too); nowhere outside a project. Past 2 MB it starts over."""
+        try:
+            f = Path(self.workdir) / ".lev" / "plugins.log"
+            if not f.parent.is_dir():
+                return open(os.devnull, "w")
+            return open(f, "w" if f.is_file() and f.stat().st_size > 2_000_000 else "a", encoding="utf-8")
+        except OSError:
+            return open(os.devnull, "w")
+
     async def _serve_plugin(self, sname: str, cfg: dict, ready: asyncio.Event, found: dict) -> None:
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
@@ -329,7 +340,8 @@ class LiteLLMAgent:
                     params = StdioServerParameters(command=cfg["command"], args=cfg.get("args", []),
                                                    env={**os.environ, **(cfg.get("env") or {})},
                                                    cwd=str(self.workdir))
-                    read, write = await stack.enter_async_context(stdio_client(params))
+                    errlog = stack.enter_context(self._plugin_log())
+                    read, write = await stack.enter_async_context(stdio_client(params, errlog=errlog))
                     session = await stack.enter_async_context(ClientSession(read, write))
                     init = await session.initialize()
                     self._instructions[sname] = getattr(init, "instructions", None) or ""
@@ -352,7 +364,7 @@ class LiteLLMAgent:
                 self._failed.add(sname)
                 slow = "t0" in locals() and time.monotonic() - t0 >= PLUGIN_START_TIMEOUT - 0.5
                 why = f"took longer than {PLUGIN_START_TIMEOUT}s to start" if slow else f"failed to start: {e}"
-                print(f"lev: plugin {sname} {why}", file=sys.stderr)
+                print(f"lev: plugin {sname} {why} (its own messages: .lev/plugins.log)", file=sys.stderr)
         finally:
             ready.set()
 
@@ -514,18 +526,28 @@ class LiteLLMAgent:
             images: list[tuple[str, str]] = []
             stopped = False
             for c in calls:
+                bad = ""  # arguments that aren't a JSON object (often a long text cut off or not escaped)
                 try:
                     args = json.loads(c["args"] or "{}")
-                except ValueError:
-                    args = {}
+                except ValueError as e:
+                    args, bad = {}, str(e)
+                if not isinstance(args, dict):
+                    args, bad = {}, "not a JSON object"
                 if stopped:  # every call needs a result, or the next request is refused
                     self.messages.append({"role": "tool", "tool_call_id": c["id"], "content": STOPPED_NOTE})
                     continue
                 yield Event("tool_call", c["name"], {"input": args, "id": c["id"]})
-                try:
-                    out, err, image = await self._or_stop(self._call(c["name"], args))
-                except _Stopped:
-                    stopped, (out, err, image) = True, (STOPPED_NOTE, True, None)
+                if bad:  # don't run it with no arguments: the model would only hear "field required"
+                    out = (f"Not run: the arguments weren't a valid JSON object ({bad}; {len(c['args'])} characters "
+                           "came through). Send the call again with valid JSON: quotes, backslashes and line breaks "
+                           "inside strings escaped; a very long text may be cut off, so split it or write it to a "
+                           "file first.")
+                    err, image = True, None
+                else:
+                    try:
+                        out, err, image = await self._or_stop(self._call(c["name"], args))
+                    except _Stopped:
+                        stopped, (out, err, image) = True, (STOPPED_NOTE, True, None)
                 if image:
                     images.append(image)
                 yield Event("tool_result", out, {"is_error": err, "id": c["id"], "name": c["name"]})

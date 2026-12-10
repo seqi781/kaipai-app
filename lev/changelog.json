@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-10T22:04",
+    "date": "2026-12-10",
+    "zh": [
+      "用阿里云百炼等其他模型时：插件自己的运行信息不再混进命令行的对话和后台任务的日志，存在项目的 .lev/plugins.log 里。",
+      "用其他模型时，模型给工具传的参数格式坏了（比如长文字没转义好），会被告知原因再重发，不再空着参数去执行、只收到一句「缺参数」。"
+    ],
+    "en": [
+      "With other models (Alibaba Cloud Bailian and the like): plugins' own messages no longer show up in the command-line conversation or a background task's log; they go to .lev/plugins.log in the project.",
+      "With other models: when a tool call's arguments come out broken (say, a long text not escaped properly), the model is told why and sends it again, instead of the tool running with no arguments and only answering \"field required\"."
+    ]
+  },
+  {
     "id": "2026-12-10T21:28",
     "date": "2026-12-10",
     "zh": [
