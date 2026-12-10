@@ -60,7 +60,7 @@ def _load(bid: str) -> tuple[Path, dict]:
 
 
 def _project_video(src: str) -> Path:
-    """A video of this project (media/ or output/) given as a relative path."""
+    """A video (or sound file) of this project (media/ or output/) given as a relative path."""
     work = _work().resolve()
     s = src.strip().strip("'\"")
     p = (work / s).resolve() if not Path(s).is_absolute() else Path(s).resolve()
@@ -82,8 +82,9 @@ def _measure(video: Path, out: Path) -> dict:
     v = A.probe(video)
     if v["duration"] > MAX_S:
         raise ToolError(f"The video is {v['duration'] / 60:.0f} minutes long; at most {MAX_S // 60} minutes.")
-    scores, sig = A.scan(video, v["duration"], v["fps"])
-    shots = A.shots(scores, A.transitions(scores, sig, v["duration"]), v["duration"])
+    scores, sig, rgb, rate = A.scan(video, v["duration"], v["fps"])
+    shots = A.shots(scores, A.transitions(scores, sig, v["duration"], rgb, rate), v["duration"])
+    del rgb
     font = A._font()  # noqa: SLF001
     shutil.rmtree(frames_dir, ignore_errors=True)
     images, groups = [], A.frames_for(shots)
@@ -252,6 +253,9 @@ async def viral_breakdown(source: str, lang: str = "en", describe: bool = True) 
     look = ([f"{rec['hook_image']} (the first 3 s, a frame every 0.5 s)"] if rec["hook_image"] else []) + [
         f"{p} (shots {i * A.COLS * A.ROWS + 1}–{min(len(m['groups']), (i + 1) * A.COLS * A.ROWS)} frames)"
         for i, p in enumerate(rec["sheets"])]
+    if (folder / "strips").is_dir():
+        look.append(f".lev/breakdowns/{bid}/strips/<shot number, 3 digits>.jpg (one shot's start, middle and end, "
+                    "to see its movement: open the ones you need)")
     said = [f"  {x['start']:6.2f}–{x['end']:6.2f}  {x['text']}" for x in (sp.get("lines") or [])[:80]]
     return "\n".join(
         [f"Breakdown {bid} (.lev/breakdowns/{bid}/):", *_summary(rec), "",
@@ -436,6 +440,58 @@ async def viral_compare(id: str, video: str) -> str:  # noqa: A002
                       "Look at the remake's sheets next to the original's: " + ", ".join(m["sheets"] + rec.get("sheets", [])),
                       "Where a number is far off (a late first cut, longer shots, quieter), say whether it's on "
                       "purpose; fix the rest with cut_edit and export again."])
+
+
+def _beats(path: Path) -> dict:
+    y = A.decode(path)
+    if y is None:
+        raise ToolError("No sound in it (or it is shorter than 4 seconds).")
+    env = A.onset_envelope(y)
+    tb = A.tempo_beats(env)
+    if not tb:
+        raise ToolError("Too short to find a beat.")
+    beats = tb["beats"]
+    fr = A.SR / A.HOP
+    # bar starts: the one of four beat phases with the most new sound on it
+    strength = [float(sum(env[min(len(env) - 1, int(b * fr))] for b in beats[k::4])) for k in range(min(4, len(beats)))]
+    bars = beats[int(max(range(len(strength)), key=strength.__getitem__)):][::4] if strength else []
+    db = []
+    for i in range(int(len(y) / A.SR)):
+        chunk = y[i * A.SR:(i + 1) * A.SR]
+        db.append(20 * math.log10(max(float((chunk.astype("float64") ** 2).mean()) ** 0.5, 1e-5)))
+    jump = None
+    for i in range(2, len(db) - 1):
+        before = (db[i - 2] + db[i - 1]) / 2
+        d = (db[i] + db[i + 1]) / 2 - before
+        if d >= 4 and before > -35 and (jump is None or d > jump[1]):  # music starting after silence isn't a drop
+            jump = (i, d)
+    return {"duration": round(len(y) / A.SR, 2), **tb, "steady": tb["strength"] >= 0.3, "bars": bars,
+            "jump": {"t": jump[0], "db": round(jump[1], 1)} if jump else None}
+
+
+@mcp.tool(structured_output=False)
+async def viral_beats(file: str) -> str:
+    """The tempo and beats of a song, or of a video's sound (a file in media/ or output/), to cut on the beat: the
+    remake's new music, or any track. Returns the BPM and how steady it is, every beat time, the likely bar starts
+    (every 4th beat, from the strongest) and where the music jumps up in loudness (a drop: a place for the reveal).
+    Times are seconds into the file: a cut lands on a beat when its time in the video plus the music's "start"
+    (where in the song it begins playing) is a beat time."""
+    path = _project_video(file)
+    b = await asyncio.to_thread(_beats, path)
+    period = 60 / b["bpm"]
+    shown = b["beats"][:160]
+    return "\n".join(
+        [f"{_rel(path)} ({b['duration']:.1f} s): {b['bpm']} BPM, "
+         + (f"a steady beat (strength {b['strength']})" if b["steady"] else
+            f"no clear steady beat (strength {b['strength']}): cutting on these beats may not feel like it")
+         + f" — a beat every {period:.3f} s, a bar of four every {4 * period:.2f} s.",
+         "Beats (s): " + ", ".join(f"{x:.2f}" for x in shown) + (f" … ({len(b['beats'])} in all)" if len(b["beats"]) > 160 else ""),
+         "Likely bar starts (s): " + ", ".join(f"{x:.2f}" for x in b["bars"][:60]),
+         (f"Biggest jump in loudness: at {b['jump']['t']} s (+{b['jump']['db']} dB), a drop to land the reveal on."
+          if b["jump"] else "No big jump in loudness (no drop)."),
+         "To cut on the beat: choose a music start s0 (a bar start just before where you want the video's first "
+         "beat), then make each cut's time in the video plus s0 a beat time: the segs' \"dur\" are differences between "
+         "beat times (one beat, two, half a beat for fast runs)."])
 
 
 if __name__ == "__main__":

@@ -16,7 +16,8 @@
         { "name": "viral_breakdown", "side_effect": "write" },
         { "name": "viral_list", "side_effect": "read" },
         { "name": "viral_plan", "side_effect": "write" },
-        { "name": "viral_compare", "side_effect": "write" }
+        { "name": "viral_compare", "side_effect": "write" },
+        { "name": "viral_beats", "side_effect": "read" }
       ],
       "ideas": [
         {

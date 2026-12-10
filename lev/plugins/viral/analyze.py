@@ -16,9 +16,11 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -68,18 +70,31 @@ def aspect(w: int, h: int) -> str:
 # ---------- shots ----------
 
 SIG_FPS = 12  # tiny grey frames a second, for gradual transitions and brightness
+RGB_W, RGB_H = 48, 27  # small colour frames at the video's own rate (at most 30 a second), for hard cuts
 BLEND = 0.3  # a gradual change counts as a dissolve when its middle frame is this close to a mix of both sides
 
 
-def scan(path: Path, duration: float, fps: float | None) -> tuple[list[tuple[float, float]], np.ndarray]:
+def scan(path: Path, duration: float, fps: float | None) -> tuple[list[tuple[float, float]], np.ndarray, np.ndarray, int]:
     """One decode of the picture: (time, ffmpeg scene score) of every frame (at most 30 a second, 10 for long
-    videos), and SIG_FPS frames a second as 32x18 grey values 0..1 ([frames, 576])."""
+    videos); SIG_FPS frames a second as 32x18 grey values 0..1 ([frames, 576]); and small colour frames
+    ([frames, RGB_W*RGB_H*3] bytes) at `rate` a second (the video's own, at most 30; 10 for long videos).
+    Returns (scores, sig, rgb, rate)."""
     rate = "fps=10," if duration > 600 else "fps=30," if (fps or 0) > 31 else ""
-    graph = (f"[0:v:0]split=2[a][b];[a]{rate}scale=160:-2,select='gte(scene,0)',metadata=print[s];"
-             f"[b]fps={SIG_FPS},scale=32:18,format=gray[g]")
-    r = machine.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-i", str(path), "-filter_complex", graph,
-                     "-map", "[s]", "-f", "null", "-", "-map", "[g]", "-f", "rawvideo", "pipe:1"],
-                    capture_output=True, timeout=120 + 4 * duration)
+    rgb_rate = 10 if duration > 600 else 30 if (fps or 0) > 31 else max(1, round(fps or 30))
+    graph = (f"[0:v:0]split=3[a][b][c];[a]{rate}scale=160:-2,select='gte(scene,0)',metadata=print[s];"
+             f"[b]fps={SIG_FPS},scale=32:18,format=gray[g];[c]fps={rgb_rate},scale={RGB_W}:{RGB_H},format=rgb24[r]")
+    fd, tmp = tempfile.mkstemp(suffix=".rgb")
+    os.close(fd)
+    try:
+        r = machine.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-i", str(path), "-filter_complex", graph,
+                         "-map", "[s]", "-f", "null", "-", "-map", "[g]", "-f", "rawvideo", "pipe:1",
+                         "-map", "[r]", "-f", "rawvideo", "-y", tmp],
+                        capture_output=True, timeout=120 + 4 * duration)
+        raw = np.fromfile(tmp, dtype=np.uint8)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+    size = RGB_W * RGB_H * 3
+    rgb = raw[:len(raw) // size * size].reshape(-1, size)
     scores, t = [], None
     for line in r.stderr.decode("utf-8", "replace").splitlines():
         m = re.search(r"pts_time:\s*([\d.]+)", line)
@@ -92,17 +107,68 @@ def scan(path: Path, duration: float, fps: float | None) -> tuple[list[tuple[flo
             t = None
     a = np.frombuffer(r.stdout, dtype=np.uint8)
     sig = a[:len(a) // 576 * 576].reshape(-1, 576).astype(np.float32) / 255 if len(a) >= 576 else np.zeros((0, 576))
-    return scores, sig
+    return scores, sig, rgb, rgb_rate
 
 
-def transitions(scores: list[tuple[float, float]], sig: np.ndarray, duration: float) -> list[dict]:
-    """Where shots change: [{t, kind}]. Hard cuts from ffmpeg's scene score (frame to frame); gradual ones
-    (dissolves, fades) from the tiny frames compared 0.6 s apart: a short peak of change, not a pan's plateau.
+def _diffs(a: np.ndarray) -> np.ndarray:
+    """Mean absolute difference (0..255) between each frame and the one before; 0 for the first."""
+    out = np.zeros(len(a), dtype=np.float32)
+    for k in range(1, len(a), 2048):
+        x = a[k - 1:k + 2048].astype(np.int16)
+        out[k:k - 1 + len(x)] = np.abs(np.diff(x, axis=0)).mean(axis=1)
+    return out
+
+
+def hard_cuts(rgb: np.ndarray, rate: int, duration: float) -> list[float]:
+    """Hard cuts from the small colour frames: a frame whose colours change a lot from the last different frame
+    (a background swapped behind the same framing, which brightness alone misses), or that differs from it far
+    more than the movement around it. Repeated frames (a 25 fps picture in a 30 fps file) are skipped first, or
+    the frame after each would look like a jump. Candidates closer than 0.15 s are one cut (the strongest)."""
+    if len(rgb) < 3:
+        return []
+    d_all = _diffs(rgb)
+    keep = np.concatenate([[0], np.nonzero(d_all[1:] > 0.5)[0] + 1])
+    g = rgb[keep]
+    t = keep / float(rate)
+    d = _diffs(g)
+    q = g.reshape(len(g), -1, 3) // 64
+    idx = (q[..., 0].astype(np.int32) * 16 + q[..., 1] * 4 + q[..., 2])
+    hist = np.stack([np.bincount(row, minlength=64) for row in idx]).astype(np.float32)
+    hist /= hist.sum(axis=1, keepdims=True)
+    hd = np.zeros(len(g), dtype=np.float32)
+    hd[1:] = 0.5 * np.abs(np.diff(hist, axis=0)).sum(axis=1)
+    found: list[tuple[float, float]] = []
+    for j in range(1, len(g)):
+        around = np.concatenate([d[max(1, j - 4):j], d[j + 1:j + 5]])
+        med = float(np.median(around)) if len(around) else 0.0
+        score = float(hd[j]) * 100 if hd[j] >= 0.5 else 0.0
+        if d[j] >= 12 and d[j] >= 2.5 * med + 3:
+            score = max(score, float(d[j]))
+        if not score:
+            continue
+        if found and t[j] - found[-1][0] < 0.15:
+            if score > found[-1][1]:
+                found[-1] = (float(t[j]), score)
+            continue
+        found.append((float(t[j]), score))
+    return [round(c, 2) for c, _ in found if MIN_SHOT <= c <= duration - MIN_SHOT]
+
+
+def transitions(scores: list[tuple[float, float]], sig: np.ndarray, duration: float,
+                rgb: np.ndarray | None = None, rate: int = 30) -> list[dict]:
+    """Where shots change: [{t, kind}]. Hard cuts from the small colour frames (hard_cuts; without them, from
+    ffmpeg's scene score, which only sees brightness); gradual ones (dissolves, fades) from the tiny grey frames
+    compared 0.6 s apart: a short peak of change, not a pan's plateau.
     kind: "cut", "fade" (one picture melts into the next), "black" / "white" (through black / white)."""
     hard = []
-    for t, sc in scores:
-        if sc >= CUT_SCORE and (not hard or t - hard[-1] >= MIN_SHOT) and MIN_SHOT <= t <= duration - MIN_SHOT:
-            hard.append(t)
+    if rgb is not None and len(rgb) >= 3:
+        for t in hard_cuts(rgb, rate, duration):
+            if not hard or t - hard[-1] >= MIN_SHOT:
+                hard.append(t)
+    else:
+        for t, sc in scores:
+            if sc >= CUT_SCORE and (not hard or t - hard[-1] >= MIN_SHOT) and MIN_SHOT <= t <= duration - MIN_SHOT:
+                hard.append(t)
     out = [{"t": round(t, 2), "kind": "cut"} for t in hard]
     n, k, w = len(sig), max(1, round(0.3 * SIG_FPS)), SIG_FPS
     if n > 2 * k + 2:
