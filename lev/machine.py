@@ -240,6 +240,22 @@ def lower_priority() -> None:
         pass
 
 
+def give_back_memory() -> None:
+    """After a heavy step (a speech model, big arrays): collect what's no longer used and hand the freed memory
+    back to the system. Otherwise a plugin that keeps running holds on to it (the C allocator keeps freed memory
+    for itself): a few hundred MB per plugin, on a machine that may have 4 GB."""
+    import gc
+
+    gc.collect()
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except (OSError, AttributeError):  # not glibc (musl ...): nothing to do
+            pass
+
+
 def prompt_note(lang: str = "en") -> str:
     """A system-prompt line telling the agent how to use ffmpeg on this machine."""
     p = profile()

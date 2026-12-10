@@ -16,7 +16,6 @@ small 模型听中文会有同音、近音的错字（罪城 -> 嘴城）：转�
 """
 
 import difflib
-import gc
 import json
 import os
 import re
@@ -102,7 +101,7 @@ def transcribe(workdir, rel: str, path: Path, duration: float | None = None, lan
             raise TranscriptError(f"Couldn't transcribe {rel}: {type(e).__name__}: {str(e)[:300]}") from None
         finally:
             model = None
-            gc.collect()  # 模型占的内存马上还回去
+            machine.give_back_memory()  # 模型占的内存马上还给系统（插件进程一直开着，不还就一直占着）
     result = {"version": VERSION, "file": rel, "size": st.st_size, "mtime": st.st_mtime, "model": MODEL,
               "language": lang, "hint": hint, "duration": round(len(audio) / 16000, 2), "lines": lines}
     _save(workdir, rel, result)

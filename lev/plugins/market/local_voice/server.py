@@ -109,6 +109,21 @@ class Engine:
     def _maybe_unload(self):
         if self.tts and not self.lock.locked() and time.monotonic() - self.last >= IDLE_UNLOAD:
             self.tts.clear()  # frees the memory until the next request
+            _give_back_memory()
+
+
+def _give_back_memory() -> None:
+    """Hand the freed model memory back to the system; the C allocator keeps it otherwise, and the process stays."""
+    import gc
+
+    gc.collect()
+    if sys.platform.startswith("linux"):
+        try:
+            import ctypes
+
+            ctypes.CDLL("libc.so.6").malloc_trim(0)
+        except (OSError, AttributeError):  # not glibc
+            pass
 
 
 def _save(name: str | None, default: str, samples, rate: int) -> Path:

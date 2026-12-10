@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T22:21",
+    "date": "2026-12-10",
+    "zh": [
+      "拆爆款、语音转写、本机配音用完以后，不再一直占着几百 MB 内存（实测每次还回去 190～470 MB），内存小的电脑上导出更稳。"
+    ],
+    "en": [
+      "Viral breakdowns, speech-to-text and the local voice-over no longer keep hundreds of MB of memory after they're done (190–470 MB handed back each time in tests), so exports are steadier on machines with little memory."
+    ]
+  },
+  {
     "id": "2026-12-10T22:04",
     "date": "2026-12-10",
     "zh": [
