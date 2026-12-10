@@ -47,6 +47,8 @@ The pictures are AI-generated, with Codex on a ChatGPT subscription (not counted
 - **Replay**: play back the conversation and every cut version, to see how the video was made, step by step.
 - **Plugins**: motion graphics and 3D titles (Remotion), AI images, AI voices and more, one click on the plugins page.
 
+![The video craft knowledge base: 196 notes drawn as a map, "The first 3 seconds" open with the openings that work](assets/knowledge-en.jpg)
+
 ## Open source: anyone can rewrite the core
 
 All of Kaipai's source is in this repository, under the MIT license: anyone can change it, or rewrite the core from scratch. Kaipai's code was written by Claude Code in the first place, with the author designing the architecture, so the easiest way to change it is with an AI too: clone the repository, open it with Claude Code or Codex, and tell it what you want.

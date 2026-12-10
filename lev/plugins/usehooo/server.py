@@ -213,7 +213,11 @@ async def ai_image(
     style consistent. name: a short file name without extension. model: "muse-image" (about 2K, 13 aspect
     ratios) or "codex-image" (¥0.10, only 1:1, 3:2, 2:3; better at text in images).
     Returns the saved path and the cost. Never put real people into fake news-like scenes.
-    Several images (a set of starting frames): ai_images makes them at the same time."""
+    Several images (a set of starting frames): ai_images makes them at the same time.
+    A product whose packaging carries words (a brand name on a can): muse-image keeps pictures free of text of its
+    own accord and may refuse (upstream_rejected, not charged) a prompt that asks for printed words; say they are
+    already on the reference's packaging and stay unchanged ("keep the words printed on the reference can exactly
+    as they are"), which went through when spelling the words out was refused."""
     body = _image_body(prompt, aspect_ratio, reference_images, model)
     async with httpx.AsyncClient() as c:
         return _out(await _image(c, body, name))

@@ -45,6 +45,8 @@ sources: [masonmosen/muse-video-prompt-skill]
 
 ## 错误和花费
 - `upstream_rejected`：改提示词或换图，不要原样重试。`content_policy_violation`：不要重试，告诉用户。`insufficient_balance`：余额用完了，告诉用户。
+- **包装上的字**：`muse-image` 自己有一条「画面不出字」的规矩。提示词里写「罐身印着大字『某某』」，它可能回一句「要印字和不出字冲突，你定」，然后拒绝（`upstream_rejected`，不扣费）。2026-12-10 复刻实测里被拒了 2 次。改成「参考图包装上本来就有的字原样保留、一个字都不改」，就生成了。字要准、要清楚（封面标题），用 `codex-image`，或者交给剪辑里的文字层。
+- `upstream_failed`：服务那边临时失败，不扣费，原样重试一次就行。
 - 大批量之前先 `ai_balance`，把预计花费告诉用户（见 [[budget-and-cost]]）。
 
 ## 在开拍里
@@ -92,6 +94,8 @@ sources: [masonmosen/muse-video-prompt-skill]
 
 ## Errors and cost
 - `upstream_rejected`: change the prompt or the image; don't retry unchanged. `content_policy_violation`: don't retry; tell the user. `insufficient_balance`: the balance is used up; tell the user.
+- **Words on packaging**: `muse-image` keeps pictures free of text of its own accord. A prompt saying "the can is printed with the big words 'X'" may come back with "printed words and no text contradict each other, which do you want?" and be refused (`upstream_rejected`, not charged); this happened twice in the 2026-12-10 remake test. Rewording it as "keep the words already printed on the reference packaging exactly as they are" went through. Where words must be exact and crisp (a cover title), use `codex-image` or the text layer of the cut.
+- `upstream_failed`: a passing failure on the service's side, not charged; retrying once as is is fine.
 - Before a big batch, check `ai_balance` and tell the user the likely cost (see [[budget-and-cost]]).
 
 ## In 开拍
