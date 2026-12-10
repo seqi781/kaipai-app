@@ -37,6 +37,7 @@ sources: [masonmosen/muse-video-prompt-skill]
 10. **物件的变化按顺序写**：拿起、敲一下、切开、尝一口，比一句概括稳。
 11. **偶尔没声音**：结果里会写 `"sound": false`（见 [[sound-in-prompts]]）。
 12. **画幅以参数为准**：提示词里写了别的画幅，请求会被拒绝。
+13. **3D 卡通风格会把人画小**：`muse-image` 的提示词写「二十多岁的中国男生，圆脸、蓬松的黑色短发」，再加「3D CGI 渲染、医学科普动画质感」，主角图出来是个十来岁的小孩。拿它做参考，后面每张都是小孩，结尾另一个成年人站在旁边就像家长（2026-12-10 实测）。要成年人，就写清楚年龄的样子（成年男性、下颌线分明、成人身材比例），别写「圆脸」「大眼睛」；成组出图前先看主角图的年龄对不对。
 
 ## 写给 Muse 的提示词
 - 顺序：一句话场景 → 人物（逐字复用的描述串）→ 场景 → 节拍（10 秒以内的时间轴）→ 镜头（一种运镜，点名禁止其他）→ 声音 → 台词（原话和语言）或「无台词」→ 每张参考图管什么 → 限制。
@@ -86,6 +87,7 @@ sources: [masonmosen/muse-video-prompt-skill]
 10. **Spell out what happens to objects in order**: pick it up, tap it, cut it, taste it, rather than one summary.
 11. **Sometimes no sound**: the result then says `"sound": false` (see [[sound-in-prompts]]).
 12. **The ratio parameter rules**: a prompt that names another ratio is refused.
+13. **A 3D cartoon look makes people younger**: a `muse-image` prompt for "a Chinese man in his twenties, round face, fluffy short black hair" with "3D CGI render, medical-explainer animation" came out as a boy of about ten. Used as the reference, every later frame showed a boy, and an adult standing beside him at the end looked like his parent (2026-12-10 test). For an adult, describe how the age looks (a grown man, a defined jawline, adult proportions) and leave out "round face" and "big eyes"; check the main character's age before making the set.
 
 ## Writing for Muse
 - Order: one-line scene → person (the identity string, pasted word for word) → place → beats (a timeline within 10 s) → camera (one move, others forbidden by name) → sound → dialogue (exact words and language) or "no dialogue" → what each reference image is for → constraints.
