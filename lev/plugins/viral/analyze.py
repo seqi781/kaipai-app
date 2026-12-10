@@ -171,12 +171,15 @@ def dissolves(rgb: np.ndarray, rate: int, duration: float, hard: list[float]) ->
         return []
     d_all = _diffs(rgb)
     keep = np.concatenate([[0], np.nonzero(d_all[1:] > 0.5)[0] + 1])
-    g = rgb[keep].astype(np.float32)
+    g = rgb[keep]  # bytes; each chunk below is made float on its own (4x the memory)
     t = keep / float(rate)
     n = len(g)
     sid = np.searchsorted(np.asarray(hard, dtype=np.float64), t + 0.5 / rate, side="right")  # shot of each frame
     first = np.searchsorted(sid, sid, side="left")
     last = np.searchsorted(sid, sid, side="right") - 1
+
+    def f(idx):  # these frames as floats
+        return g[idx].astype(np.float32)
 
     def mix(m, a, b, ab, abab):
         return np.clip(((m - b) * ab).sum(axis=1) / abab, 0, 1)
@@ -185,18 +188,18 @@ def dissolves(rgb: np.ndarray, rate: int, duration: float, hard: list[float]) ->
     for h in sorted({max(1, round(x * rate)) for x in (0.07, 0.1, 0.14, 0.2, 0.3, 0.4)}):
         for lo in range(h + 1, n - h - 1, 512):  # 512 frames at a time: a few MB per array
             j = np.arange(lo, min(n - h - 1, lo + 512))
-            a, b, m = g[j - h], g[j + h], g[j]
+            a, b, m = f(j - h), f(j + h), f(j)
             ab = a - b
             abab = np.maximum((ab * ab).sum(axis=1), 1e-6)
             dab = np.abs(ab).mean(axis=1)
             alpha = mix(m, a, b, ab, abab)
             err = np.abs(m - (alpha[:, None] * a + (1 - alpha[:, None]) * b)).mean(axis=1) / np.maximum(dab, 1e-6)
-            steady = (mix(g[j - 1], a, b, ab, abab) > alpha) & (alpha > mix(g[j + 1], a, b, ab, abab))
+            steady = (mix(f(j - 1), a, b, ab, abab) > alpha) & (alpha > mix(f(j + 1), a, b, ab, abab))
             # how much the picture moves over 2h frames before a and after b, not reaching into another shot
             p0 = np.maximum(j - 3 * h, first[j - h]); span0 = j - h - p0
             p1 = np.minimum(j + 3 * h, last[j + h]); span1 = p1 - (j + h)
-            before = np.where(span0 >= h, np.abs(a - g[p0]).mean(axis=1) * 2 * h / np.maximum(span0, 1), np.inf)
-            after = np.where(span1 >= h, np.abs(g[p1] - b).mean(axis=1) * 2 * h / np.maximum(span1, 1), np.inf)
+            before = np.where(span0 >= h, np.abs(a - f(p0)).mean(axis=1) * 2 * h / np.maximum(span0, 1), np.inf)
+            after = np.where(span1 >= h, np.abs(f(p1) - b).mean(axis=1) * 2 * h / np.maximum(span1, 1), np.inf)
             moves = np.minimum(before, after)
             ok = ((sid[j - h] == sid[j + h]) & (dab >= DIS_MIN) & (dab >= DIS_MOVE * moves + 3) & (err <= DIS_BLEND)
                   & (np.abs(alpha - 0.5) <= 0.25) & steady)
