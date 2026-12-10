@@ -1,0 +1,28 @@
+{
+  "name": "knowledge",
+  "version": "0.1.0",
+  "description": "The knowledge base of video craft: hooks and scripts, shots and camera moves, prompts for AI images and videos, editing rhythm, sound, captions, motion graphics, color, platforms, viral formats and breakdowns. The agent looks things up before it plans, prompts or cuts, and saves what it learns.",
+  "mcpServers": {
+    "knowledge": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.knowledge.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "knowledge": { "notes": "notes", "sources": "sources.json" },
+      "tools": [
+        { "name": "kb_search", "side_effect": "read" },
+        { "name": "kb_read", "side_effect": "read" },
+        { "name": "kb_map", "side_effect": "read" },
+        { "name": "kb_save", "side_effect": "write" }
+      ],
+      "i18n": {
+        "en": { "name": "Video craft knowledge", "description": "What makes a video good, written down: hooks and scripts, shots and camera moves, prompts for AI images and videos, editing rhythm, sound, captions, motion graphics, color, platforms and viral formats, plus open-source prompt libraries and skills downloaded to search through. The agent looks things up before it plans, writes prompts or cuts, and keeps what it learns (breakdowns of viral videos, lessons from your projects). Browse it all as a map." },
+        "zh": { "name": "做片知识库", "description": "把「怎么做出好视频」写下来：开头和脚本、景别和运镜、AI 生图生视频的提示词、剪辑节奏、声音、字幕、动效、色彩、各平台和爆款形式，再加上下载到本机、可以搜索的开源提示词库和技能。智能体策划、写提示词、剪辑之前先查，学到的东西（拆过的爆款、你项目里的心得）也存进来。整个知识库可以像 Obsidian 一样看成一张关系图。" }
+      }
+    }
+  }
+}

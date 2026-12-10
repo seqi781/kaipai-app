@@ -1,0 +1,47 @@
+{
+  "name": "viral",
+  "version": "0.1.0",
+  "description": "Viral breakdowns: takes apart a video that did well (shots, pacing, hook, beats, loudness, speech), plans a remake of its structure with new material, and compares the remake with it.",
+  "mcpServers": {
+    "viral": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.viral.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "viral_breakdown", "side_effect": "write" },
+        { "name": "viral_list", "side_effect": "read" },
+        { "name": "viral_plan", "side_effect": "write" },
+        { "name": "viral_compare", "side_effect": "write" }
+      ],
+      "ideas": [
+        {
+          "id": "viral-remake",
+          "i18n": {
+            "zh": {
+              "name": "爆款复刻",
+              "about": "给一条爆款视频的链接：拆开它的钩子、结构、节奏和配乐，再用全新的画面和文案照着做一条你自己的。",
+              "needs": "一条爆款视频的链接（抖音、B 站、TikTok、YouTube……）或者存下来的视频，再说说你要拍什么",
+              "request": "我想复刻一条爆款视频：先拆解它（链接我发给你，或者我把视频放进 media/），告诉我它为什么火；再照它的结构、节奏和镜头，用全新的画面和文案给我做一条同款，主题我来定。先给我看拆解和复刻方案。"
+            },
+            "en": {
+              "name": "Viral remake",
+              "about": "Give it a link to a video that took off: it takes apart the hook, structure, pacing and music, then makes your own with all-new pictures and words in the same shape.",
+              "needs": "A link to a viral video (TikTok, YouTube, Instagram, Douyin…) or the saved video, and what yours is about",
+              "request": "I want to remake a viral video: first break it down (I'll send you the link, or put the video in media/) and tell me why it works; then make one in the same structure, pacing and shots with all-new pictures and words, on a subject I'll give you. Show me the breakdown and the remake plan first."
+            }
+          },
+          "plugins": ["knowledge"]
+        }
+      ],
+      "i18n": {
+        "en": { "name": "Viral breakdowns", "description": "Takes apart a video that did well: every shot and how it changes to the next, pacing, the first three seconds, music tempo and how the cuts sit on the beat, loudness and what is said, with a frame of every shot to look at. Then plans a remake of its structure with your own or AI-made material (never the original's footage, music or words) and checks the remake against the original." },
+        "zh": { "name": "爆款拆解", "description": "把一条火了的视频拆开看：每个镜头和怎么转到下一个、节奏、前三秒、配乐的速度和剪辑点卡没卡在拍子上、响度和说了什么，每个镜头都截一帧来看。再照它的结构出一份复刻方案，用你自己的或者 AI 生成的素材来做（不用原片的画面、音乐和文案），做完拿复刻版和原片对比。" }
+      }
+    }
+  }
+}

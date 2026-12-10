@@ -14,6 +14,7 @@ dependencies = [
     "faster-whisper>=1.1",  # 语音转文字（lev/transcript.py），CPU 上跑，MIT 许可
     "pypdf>=5",  # 核心 B 的 Read 读 PDF 文字（lev/core/litellm_loop.py），纯 Python，BSD 许可
     "beautifulsoup4>=4.12",  # 网页配方按 CSS 选择器取内容（lev/recipes.py），纯 Python，MIT 许可
+    "yt-dlp>=2025.1",  # 爆款拆解下载视频链接（lev/plugins/viral/fetch.py），纯 Python，Unlicense（公有领域）
 ]
 
 [project.scripts]
@@ -28,4 +29,4 @@ build-backend = "setuptools.build_meta"
 include = ["lev*"]
 
 [tool.setuptools.package-data]
-lev = ["prompts/*.md", "plugins/*/.claude-plugin/plugin.json", "plugins/marketplace.json", "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/*.json", "plugins/market/*/templates/*.tsx", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]
+lev = ["prompts/*.md", "plugins/*/.claude-plugin/plugin.json", "plugins/marketplace.json", "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/*.json", "plugins/market/*/templates/*.tsx", "plugins/*/notes/*.md", "plugins/*/sources.json", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]

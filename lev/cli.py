@@ -1128,6 +1128,7 @@ USAGE = """Usage:
   lev works [PROJECT]              the finished videos of every project (or one), apart from the cut drafts
   lev ideas                        the kinds of video 开拍 can make (start one: lev ideas start ID …)
   lev telemetry [show|on|off|send] usage data: show what is sent once a day, turn it on or off, send now
+  lev knowledge [search|show|sources|fetch|index]  the video craft knowledge base: notes and downloaded sources
   lev -h, --help                   show this help
 In a session, /help lists the commands. Projects are in {projects}"""
 OPTIONS = ("-c", "--continue", "-r", "--resume")
@@ -1545,6 +1546,67 @@ def telemetry_main(args: list[str]) -> None:
         sys.exit(2)
 
 
+def knowledge_main(args: list[str]) -> None:
+    """lev knowledge …: the video craft knowledge base (lev/knowledge.py)."""
+    from . import knowledge as K
+
+    lang = "zh" if "--zh" in args else "en"
+    args = [a for a in args if a != "--zh"]
+    try:
+        if not args:
+            o = K.overview(lang)
+            print(f"{BOLD}Knowledge base{RESET} {DIM}({o['home']}){RESET}")
+            print(f"  {o['notes']} notes ({o['user_notes']} of your own), {o['sources_fetched']}/{o['sources_listed']} "
+                  f"sources downloaded ({o['sources_bytes'] / 1e6:.0f} MB of text"
+                  + (f", {o['sources_index']['chunks']} pieces searchable)" if o["sources_index"] else ", not searchable yet: lev knowledge index)"))
+            for t in o["topics"]:
+                if t["notes"]:
+                    print(f"  {BOLD}{t['name']}{RESET} {DIM}({t['id']}, {len(t['notes'])}){RESET}: "
+                          + ", ".join(t["notes"][:8]) + (" …" if len(t["notes"]) > 8 else ""))
+            print(f"{DIM}lev knowledge search WORDS | show ID | sources | fetch [owner/repo …] | index   (--zh: Chinese){RESET}")
+            return
+        cmd, rest = args[0], args[1:]
+        if cmd == "search" and rest:
+            where = "notes" if "--notes" in rest else "sources" if "--sources" in rest else "all"
+            words = " ".join(a for a in rest if a not in ("--notes", "--sources"))
+            rows = K.search(words, lang, where, "", 12)
+            for r in rows:
+                print(f"{BOLD}{r['ref']}{RESET} {DIM}[{r['kind']}{' · ' + r['topic'] if r['topic'] and r['kind'] == 'note' else ''}]{RESET} {r['title']}")
+                print(f"  {DIM}{r['snippet']}{RESET}")
+            if not rows:
+                print("Nothing found.")
+        elif cmd == "show" and len(rest) == 1:
+            d = K.read(rest[0], lang, 100_000)
+            print(f"{BOLD}{d['title']}{RESET}" + (f" {DIM}[{d['id']} · {d['topic_name']}]{RESET}" if d["kind"] == "note" else ""))
+            print(d["text"])
+            if d.get("links"):
+                print(f"{DIM}links: {', '.join(x['id'] for x in d['links'])}{RESET}")
+            if d.get("sources"):
+                print(f"{DIM}sources: {', '.join(d['sources'])}{RESET}")
+        elif cmd == "sources" and not rest:
+            lock = K._lock()  # noqa: SLF001
+            for src in K.sources_list():
+                got = lock.get(src["repo"])
+                mark = f"{CYAN}✓{RESET}" if got else f"{DIM}·{RESET}"
+                lic = (got or {}).get("license") or src.get("license") or "?"
+                print(f"{mark} {src['repo']} {DIM}[{', '.join(src.get('topics') or [])}] {lic}{RESET}")
+        elif cmd == "fetch":
+            r = K.fetch(rest or None, log=lambda line: print(f"{DIM}{line}{RESET}", flush=True))
+            print(f"Downloaded {len(r['done'])}" + (f", {len(r['failed'])} failed: "
+                                                 + ", ".join(f['repo'] for f in r['failed']) if r["failed"] else ""))
+            if r.get("chunks") is not None:
+                print(f"{DIM}searchable: {r['chunks']} pieces of text{RESET}")
+        elif cmd == "index" and not rest:
+            c = K.reindex(force=True, log=lambda line: print(f"{DIM}{line}{RESET}", flush=True))
+            print(f"{c['notes']} notes" + (f", {c['sources']} pieces of the sources" if c["sources"] is not None else ""))
+        else:
+            raise K.KnowledgeError("Usage: lev knowledge [search WORDS [--notes|--sources] | show ID | sources | "
+                                   "fetch [owner/repo …] | index] [--zh]")
+    except K.KnowledgeError as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(2)
+
+
 def main() -> None:
     args = sys.argv[1:]
     usage = USAGE.format(projects=projects.PROJECTS_DIR)
@@ -1574,6 +1636,9 @@ def main() -> None:
         return
     if args[:1] == ["ideas"]:  # a request that starts with "ideas" needs quotes
         ideas_main(args[1:])
+        return
+    if args[:1] in (["knowledge"], ["kb"]):  # a request that starts with "knowledge" needs quotes
+        knowledge_main(args[1:])
         return
     # options are handled before anything starts: `lev --help` must not create a project or run a (paid) turn
     if args[:1] in (["-h"], ["--help"]):

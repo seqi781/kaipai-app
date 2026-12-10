@@ -125,7 +125,9 @@ button.link { border: none; background: none; padding: 0; font-size: 13px; text-
    then the button goes (saying it in the chat works too), and on phones the Workflows link goes with the others */
 @media (max-width: 1280px) { .page-work .nav-t { display: none; } .page-work .nav-ic { display: block; } }
 @media (max-width: 960px) { .page-work .bar-wf-save { display: none; } }
-@media (max-width: 480px) { .page-work .nav-wf, .page-work .nav-tut { display: none; } }
+@media (max-width: 480px) { .page-work .nav-wf, .page-work .nav-tut, .page-work .nav-kb { display: none; } }
+/* six links on the other pages: words become icons a little sooner than 760px */
+@media (max-width: 920px) { .nav-t { display: none; } .nav-ic { display: block; } }
 
 /* ---- home ---- */
 .home-page { position: relative; }

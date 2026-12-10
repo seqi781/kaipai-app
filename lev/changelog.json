@@ -1,5 +1,29 @@
 [
   {
+    "id": "2026-12-10T17:05",
+    "date": "2026-12-10",
+    "zh": [
+      "新的「爆款拆解」：把一条火了的视频的链接（或者存下来的视频）发给开拍，它会拆开看——每个镜头和转场、节奏、前三秒怎么抓人、配乐的速度和剪辑点卡没卡拍子、响度、说了什么——告诉你为什么火。",
+      "接着可以「复刻」：照它的结构、节奏和镜头，用全新的画面和文案给你做一条同款，做完再和原片并排对比。原片的画面、音乐和文案一样都不会用进去。玩法里也多了「爆款复刻」。"
+    ],
+    "en": [
+      "New viral breakdowns: send 开拍 a link to a video that took off (or the saved video) and it takes it apart — every shot and transition, the pacing, how the first three seconds hook you, the music's tempo and whether the cuts land on the beat, loudness, what is said — and tells you why it works.",
+      "Then remake it: the same structure, pacing and shots with all-new pictures and words, compared side by side with the original when it's done. Nothing of the original's footage, music or words goes in. There's a new \"Viral remake\" idea too."
+    ]
+  },
+  {
+    "id": "2026-12-10T16:52",
+    "date": "2026-12-10",
+    "zh": [
+      "新增「知识库」页面（顶栏）：做好视频的门道——开头钩子和脚本、景别和运镜、AI 生图生视频的提示词、剪辑节奏、声音、字幕、动效、色彩、各平台的玩法、爆款怎么拆——画成一张像 Obsidian 那样的关系图。点一个点就能读，笔记之间能跳转，也能搜索。",
+      "这些门道整理自 100 多个开源项目（提示词库、镜头技巧、Remotion 模板、剪辑和短剧技能等），资料下载在本机。开拍做视频前会先查知识库，学到的东西也会存进来。"
+    ],
+    "en": [
+      "New Knowledge page (top bar): what makes a video good — hooks and scripts, shot sizes and camera moves, prompts for AI images and video, editing rhythm, sound, captions, motion graphics, colour, each platform and how to break down a viral video — drawn as a map like Obsidian's. Click a dot to read it, follow the links between notes, or search.",
+      "It's distilled from over 100 open-source projects (prompt libraries, shot techniques, Remotion templates, editing and short-drama skills…) downloaded to this computer. 开拍 looks things up there before it makes a video, and saves what it learns."
+    ]
+  },
+  {
     "id": "2026-12-10T16:20",
     "date": "2026-12-10",
     "zh": [

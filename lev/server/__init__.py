@@ -905,6 +905,33 @@ def create_app() -> FastAPI:
         threading.Thread(target=work, daemon=True).start()
         return {"started": True}
 
+    # ---- the video craft knowledge base (lev/knowledge.py): the map, a note, search ----
+
+    def _kl(lang: str) -> str:
+        return "zh" if lang == "zh" else "en"
+
+    @app.get("/api/knowledge/graph")
+    def knowledge_graph(lang: str = "en"):
+        from .. import knowledge
+
+        return knowledge.graph(_kl(lang))
+
+    @app.get("/api/knowledge/note")
+    def knowledge_note(ref: str, lang: str = "en"):
+        from .. import knowledge
+
+        try:
+            return knowledge.read(ref, _kl(lang), 80_000)
+        except knowledge.KnowledgeError as e:
+            raise HTTPException(404, str(e))
+
+    @app.get("/api/knowledge/search")
+    def knowledge_search(q: str, lang: str = "en", where: str = "all", topic: str = ""):
+        from .. import knowledge
+
+        where = where if where in ("all", "notes", "sources") else "all"
+        return {"results": knowledge.search(q[:300], _kl(lang), where, topic if topic in knowledge.TOPICS else "", 24)}
+
     @app.get("/api/projects")
     def project_list():
         projects.sweep_drafts()

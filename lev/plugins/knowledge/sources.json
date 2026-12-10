@@ -1,0 +1,978 @@
+{
+ "format": "lev.knowledge-sources@1",
+ "sources": [
+  {
+   "repo": "ai-boost/awesome-image-video-prompts",
+   "topics": [
+    "prompt"
+   ],
+   "about": "Copy-ready prompts for the leading AI video and image models, each with its real output and source. Plus agent recipes for editing video.",
+   "license": "GPL-3.0",
+   "stars": 3689
+  },
+  {
+   "repo": "YouMind-OpenLab/awesome-seedance-2-prompts",
+   "topics": [
+    "prompt"
+   ],
+   "about": "🎬 2000+ curated Seedance 2.0 video generation prompts — cinematic, anime, UGC, ads, meme styles. Includes Seedance API guides, character consistency tips, and advanced video workflows.",
+   "license": "OTHER",
+   "stars": 2287
+  },
+  {
+   "repo": "ZeroLu/awesome-seedance",
+   "topics": [
+    "prompt"
+   ],
+   "about": "The ultimate collection of high-fidelity Seedance 2.0 prompts and Seedance AI resources. Discover Seedance 2.0 how to use for cinematic film, anime, UGC, social media, meme and advertising. Includes Seedance API guides and advanced video generation workflows.",
+   "license": "MIT",
+   "stars": 2918
+  },
+  {
+   "repo": "LearnPrompt/awesome-seedance",
+   "topics": [
+    "prompt"
+   ],
+   "about": "🎬 Evidence-led Seedance 2.5 / 2.0 prompt library: 1000+ cases traced to original posts, 490+ cross-model retest runs, 27 copy-ready templates, 80+ installable AI-video Skills. Synced daily from goodcase.ai. EN / 中文 / 日本語.",
+   "license": "MIT",
+   "stars": 2823
+  },
+  {
+   "repo": "Emily2040/seedance-2.0",
+   "topics": [
+    "prompt",
+    "workflow"
+   ],
+   "about": "Comprehensive production pipeline for quad-modal AI filmmaking with Seedance 2.0",
+   "license": "MIT",
+   "stars": 8591
+  },
+  {
+   "repo": "songguoxs/seedance-prompt-skill",
+   "topics": [
+    "prompt"
+   ],
+   "about": "Seedance 2.0 prompt skill，使用该Skill生成Seedance 2.0 视频提示词",
+   "license": null,
+   "stars": 3062
+  },
+  {
+   "repo": "liangdabiao/make-prompt-seedance2",
+   "topics": [
+    "prompt"
+   ],
+   "about": "一句话：试错成本越来越高，提示词的重要性从来没有像今天这样大。seedance2结构化提示语和通用SKILL，整合了 Seedance 2.0（字节跳动 AI 视频生成模型）的结构化提示词使用方法，帮助用户快速上手并创作出高质量的视频内容。包含 16+ 个模板和 8+ 个示例 | 带货广告| TVC广告| 真人实拍视频效果",
+   "license": null,
+   "stars": 790
+  },
+  {
+   "repo": "liyue-aigc/seedance-2-5-video-director",
+   "topics": [
+    "prompt",
+    "camera"
+   ],
+   "about": "Seedance 2.5 视频导演 Skill：提示词、脚本、诊断、人物锁定、续写、编辑、转场与首次使用指导",
+   "license": "MIT",
+   "stars": 945
+  },
+  {
+   "repo": "masonmosen/muse-video-prompt-skill",
+   "topics": [
+    "prompt"
+   ],
+   "about": "Prompt engineering workflow skill for Muse built-in video generation (Muse Video): six-part prompt templates → generation → multi-segment stitching → frame verification. Muse 内置视频提示词实战：写提示词 → 生成 → 拼长片 → 抽帧验证。",
+   "license": "MIT",
+   "stars": 739
+  },
+  {
+   "repo": "rediumvex/ai-video-generator-claude",
+   "topics": [
+    "prompt"
+   ],
+   "about": "10 Claude skills that generate studio-quality AI video prompts for Seedance 2.0 on Higgsfield. Viral hooks, SaaS demos, personal brand, faceless content, luxury aesthetic & more.",
+   "license": "MIT",
+   "stars": 529
+  },
+  {
+   "repo": "wuwangzhang1216/DirectorSKILL",
+   "topics": [
+    "prompt",
+    "camera"
+   ],
+   "about": "Claude Code skill for AI filmmaking — shot lists, keyframe & video prompts, with 10 director-style overlays (Spielberg, Kubrick, Wong Kar-wai, Nolan...).",
+   "license": "MIT",
+   "stars": 490
+  },
+  {
+   "repo": "beshuaxian/higgsfield-seedance2-jineng",
+   "topics": [
+    "prompt"
+   ],
+   "about": "Seedance 2.0 × Higgsfield 技能集 | 15 Claude prompt skills for AI video generation — cinematic, 3D CGI, anime, e-commerce ads, music videos & more. Each skill: 2-second hook framework, camera encyclopedia, 5+ production prompts. 含2秒钩子框架、摄像机百科、行业最佳实践提示词工程",
+   "license": null,
+   "stars": 1098
+  },
+  {
+   "repo": "AKCodez/higgsfield-claude-skills",
+   "topics": [
+    "prompt"
+   ],
+   "about": "19 Claude Code skills for Higgsfield AI — automate image generation, Seedance 2.0 video creation, and full UGC ad pipelines with Playwright browser automation",
+   "license": null,
+   "stars": 528
+  },
+  {
+   "repo": "YouMind-OpenLab/awesome-nano-banana-pro-prompts",
+   "topics": [
+    "prompt"
+   ],
+   "about": "🍌 World's largest Nano Banana Pro prompt library — 10,000+ curated prompts with preview images, 16 languages. Google Gemini AI image generation. Free & open source.",
+   "license": "OTHER",
+   "stars": 13992
+  },
+  {
+   "repo": "freestylefly/awesome-gpt-image-2",
+   "topics": [
+    "prompt"
+   ],
+   "about": "Prompt as Code | GPT Image 2 / 2.5 提示词与案例库，530+ 个案例、20+ 套工业级模板与可复用 Skills，新增 2.5 同提示词对比专区，附完整提示词与生成记录，持续更新。",
+   "license": "MIT",
+   "stars": 36564
+  },
+  {
+   "repo": "dacnay816y62-hub/cinema-dna-21x9x3",
+   "topics": [
+    "camera",
+    "color",
+    "prompt"
+   ],
+   "about": "梵想美学 CINEMA DNA｜电影感图像生成、分镜与视频生成前期 Skill：AI 导演、影视摄影、胶片滤镜质感与色彩设计。Cinematic image generation, video-generation planning, storyboards, AI director & film look. 中文提示词 + HTML 工作台；实际生成依赖可用图像/视频后端。",
+   "license": null,
+   "stars": 1688
+  },
+  {
+   "repo": "XiaoyeCodes/code-animation-prompts",
+   "topics": [
+    "motion",
+    "prompt"
+   ],
+   "about": "341 种代码动画风格提示词、196 张参考静帧与离线挑选器，封装为 Claude Code / Codex Skill，支持一键导入与 HTML 视频渲染。",
+   "license": "OTHER",
+   "stars": 1996
+  },
+  {
+   "repo": "joeseesun/opus-video-prompts",
+   "topics": [
+    "motion",
+    "prompt"
+   ],
+   "about": "Claude Opus 5.5 用代码生成视频：全网案例与可直接复制的提示词 | Copy-ready prompts & 54 cases of Opus 5.5 code-rendered videos",
+   "license": null,
+   "stars": 1384
+  },
+  {
+   "repo": "yihui-dev/awesome-opus5-5-videos",
+   "topics": [
+    "motion",
+    "viral"
+   ],
+   "about": "A growing collection of viral videos made with Claude Opus 5.5 and the prompts behind them. Watch each original next to a live remake on Skillry. Updated regularly.",
+   "license": "MIT",
+   "stars": 17502
+  },
+  {
+   "repo": "T8mars/minimax-h3-prompt-skill-T8",
+   "topics": [
+    "prompt"
+   ],
+   "about": "Creative DNA video prompt cases and installable Skills for MiniMax H3 and Seedance 2.0, with an Electron video viewer.",
+   "license": "MIT",
+   "stars": 382
+  },
+  {
+   "repo": "raojiacui/prompt-lens",
+   "topics": [
+    "viral",
+    "prompt"
+   ],
+   "about": "反推出AI视频的提示词，并配有音频分析功能，可提取视频中的台词文案，并且一句话就可剪辑出你要的视频",
+   "license": "MIT",
+   "stars": 743
+  },
+  {
+   "repo": "lemomo-ai/lemo-opuscar",
+   "topics": [
+    "color",
+    "camera"
+   ],
+   "about": "A toolbox of film styles made in code for Claude Code: 99 ready to use, and your own. Each style is a style prompt plus a demo film made entirely in code by Claude Opus 5.5, with no video model. By Lemomo. · 一套用代码做片的风格工具箱：99 种现成风格，也能做出你自己的",
+   "license": "OTHER",
+   "stars": 27769
+  },
+  {
+   "repo": "bkingfilm/lapian-notes",
+   "topics": [
+    "viral",
+    "story"
+   ],
+   "about": "AI 辅助的电影拉片工具：AI 拆出剧情泳道时间轴、结构树、情绪曲线，边播边写拉片笔记，免费开源全本地 | AI-assisted film breakdown notebook: story-lane timeline, structure tree, emotion curve. Free, open source, fully local.",
+   "license": "MIT",
+   "stars": 833
+  },
+  {
+   "repo": "taruma/SceneFlow",
+   "topics": [
+    "story"
+   ],
+   "about": "Sync screenplays with video. Evaluate AI-generated footage. Analyze script-to-screen fidelity.",
+   "license": "MIT",
+   "stars": 417
+  },
+  {
+   "repo": "jtydhr88/screenwriting-skills",
+   "topics": [
+    "story"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "Shanyin-ai/shanyin-screenwriting-master",
+   "topics": [
+    "story"
+   ],
+   "about": "山音超级编剧大师——由 @山音 设计的全格式影视编剧技能。 覆盖从1-3分钟概念超短片到90分钟电影长片、多集剧集的全格式剧本创作。 支持四种格式：概念超短片（how-to-tell/what-if）、5-10分钟叙事短片、90分钟长片（商业/文艺）、多集剧集。 覆盖从人物设计、结构大纲、场景拆解、到完整剧本写作的全流程。",
+   "license": "MIT",
+   "stars": 1602
+  },
+  {
+   "repo": "Moh4696/cinematic-skill",
+   "topics": [
+    "camera",
+    "motion"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "vyralcontent/content-skills",
+   "topics": [
+    "story",
+    "platform"
+   ],
+   "about": "A free Agent Skill for writing short-form hooks, scripts, and carousels for TikTok, Reels, and YouTube Shorts.",
+   "license": "MIT",
+   "stars": 369
+  },
+  {
+   "repo": "rediumvex/viral-hooks-skill",
+   "topics": [
+    "story"
+   ],
+   "about": "Claude Code skill: 100 viral hook formulas for short-form video scripts (Reels, TikTok, YouTube, LinkedIn, X) across 10 psychology triggers",
+   "license": "MIT",
+   "stars": 171
+  },
+  {
+   "repo": "Liamrjohnston/hook-master-skill",
+   "topics": [
+    "story"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "yaxeen/storytelling-skills",
+   "topics": [
+    "story"
+   ],
+   "about": "Seven Claude Code skills that apply six psychology-based storytelling levers across short-form video, YouTube, titles & thumbnails, carousels, email, and website wireframes. General-purpose for any niche.",
+   "license": "MIT",
+   "stars": 49
+  },
+  {
+   "repo": "Jakeschincariol/youtube-agent-skill",
+   "topics": [
+    "story",
+    "platform"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "Jakeschincariol/instagram-agent-skill",
+   "topics": [
+    "platform",
+    "story"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "kangarooking/viral-copywriting-skill",
+   "topics": [
+    "story",
+    "text"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "mikiarlo3/ai-copywriter",
+   "topics": [
+    "story"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "feicaiclub/video-spec-builder",
+   "topics": [
+    "workflow",
+    "story"
+   ],
+   "about": "video-spec-builder —— 把我想做个视频逼成一份精确到秒的分镜脚本 video-spec.md,交给 HyperFrames 渲染。一条命令装到 Claude Code / Cursor / Codex:npx skills add feicaiclub/video-spec-builder",
+   "license": "MIT",
+   "stars": 1096
+  },
+  {
+   "repo": "AgriciDaniel/claude-youtube",
+   "topics": [
+    "platform"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "zenstory-ai/drama-skills",
+   "topics": [
+    "format",
+    "story",
+    "prompt"
+   ],
+   "about": "AI 短剧与漫剧制作 Agent 技能包：小说改剧本、视觉设定、分镜、生图/生视频提示词与剪辑成片，适配 Claude Code / Codex 等 ｜ Agent skills for AI short dramas & motion comics",
+   "license": "MIT",
+   "stars": 5610
+  },
+  {
+   "repo": "eternityspring/shuohao-skills",
+   "topics": [
+    "format",
+    "story"
+   ],
+   "about": "AI 短剧制作的 skill 集合：拆角色、排大纲、出场景与道具设定、写剧本、切分镜 | Agent skills for AI short-drama production — character bibles, adaptation outlines, art bibles, screenplays, storyboards. Runs in Claude Code & codex.",
+   "license": "APACHE-2.0",
+   "stars": 7630
+  },
+  {
+   "repo": "zhanghao123vip/ai-manju-skills",
+   "topics": [
+    "format"
+   ],
+   "about": "21 个题材的 AI 漫剧全流程 Skill：一句点子生成企划案、资产图提示词、分集剧本、分镜与视频提示词。可用于 Claude Code、WorkBuddy、DeepSeek",
+   "license": "MIT",
+   "stars": 1141
+  },
+  {
+   "repo": "lixiaoxiao9888-create/short-drama-factory",
+   "topics": [
+    "format",
+    "story"
+   ],
+   "about": "🎬 Short-Drama Factory v6.0 · 抖音/红果爆款短剧工业化编剧超级系统 | 一句话/一部网文 → 标准60-100集·长档150~195s·漫剧带付费墙 | 50赛道国内精品×海外双轨 · 12.1专项治理合规E41~E43 · 视听可拍性E37~E40 · 机检E1~E27+S1~S8 | 10交互模式防Context爆炸 · 情绪契约单元链 · 六母型钩子+五大断章+A~I反转 | 纯剧本层 · Industrial short-drama screenplay engine",
+   "license": "MIT",
+   "stars": 787
+  },
+  {
+   "repo": "otter1101/blogger-distiller",
+   "topics": [
+    "viral",
+    "platform"
+   ],
+   "about": "【小红书抖音3万人看过的——博主蒸馏器】你研究了 N 个爆款博主，还是说不清任何一个的操作系统。输入博主的链接，直接蒸馏 TA 的认知和内容打法，装进你的 AI。Distill any blogger's mind into your AI.",
+   "license": "MIT",
+   "stars": 834
+  },
+  {
+   "repo": "JuneYaooo/social-account-doctor",
+   "topics": [
+    "viral",
+    "platform"
+   ],
+   "about": "小红书/抖音/快手/视频号/B站 自媒体账号体检+爆款拆解工具。扫同赛道找对标、拆爆款为什么爆、诊断为什么没人看，顺手出可粘贴仿写初稿。支持带货电商模式。支持codex, claude code, workbuddy",
+   "license": "MIT",
+   "stars": 429
+  },
+  {
+   "repo": "liuhaisi2026212-maker/taishang-laojun",
+   "topics": [
+    "platform",
+    "story"
+   ],
+   "about": "太上老君·AI炼丹炉：抖音/小红书短视频创作 Skill。不知道拍啥、不会写稿，丢给你的 AI：找对标拆爆款、选题、系列策划、口播稿、标题、复盘、去AI味。Claude Code / Codex 等 npx 一行安装，豆包等聊天智能体用 Bot 版。",
+   "license": "OTHER",
+   "stars": 783
+  },
+  {
+   "repo": "Xiangyu-CAS/xiaohongshu-ops-skill",
+   "topics": [
+    "platform"
+   ],
+   "about": "把Openclaw 变成小红书运营助手，帮你分析、选题、创作、复盘、复刻，甚至全面托管",
+   "license": null,
+   "stars": 2688
+  },
+  {
+   "repo": "vivy-yi/xiaohongshu-skills",
+   "topics": [
+    "platform"
+   ],
+   "about": "139个完整的小红书运营技能 - Claude Code 技能插件系统。覆盖内容创作、账号运营、互动运营、数据分析、电商转化、平台规则、工具生态、营销推广、增长策略9大分类。",
+   "license": null,
+   "stars": 588
+  },
+  {
+   "repo": "mengke-wang/xiaohongshu-ai-workbench",
+   "topics": [
+    "platform"
+   ],
+   "about": "《小红书运营手册 · AI工作台》: free Codex Skills for Xiaohongshu operations",
+   "license": "MIT",
+   "stars": 652
+  },
+  {
+   "repo": "ScrapeCreators/social-media-research-skills",
+   "topics": [
+    "viral",
+    "platform"
+   ],
+   "about": "AI agent skills for social media research. Outlier posts, comment mining, competitor teardowns, ad libraries & trends across TikTok, Instagram, YouTube, Reddit, X, LinkedIn & more. Powered by ScrapeCreators. Works with Claude Code, Cursor, Codex, Gemini CLI.",
+   "license": "MIT",
+   "stars": 9241
+  },
+  {
+   "repo": "trustfuture/simon-skills",
+   "topics": [
+    "format",
+    "platform"
+   ],
+   "about": "不露脸做视频账号的 AI skill 合集：调查长片 + 手绘白板讲解视频，一句选题出片、配音字幕、封面与各平台文案",
+   "license": "MIT",
+   "stars": 584
+  },
+  {
+   "repo": "kajisho5/ffmpeg-skill",
+   "topics": [
+    "edit"
+   ],
+   "about": "Local video editor for coding agents: 41 FFmpeg tools with a machine-readable contract and an MCP server, for Claude Code, Cursor and Codex. Cut, captions, reframe, loudness, platform exports. No cloud, no API keys.",
+   "license": "MIT",
+   "stars": 15687
+  },
+  {
+   "repo": "nateherkai/herk-edit-kit",
+   "topics": [
+    "edit"
+   ],
+   "about": "Herk Edit Kit by Nate Herk: edit videos, reels, and YouTube Shorts with Codex or Claude Code. 15 skills, transcript-driven cuts, storytelling, 406 motion-graphics cards, and HyperFrames templates.",
+   "license": "OTHER",
+   "stars": 3499
+  },
+  {
+   "repo": "kurbaitaev/ghost-editor",
+   "topics": [
+    "edit"
+   ],
+   "about": "Open-source AI video editor for Claude Code. Raw talking-head take in, finished reel out. 19 styles.",
+   "license": "MIT",
+   "stars": 1262
+  },
+  {
+   "repo": "Agentchengfeng/chengfeng-videocut-skills",
+   "topics": [
+    "edit"
+   ],
+   "about": "用 Claude Code Skills 做的视频剪辑 Agent",
+   "license": "APACHE-2.0",
+   "stars": 3315
+  },
+  {
+   "repo": "maxazure/video-editing-skill",
+   "topics": [
+    "edit"
+   ],
+   "about": "OpenClaw/Codex Skill: Auto video editing for talk/vlog videos — speech recognition, sentence splitting, subtitle burning, and clip merging",
+   "license": null,
+   "stars": 222
+  },
+  {
+   "repo": "appariciojunior/video-editor-skills",
+   "topics": [
+    "edit"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "mutonby/openshorts",
+   "topics": [
+    "edit",
+    "viral"
+   ],
+   "about": "Open source AI clip generator: turns long videos into viral 9:16 shorts with AI moment detection, face tracking, subtitles and dubbing. Self-host free with Docker (MIT), or use the cloud with GPU speed from $12/mo. MCP server and API for AI agents.",
+   "license": "MIT",
+   "stars": 10415
+  },
+  {
+   "repo": "haziqahmedqasmi/PeakCut",
+   "topics": [
+    "edit"
+   ],
+   "about": "AI clipping for long videos and live streams: captioned 9:16 clips for Shorts, Reels and TikTok. Self-hosted with your own AI key, or the full version at peakcut.live.",
+   "license": "MIT",
+   "stars": 2298
+  },
+  {
+   "repo": "Pluviobyte/video-production-skills",
+   "topics": [
+    "workflow",
+    "viral"
+   ],
+   "about": "Reusable AI video production skills library for creation, recreation, motion design, openers, and QA.",
+   "license": null,
+   "stars": 732
+  },
+  {
+   "repo": "chanlyccc/VibeFilming",
+   "topics": [
+    "edit",
+    "sound"
+   ],
+   "about": "VibeFilming 2.0 · AI music video director for beat-synced edits and lyric captions. Route shots through Seedance, Blender, Three.js and WebGL, then compose locally with FFmpeg.",
+   "license": "MIT",
+   "stars": 121
+  },
+  {
+   "repo": "guigulaoshi/music-video-director-skill",
+   "topics": [
+    "edit",
+    "sound"
+   ],
+   "about": "AI music video director skill — turns music + raw footage into an edited MV with beat sync, lyric imagery matching, and shot grammar",
+   "license": "MIT",
+   "stars": 82
+  },
+  {
+   "repo": "Moessif/code-video-showcase",
+   "topics": [
+    "motion",
+    "edit"
+   ],
+   "about": "A pure-code beat-synced showcase-video Agent Skill: HTML/Canvas/SVG/Three.js frame-by-frame + Python numpy/scipy score + FFmpeg. No generative models.",
+   "license": "MIT",
+   "stars": 630
+  },
+  {
+   "repo": "JuneYaooo/rea-video",
+   "topics": [
+    "viral"
+   ],
+   "about": "Reverse-engineer any video, shot by shot: filmed, AI-generated or coded, and how to remake it. Breakdowns in the open VIDEO.md format. 逆向一切视频，逐个镜头看是拍的、AI 生成的还是代码做的，再告诉你怎么复刻；拆解结果按 VIDEO.md 格式输出。",
+   "license": "APACHE-2.0",
+   "stars": 17638
+  },
+  {
+   "repo": "nexu-io/openmotion",
+   "topics": [
+    "viral",
+    "motion"
+   ],
+   "about": "The open-source Claude Motion & CapCut alternative. Turn a reference video into editable motion graphics with your brand kit. Export MP4s for YouTube, YouTube Shorts, Instagram Reels, and TikTok. A full-stack agentic video studio with 300+ Motion.md guides and support for 22 agents, including Claude",
+   "license": "APACHE-2.0",
+   "stars": 19503
+  },
+  {
+   "repo": "HeyChengC/vibe-knowledge-film",
+   "topics": [
+    "viral",
+    "format"
+   ],
+   "about": "抖音爆款Vibe知识大赏知识短片skill，深度拆解爆款视频，复刻画风，导演分镜表，自动配音效，一键出片",
+   "license": "OTHER",
+   "stars": 1912
+  },
+  {
+   "repo": "edenfunf/reelmimic",
+   "topics": [
+    "viral"
+   ],
+   "about": "Open-source AI video style cloning for 2D animation. Give it a reference video or YouTube link; Claude Code or Codex agents rebuild its pacing, shots and transitions as a new original animation.",
+   "license": "MIT",
+   "stars": 2096
+  },
+  {
+   "repo": "kelano86/reverse-video",
+   "topics": [
+    "viral"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "lovisdotio/motion2code",
+   "topics": [
+    "viral",
+    "motion"
+   ],
+   "about": "Skills for coding agents: rebuild a motion design video as looping SVG + GSAP code, checked frame by frame against the source",
+   "license": "MIT",
+   "stars": 379
+  },
+  {
+   "repo": "buainoai/remotion-skills",
+   "topics": [
+    "motion"
+   ],
+   "about": "Remotion 最佳实践技能库 - 使用 React 创建视频的完整指南",
+   "license": null,
+   "stars": 164
+  },
+  {
+   "repo": "haidrrrry/claude-remotion-skill",
+   "topics": [
+    "motion"
+   ],
+   "about": "Open-source Claude agent skill that teaches Claude Code, Claude Desktop & Claude AI to create and edit professional motion graphics videos with Remotion. AI video editing, B-roll, captions, sound design — from one prompt.",
+   "license": "MIT",
+   "stars": 1725
+  },
+  {
+   "repo": "shadcn-labs/snapcn",
+   "topics": [
+    "motion"
+   ],
+   "about": "A shadcn registry of Remotion components for product demo videos. Install a text reveal, device frame, terminal session, logo sting or a whole scene with a command.",
+   "license": "MIT",
+   "stars": 792
+  },
+  {
+   "repo": "Remocn/remocn",
+   "topics": [
+    "motion"
+   ],
+   "about": "Production-ready animations, transitions, backgrounds, and scenes for Remotion",
+   "license": "MIT",
+   "stars": 2151
+  },
+  {
+   "repo": "Vincentwei1021/video-shotcraft",
+   "topics": [
+    "motion",
+    "camera"
+   ],
+   "about": "AI video skill for Claude Code & Codex — cinematic, editable product promos with Remotion: 124 shot recipe cards, 150 motion previews, beat sync, sound design, Motion Workbench & JianYing (CapCut CN) export.",
+   "license": "APACHE-2.0",
+   "stars": 26271
+  },
+  {
+   "repo": "LottieFiles/motion-design-skill",
+   "topics": [
+    "motion"
+   ],
+   "about": "Universal motion design principles for AI agents — timing, easing, choreography, and Disney animation principles adapted for UI",
+   "license": "MIT",
+   "stars": 4398
+  },
+  {
+   "repo": "kylezantos/design-motion-principles",
+   "topics": [
+    "motion"
+   ],
+   "about": "A motion design skill with two modes — build interactive components with purposeful motion, or audit existing animations. Context-aware, per-designer guidance distilled from the published work of Emil Kowalski, Jakub Krehel, and Jhey Tompkins.",
+   "license": "MIT",
+   "stars": 1727
+  },
+  {
+   "repo": "iart-ai/motion-skills",
+   "topics": [
+    "motion"
+   ],
+   "about": "56 open-source skills that teach your AI coding agent to make motion graphics, animation & video — kinetic typography, data-viz, explainers, TikTok/Reels, WebGL, Manim. 19 installable packs. By iart.ai, the AI motion agent.",
+   "license": "MIT",
+   "stars": 2887
+  },
+  {
+   "repo": "bangtutorial/bang-motion",
+   "topics": [
+    "motion",
+    "text"
+   ],
+   "about": "Agent skill for browser motion graphics — openers, promos, bumpers, kinetic typography, and five explainer styles that move like video, not slides. Single index.html output. Works with Claude Code, Codex, Gemini CLI, Cursor.",
+   "license": "MIT",
+   "stars": 3675
+  },
+  {
+   "repo": "charlie947/motion-graphics-skills",
+   "topics": [
+    "motion"
+   ],
+   "about": "13 Claude Code skills for launch-grade motion graphics. Every frame is code. No After Effects, no video generator.",
+   "license": "MIT",
+   "stars": 972
+  },
+  {
+   "repo": "Tejashmakwana/motionmaxxing",
+   "topics": [
+    "motion"
+   ],
+   "about": "Looksmaxxing for motion graphics. An agent skill that turns AI slop videos into films that look made by a motion designer.",
+   "license": "APACHE-2.0",
+   "stars": 2076
+  },
+  {
+   "repo": "whaleyxbt/claude-motion",
+   "topics": [
+    "motion"
+   ],
+   "about": "A motion design toolkit for coding agents.",
+   "license": "MIT",
+   "stars": 1132
+  },
+  {
+   "repo": "Leonxlnx/cinetic",
+   "topics": [
+    "motion",
+    "camera"
+   ],
+   "about": "Cinematic launch films and motion design from code, directed by your coding agent.",
+   "license": "MIT",
+   "stars": 1760
+  },
+  {
+   "repo": "AbubakrChan/product-launch-motion",
+   "topics": [
+    "motion",
+    "format"
+   ],
+   "about": "Claude Code skill for Dribbble-level product launch videos from code. One shape that never cuts, springs, a cursor that drives every change, beat-synced SFX, 60 fps motion blur. v2: use with Claude Opus 5.5.",
+   "license": "MIT",
+   "stars": 600
+  },
+  {
+   "repo": "talsiach/take-one",
+   "topics": [
+    "motion",
+    "format"
+   ],
+   "about": "Claude Code skill that makes launch videos, ads and music videos from one line: idea, script, visuals, voice, music, edit and review, then a review room where your notes make the next take",
+   "license": "MIT",
+   "stars": 545
+  },
+  {
+   "repo": "sarpstar/cinecode",
+   "topics": [
+    "motion",
+    "format"
+   ],
+   "about": "Films made with code. Short films, long YouTube videos, ads, explainers and music videos: an AI coding agent writes the script, builds every frame in code, designs the sound and hands you an MP4.",
+   "license": "MIT",
+   "stars": 3426
+  },
+  {
+   "repo": "heygen-com/hyperframes",
+   "topics": [
+    "motion"
+   ],
+   "about": "Open-source AI video editor: edit your own footage, or create and remake any video with Claude Code, Codex or the free Studio app. Write HTML, render MP4. By HeyGen.",
+   "license": "APACHE-2.0",
+   "stars": 98256
+  },
+  {
+   "repo": "heygen-com/hyperframes-launches",
+   "topics": [
+    "motion"
+   ],
+   "about": "Open-source HyperFrames compositions behind HeyGen's product launch videos.",
+   "license": "APACHE-2.0",
+   "stars": 767
+  },
+  {
+   "repo": "nexu-io/html-video",
+   "topics": [
+    "motion"
+   ],
+   "about": "Programmatic video for coding agents — HTML to video on your laptop. Turn HTML, CSS & data into real MP4s with pluggable render engines, 21 templates, AI soundtrack. Apache-2.0, no per-render fees. An official project by the Open Design team.",
+   "license": "APACHE-2.0",
+   "stars": 5011
+  },
+  {
+   "repo": "motion-canvas/examples",
+   "topics": [
+    "motion"
+   ],
+   "about": "A set of examples for Motion Canvas",
+   "license": "MIT",
+   "stars": 1182
+  },
+  {
+   "repo": "digitalsamba/agent-video-toolkit",
+   "topics": [
+    "workflow",
+    "sound"
+   ],
+   "about": "Make videos with your coding agent: script, AI voiceover, music, video clips and render, on open-source models that cost cents",
+   "license": "MIT",
+   "stars": 2998
+  },
+  {
+   "repo": "OpenMontageInc/OpenMontage",
+   "topics": [
+    "workflow"
+   ],
+   "about": "World's first open-source, agentic video production system. 12 production pipelines, 100+ tools, 700+ agent skill and production-knowledge files. Turn your AI coding assistant into a full video production studio.",
+   "license": "AGPL-3.0",
+   "stars": 86823
+  },
+  {
+   "repo": "openfilm/openfilm",
+   "topics": [
+    "workflow"
+   ],
+   "about": "The open source AI video agent: turns any coding agent into a video agent, with editors to change anything it makes.",
+   "license": "MIT",
+   "stars": 10670
+  },
+  {
+   "repo": "Alisa0808/vox-director",
+   "topics": [
+    "format",
+    "motion"
+   ],
+   "about": "Turn one topic into a finished Vox-style paper-collage explainer/ad video — automated end to end on Atlas Cloud + ffmpeg. An agent skill.",
+   "license": "MIT",
+   "stars": 3520
+  },
+  {
+   "repo": "BusyBee3333/animated-explainer-skills",
+   "topics": [
+    "format",
+    "motion"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "Agents365-ai/video-podcast-maker",
+   "topics": [
+    "format"
+   ],
+   "about": "Agent skill that turns a topic into a narrated explainer video.",
+   "license": "MIT",
+   "stars": 1748
+  },
+  {
+   "repo": "op7418/guizang-product-video-skill",
+   "topics": [
+    "format",
+    "motion"
+   ],
+   "about": "归藏 product video skill：复用真实产品组件和设计语言，用代码制作软件更新宣传片。包含分镜文案、原创配乐、动作音效与视频渲染，支持 Claude Code 和 Codex。",
+   "license": "AGPL-3.0",
+   "stars": 1006
+  },
+  {
+   "repo": "zhuyansen/awesome-claude-video-skills",
+   "topics": [
+    "workflow"
+   ],
+   "about": "Open-source skills and toolkits that let Claude Code, Codex and other coding agents make video. 180 repos by type, each security-graded. English / 中文.",
+   "license": "OTHER",
+   "stars": 3692
+  },
+  {
+   "repo": "guanmo-ai/awesome-ai-motion",
+   "topics": [
+    "motion"
+   ],
+   "about": "发现惊艳动效、创意视频与交互艺术，探索背后的源码、提示词与制作过程。Curated motion design, creative video & interactive art — with source code, prompts & making-of resources.",
+   "license": "OTHER",
+   "stars": 738
+  },
+  {
+   "repo": "noamdorr/saas-product-demo-video",
+   "topics": [
+    "format"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "motiful/product-shots",
+   "topics": [
+    "format",
+    "prompt"
+   ],
+   "about": "",
+   "license": null,
+   "stars": null
+  },
+  {
+   "repo": "Vincentwei1021/anything2explainer",
+   "topics": [
+    "format"
+   ],
+   "about": "Topic in, narrated explainer video out. A Claude Code / Codex skill that turns any topic into a black-canvas motion-graphics explainer video with TTS voiceover, subtitles and a chapter progress bar. Chinese or English; every frame drawn in code with Remotion.",
+   "license": "OTHER",
+   "stars": 4016
+  },
+  {
+   "repo": "Vincentwei1021/video-talkcraft",
+   "topics": [
+    "motion",
+    "text"
+   ],
+   "about": "Agent skill that turns Claude Code / Codex into a motion-design studio for voiceover-driven explainer videos — word-level voiceover sync, 109 motion recipe cards, an anti-slideshow camera system, Remotion rendering.",
+   "license": "OTHER",
+   "stars": 2767
+  },
+  {
+   "repo": "DanteAlighieri13210914/pv-tool",
+   "topics": [
+    "text"
+   ],
+   "about": "Automaticly generate kinetic typography",
+   "license": "OTHER",
+   "stars": 465
+  },
+  {
+   "repo": "YahiaAngelo/Film-Luts",
+   "topics": [
+    "color"
+   ],
+   "about": "G'MIC Film Luts Collection",
+   "license": "MIT",
+   "stars": 344
+  },
+  {
+   "repo": "dannyjpwilliams/ui-sound-design-skill",
+   "topics": [
+    "sound"
+   ],
+   "about": "Claude Code skill that translates plain-English sound descriptions into working Web Audio API and Tone.js code",
+   "license": "MIT",
+   "stars": 49
+  }
+ ]
+}

@@ -1,0 +1,395 @@
+"""Measuring a video for a breakdown (the viral plugin): its shots and cuts, pacing, the first seconds, the music's
+tempo and beats, loudness, what is said and how fast; a frame of every shot on contact sheets the agent looks at.
+ffmpeg and numpy on this computer, free. Only the shot descriptions call a model (the cheap vision model the media
+analysis uses, lev.core.describe_media), and they are optional.
+
+Everything a breakdown keeps is in its folder, .lev/breakdowns/<id>/ in the project:
+    video.mp4            the video (a reference to learn from: never put it in a cut; the cut only takes media/)
+    video.info.json      what the site says about it (title, author, counts), when it came from a link
+    shots/NNN.jpg        a frame from the middle of each shot, labelled with its number and start
+    sheet-N.jpg          the shots on contact sheets (30 a sheet)
+    hook.jpg             the first 3 seconds, a frame every half second
+    breakdown.json       the measurements (lev.breakdown@1)
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import numpy as np
+
+from lev import machine, media_index, transcript
+
+CUT_SCORE = 0.3  # ffmpeg's scene score from which a frame starts a new shot
+MIN_SHOT = 0.2  # a "shot" shorter than this is a flash: it stays part of the shot before
+MAX_FRAMES = 120  # shot frames at most (beyond, the shortest neighbouring shots share one)
+COLS, ROWS = 6, 5  # a contact sheet
+SR, HOP, NFFT = 11025, 256, 1024  # audio analysis: sample rate, hop and window (samples)
+ON_BEAT = 0.07  # a cut this close to a beat (seconds) is on the beat
+MAX_AUDIO_S = 900
+
+
+def _font() -> str | None:
+    for name in ("Noto Sans CJK SC", "sans"):
+        try:
+            r = subprocess.run(["fc-match", "-f", "%{file}", name], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if r.returncode == 0 and r.stdout.strip() and Path(r.stdout.strip()).is_file():
+            return r.stdout.strip()
+    return None
+
+
+def probe(path: Path) -> dict:
+    info = media_index._probe(path)  # noqa: SLF001  (the kernel's ffprobe reading)
+    if info.get("kind") != "video":
+        raise ValueError(f"{path.name} isn't a video ({info.get('error') or info.get('kind')}).")
+    v = info.get("video") or {}
+    w, h = int(v.get("width") or 0), int(v.get("height") or 0)
+    return {"duration": float(info.get("duration_s") or 0), "width": w, "height": h, "fps": v.get("fps"),
+            "audio": bool(info.get("audio")), "aspect": aspect(w, h)}
+
+
+def aspect(w: int, h: int) -> str:
+    if not w or not h:
+        return "?"
+    r = w / h
+    known = {"9:16": 9 / 16, "16:9": 16 / 9, "1:1": 1.0, "4:5": 0.8, "3:4": 0.75, "4:3": 4 / 3, "21:9": 21 / 9,
+             "2:3": 2 / 3, "3:2": 1.5}
+    name, val = min(known.items(), key=lambda kv: abs(math.log(r / kv[1])))
+    return name if abs(math.log(r / val)) < 0.04 else f"{w}:{h}"
+
+
+# ---------- shots ----------
+
+SIG_FPS = 12  # tiny grey frames a second, for gradual transitions and brightness
+BLEND = 0.3  # a gradual change counts as a dissolve when its middle frame is this close to a mix of both sides
+
+
+def scan(path: Path, duration: float, fps: float | None) -> tuple[list[tuple[float, float]], np.ndarray]:
+    """One decode of the picture: (time, ffmpeg scene score) of every frame (at most 30 a second, 10 for long
+    videos), and SIG_FPS frames a second as 32x18 grey values 0..1 ([frames, 576])."""
+    rate = "fps=10," if duration > 600 else "fps=30," if (fps or 0) > 31 else ""
+    graph = (f"[0:v:0]split=2[a][b];[a]{rate}scale=160:-2,select='gte(scene,0)',metadata=print[s];"
+             f"[b]fps={SIG_FPS},scale=32:18,format=gray[g]")
+    r = machine.run(["ffmpeg", "-hide_banner", "-nostats", "-v", "info", "-i", str(path), "-filter_complex", graph,
+                     "-map", "[s]", "-f", "null", "-", "-map", "[g]", "-f", "rawvideo", "pipe:1"],
+                    capture_output=True, timeout=120 + 4 * duration)
+    scores, t = [], None
+    for line in r.stderr.decode("utf-8", "replace").splitlines():
+        m = re.search(r"pts_time:\s*([\d.]+)", line)
+        if m:
+            t = float(m.group(1))
+            continue
+        m = re.search(r"lavfi\.scene_score=([\d.]+)", line)
+        if m and t is not None:
+            scores.append((t, float(m.group(1))))
+            t = None
+    a = np.frombuffer(r.stdout, dtype=np.uint8)
+    sig = a[:len(a) // 576 * 576].reshape(-1, 576).astype(np.float32) / 255 if len(a) >= 576 else np.zeros((0, 576))
+    return scores, sig
+
+
+def transitions(scores: list[tuple[float, float]], sig: np.ndarray, duration: float) -> list[dict]:
+    """Where shots change: [{t, kind}]. Hard cuts from ffmpeg's scene score (frame to frame); gradual ones
+    (dissolves, fades) from the tiny frames compared 0.6 s apart: a short peak of change, not a pan's plateau.
+    kind: "cut", "fade" (one picture melts into the next), "black" / "white" (through black / white)."""
+    hard = []
+    for t, sc in scores:
+        if sc >= CUT_SCORE and (not hard or t - hard[-1] >= MIN_SHOT) and MIN_SHOT <= t <= duration - MIN_SHOT:
+            hard.append(t)
+    out = [{"t": round(t, 2), "kind": "cut"} for t in hard]
+    n, k, w = len(sig), max(1, round(0.3 * SIG_FPS)), SIG_FPS
+    if n > 2 * k + 2:
+        d = np.zeros(n, dtype=np.float32)
+        d[k:n - k] = np.abs(sig[2 * k:] - sig[:n - 2 * k]).mean(axis=1)
+        bright = sig.mean(axis=1)
+        for i in range(k, n - k):
+            if d[i] < 0.07 or d[i] < d[max(0, i - w // 2):i + w // 2 + 1].max():
+                continue
+            base = max(d[max(0, i - 2 * w):i].min(initial=1.0), d[i + 1:i + 2 * w + 1].min(initial=1.0))
+            t = i / SIG_FPS
+            if d[i] - base < 0.045 or any(abs(t - c["t"]) < 0.6 for c in out) or not (0.3 < t < duration - 0.3):
+                continue
+            # a dissolve's middle frame is a mix of the frames either side; a pan's or a shaky camera's isn't
+            a, b, mid = sig[i - k], sig[i + k], sig[i]
+            ab = a - b
+            alpha = float(np.clip(np.dot(mid - b, ab) / (float(np.dot(ab, ab)) or 1.0), 0, 1))
+            if np.abs(mid - (alpha * a + (1 - alpha) * b)).mean() > BLEND * np.abs(ab).mean():
+                continue
+            low = float(bright[max(0, i - k):i + k + 1].min())
+            high = float(bright[max(0, i - k):i + k + 1].max())
+            out.append({"t": round(t, 2), "kind": "black" if low < 0.05 else "white" if high > 0.95 else "fade"})
+    return sorted(out, key=lambda c: c["t"])
+
+
+def shots(scores: list[tuple[float, float]], changes: list[dict], duration: float) -> list[dict]:
+    """The shots between the transitions: [{n, start, end, dur, trans, motion}]. trans: how it goes to the next
+    shot ("cut", "fade", "black", "white"; the last one "end"). motion: how much the picture moves inside the shot
+    (mean scene score): about <0.01 still, 0.01-0.04 moving, more = fast or shaky. The last shot's trans is
+    how the video ends: "end" (it just stops), "black" / "white" / "fade")."""
+    end = "end"
+    if changes and changes[-1]["kind"] != "cut" and duration - changes[-1]["t"] < 0.8:
+        end = changes[-1]["kind"]  # fading out at the very end: how the video ends, not one more shot
+        changes = changes[:-1]
+    bounds = [0.0] + [c["t"] for c in changes] + [duration]
+    kinds = [c["kind"] for c in changes] + [end]
+    out = []
+    for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
+        inside = [sc for t, sc in scores if a + 0.05 < t < b - 0.05]
+        out.append({"n": i + 1, "start": round(a, 2), "end": round(b, 2), "dur": round(b - a, 2), "trans": kinds[i],
+                    "motion": round(float(np.mean(inside)), 4) if inside else 0.0})
+    return out
+
+
+def frame(path: Path, t: float, dst: Path, label: str = "", width: int = 0, font: str | None = None) -> bool:
+    """One frame at t seconds into dst (jpg; long side 512, or this width), with a small label in the corner."""
+    scale = (f"scale={width}:-2" if width else
+             "scale='if(gt(iw,ih),512,-2)':'if(gt(iw,ih),-2,512)'")
+    vf = scale
+    if label and font:
+        vf += (f",drawtext=fontfile='{font}':text='{label}':x=8:y=8:fontsize=h/18:fontcolor=white:"
+               "box=1:boxcolor=black@0.55:boxborderw=6")
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    for seek in ([["-ss", f"{t:.3f}"], []] if t > 0 else [[]]):
+        r = machine.run(["ffmpeg", "-v", "error", "-y", *seek, "-i", str(path), "-frames:v", "1", "-vf", vf,
+                         "-q:v", "4", str(dst)], capture_output=True, timeout=60)
+        if r.returncode == 0 and dst.exists() and dst.stat().st_size:
+            return True
+    return False
+
+
+def frames_for(shot_list: list[dict]) -> list[list[dict]]:
+    """Which shots share a frame on the sheets: one each, or (more than MAX_FRAMES) the shortest neighbours together."""
+    groups = [[s] for s in shot_list]
+    while len(groups) > MAX_FRAMES:
+        i = min(range(len(groups) - 1), key=lambda i: sum(s["dur"] for s in groups[i] + groups[i + 1]))
+        groups[i] += groups.pop(i + 1)
+    return groups
+
+
+def sheets(images: list[Path], out_dir: Path, cell: tuple[int, int]) -> list[Path]:
+    """The frames on contact sheets of COLS x ROWS, in order (left to right, top to bottom)."""
+    out = []
+    tmp = out_dir / ".sheet"
+    for k in range(0, len(images), COLS * ROWS):
+        part = images[k:k + COLS * ROWS]
+        shutil.rmtree(tmp, ignore_errors=True)
+        tmp.mkdir(parents=True)
+        for i, p in enumerate(part):
+            shutil.copyfile(p, tmp / f"{i:03d}.jpg")
+        rows = math.ceil(len(part) / COLS)
+        w, h = cell
+        dst = out_dir / f"sheet-{k // (COLS * ROWS) + 1}.jpg"
+        r = machine.run(["ffmpeg", "-v", "error", "-y", "-framerate", "1", "-i", str(tmp / "%03d.jpg"),
+                         "-vf", f"scale={w}:{h}:force_original_aspect_ratio=decrease,"
+                                f"pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=0x111111,"
+                                f"tile={COLS}x{rows}:padding=6:margin=6:color=0x111111",
+                         "-frames:v", "1", "-q:v", "4", str(dst)], capture_output=True, timeout=120)
+        if r.returncode == 0 and dst.exists():
+            out.append(dst)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return out
+
+
+def cell_size(w: int, h: int) -> tuple[int, int]:
+    if not w or not h:
+        return 240, 240
+    if h > w:
+        return 216, int(216 * h / w) // 2 * 2
+    return 320, int(320 * h / w) // 2 * 2
+
+
+def hook_strip(path: Path, duration: float, out_dir: Path, w: int, h: int, font: str | None) -> Path | None:
+    """The first 3 seconds, a frame every half second, side by side."""
+    times = [t / 2 for t in range(7) if t / 2 < duration - 0.05]
+    tmp = out_dir / ".hook"
+    shutil.rmtree(tmp, ignore_errors=True)
+    got = []
+    for i, t in enumerate(times):
+        dst = tmp / f"{i:03d}.jpg"
+        if frame(path, t, dst, f"{t:.1f}s", width=cell_size(w, h)[0], font=font):
+            got.append(dst)
+    if not got:
+        return None
+    cw, ch = cell_size(w, h)
+    dst = out_dir / "hook.jpg"
+    r = machine.run(["ffmpeg", "-v", "error", "-y", "-framerate", "1", "-i", str(tmp / "%03d.jpg"),
+                     "-vf", f"scale={cw}:{ch}:force_original_aspect_ratio=decrease,pad={cw}:{ch}:(ow-iw)/2:(oh-ih)/2,"
+                            f"tile={len(got)}x1:padding=6:margin=6:color=0x111111",
+                     "-frames:v", "1", "-q:v", "4", str(dst)], capture_output=True, timeout=120)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return dst if r.returncode == 0 and dst.exists() else None
+
+
+def pacing(shot_list: list[dict], duration: float) -> dict:
+    durs = [s["dur"] for s in shot_list]
+    if not durs:
+        return {}
+    cuts = [s["start"] for s in shot_list[1:]]
+    kinds: dict[str, int] = {}
+    for s in shot_list[:-1]:
+        kinds[s["trans"]] = kinds.get(s["trans"], 0) + 1
+    return {"shots": len(durs), "avg_shot": round(sum(durs) / len(durs), 2),
+            "median_shot": round(float(np.median(durs)), 2), "shortest": min(durs), "longest": max(durs),
+            "cuts_per_10s": round(len(cuts) / max(duration, 0.1) * 10, 2),
+            "first_cut": cuts[0] if cuts else None, "cuts_in_first_3s": sum(1 for c in cuts if c < 3),
+            "cuts_by_quarter": [sum(1 for c in cuts if duration * q / 4 <= c < duration * (q + 1) / 4)
+                                for q in range(4)],
+            "transitions": kinds}
+
+
+# ---------- sound ----------
+
+def decode(path: Path, max_s: float = MAX_AUDIO_S) -> np.ndarray | None:
+    r = machine.run(["ffmpeg", "-v", "error", "-i", str(path), "-map", "0:a:0", "-t", str(max_s), "-ac", "1",
+                     "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, timeout=300)
+    if r.returncode != 0 or len(r.stdout) < SR * 4:
+        return None
+    return np.frombuffer(r.stdout, dtype=np.float32)
+
+
+def onset_envelope(y: np.ndarray) -> np.ndarray:
+    """How much new sound starts in each hop (spectral flux of the log spectrum), 0..1."""
+    n = 1 + (len(y) - NFFT) // HOP
+    if n < 8:
+        return np.zeros(0, dtype=np.float32)
+    win = np.hanning(NFFT).astype(np.float32)
+    env = np.zeros(n, dtype=np.float32)
+    prev = None
+    for a in range(0, n, 2048):
+        idx = np.arange(NFFT)[None, :] + HOP * np.arange(a, min(n, a + 2048))[:, None]
+        mag = np.log1p(10 * np.abs(np.fft.rfft(y[idx] * win, axis=1)))
+        stack = mag if prev is None else np.vstack([prev[None, :], mag])
+        flux = np.maximum(0, np.diff(stack, axis=0)).sum(axis=1)
+        env[a + (1 if prev is None else 0):a + (1 if prev is None else 0) + len(flux)] = flux
+        prev = mag[-1]
+    env -= np.convolve(env, np.ones(16) / 16, mode="same")  # take out the slow swell
+    env = np.maximum(env, 0)
+    top = float(env.max()) or 1.0
+    return env / top
+
+
+def tempo_beats(env: np.ndarray) -> dict:
+    """The steady pulse in the onset envelope: {bpm, strength (0..1: how clearly it repeats), beats [s]}."""
+    fr = SR / HOP
+    if len(env) < fr * 4:
+        return {}
+    e = env - env.mean()
+    spec = np.fft.rfft(e, 2 * len(e))
+    ac = np.fft.irfft(spec * np.conj(spec))[:len(e)]
+    ac /= ac[0] or 1.0
+    lags = np.arange(int(fr * 60 / 200), min(int(fr * 60 / 55), len(ac) - 2))
+    if not len(lags):
+        return {}
+    bpm = 60 * fr / lags
+    prior = np.exp(-0.5 * (np.log2(bpm / 115) / 0.9) ** 2)  # prefer 80–160 BPM over half / double
+    i = int(np.argmax(ac[lags] * prior))
+    lag = float(lags[i])
+    if 0 < i < len(lags) - 1:  # between frames
+        y0, y1, y2 = ac[lags[i] - 1], ac[lags[i]], ac[lags[i] + 1]
+        d = y0 - 2 * y1 + y2
+        if d:
+            lag += 0.5 * (y0 - y2) / d
+    strength = float(max(0.0, ac[lags[i]]))
+    phases = np.arange(int(lag))
+    sums = [env[np.round(np.arange(p, len(env), lag)).astype(int).clip(0, len(env) - 1)].sum() for p in phases]
+    p0 = float(phases[int(np.argmax(sums))]) if len(phases) else 0.0
+    beats, w = [], max(1, int(lag * 0.12))
+    for b in np.arange(p0, len(env), lag):
+        k = int(round(b))
+        lo, hi = max(0, k - w), min(len(env), k + w + 1)
+        beats.append(round(float((lo + int(np.argmax(env[lo:hi]))) / fr), 3))
+    return {"bpm": round(float(60 * fr / lag), 1), "strength": round(strength, 2), "beats": beats}
+
+
+def loudness(path: Path, duration: float) -> dict:
+    r = machine.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-map", "0:a:0", "-af",
+                     "ebur128=peak=true", "-f", "null", "-"], capture_output=True, text=True,
+                    timeout=120 + 2 * duration, encoding="utf-8", errors="replace")
+    log = r.stderr[r.stderr.rfind("Summary:"):] if "Summary:" in r.stderr else ""
+    out = {}
+    for key, pat in (("lufs", r"I:\s*(-?[\d.]+) LUFS"), ("range_lu", r"LRA:\s*(-?[\d.]+) LU"),
+                     ("peak_db", r"Peak:\s*(-?[\d.]+|-inf) dBFS")):
+        m = re.search(pat, log)
+        if m and m.group(1) != "-inf":
+            out[key] = float(m.group(1))
+    return out
+
+
+def sound(path: Path, duration: float, cuts: list[float]) -> dict:
+    y = decode(path)
+    if y is None:
+        return {"has_audio": False}
+    out: dict = {"has_audio": True, **loudness(path, duration)}
+    tb = tempo_beats(onset_envelope(y))
+    if tb:
+        beats = tb.pop("beats")
+        period = 60 / tb["bpm"]
+        on = sum(1 for c in cuts if beats and min(abs(c - b) for b in beats) <= ON_BEAT)
+        out.update(tb)
+        out["steady_beat"] = tb["strength"] >= 0.3
+        out["beats"] = beats[:400]
+        if cuts and out["steady_beat"]:
+            out["cuts_on_beat"] = round(on / len(cuts), 2)
+            out["cuts_on_beat_by_chance"] = round(min(1.0, 2 * ON_BEAT / period), 2)
+    return out
+
+
+# ---------- speech ----------
+
+def speech(folder: Path, rel: str, path: Path, duration: float) -> dict:
+    """What is said (the kernel's transcription, run on this computer) and how fast."""
+    try:
+        t = transcript.transcribe(folder, rel, path, duration)
+    except transcript.TranscriptError as e:
+        return {"error": str(e)}
+    lines = [{"start": x["start"], "end": x["end"], "text": x["text"]} for x in t.get("lines") or []]
+    if not lines:
+        return {"language": t.get("language"), "lines": [], "coverage": 0.0}
+    spoken = sum(max(0.0, x["end"] - x["start"]) for x in lines) or 0.1
+    text = "".join(x["text"] for x in lines)
+    cjk = len(re.findall(r"[\u3400-\u9fff]", text))
+    out = {"language": t.get("language"), "lines": lines, "coverage": round(min(1.0, spoken / max(duration, 0.1)), 2),
+           "first_words_at": lines[0]["start"], "first_line": lines[0]["text"]}
+    if cjk > len(text) * 0.3:
+        out["chars_per_s"] = round(cjk / spoken, 1)
+    else:
+        out["words_per_min"] = round(len(re.findall(r"[A-Za-z']+", text)) / spoken * 60)
+    return out
+
+
+# ---------- descriptions ----------
+
+async def describe(items: list[tuple[float, str]], size: tuple[int, int], duration: float, lang: str) -> list[str]:
+    """One line per shot frame from the cheap vision model: shot size, angle, who / what and the action, setting,
+    text on screen. [] when no model is available."""
+    from lev.core import describe_media
+
+    out: list[str] = []
+    for k in range(0, len(items), 24):
+        batch = items[k:k + 24]
+        header = (f"A short video that did well online ({size[0]}x{size[1]}, {duration:.0f}s, {len(items)} shots). "
+                  f"These frames are shots {k + 1}-{k + len(batch)}, in order, one from the middle of each shot "
+                  "(labelled with the shot number and its start). For each frame write one short line for a "
+                  "filmmaker who will remake the video with new material: shot size (extreme close-up, close-up, "
+                  "medium, wide…) and angle; who or what is shown and what they do; the setting; any text on "
+                  "screen, quoted exactly; anything striking (an effect, a product, a reaction, a graphic).")
+        try:
+            d = await describe_media(header, batch, lang)
+        except Exception:  # noqa: BLE001  no model, no key, offline: the agent looks at the sheets itself
+            return []
+        lines = [re.sub(r"^\s*(?:镜头|Shot|Frame|帧|#)\s*\d+[^：:]{0,12}[：:]\s*", "", str(x)) for x in d.get("frames") or []]
+        out += [lines[i] if i < len(lines) else "" for i in range(len(batch))]
+    return out
+
+
+def save(folder: Path, record: dict) -> None:
+    tmp = folder / "breakdown.json.tmp"
+    tmp.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(folder / "breakdown.json")

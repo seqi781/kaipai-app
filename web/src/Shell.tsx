@@ -74,12 +74,13 @@ export default function Shell({
   const theme = useTheme();
   const onPlugins = new URLSearchParams(location.search).get("page") === "plugins";
   const onWorkflows = new URLSearchParams(location.search).get("page") === "workflows";
+  const onKnowledge = new URLSearchParams(location.search).get("page") === "knowledge";
   const tRef = useRef(t);
   tRef.current = t;
 
   useEffect(() => {
     // a new install starts the first-run guide (once); then the changelog doesn't pop up too (everything is new)
-    const ob = page === "home" && !onPlugins && !onWorkflows
+    const ob = page === "home" && !onPlugins && !onWorkflows && !onKnowledge
       ? fetch("/api/onboarding").then((r) => r.json()).catch(() => ({ done: true }))
       : Promise.resolve({ done: true });
     Promise.all([ob, fetch("/api/changelog").then((r) => r.json())])
@@ -227,13 +228,17 @@ export default function Shell({
               ● {t("updateAvailable")}
             </button>
           )}
-          <a className="nav-home" href="/" aria-current={page === "home" && !onPlugins && !onWorkflows ? "page" : undefined} title={t("allProjects")}>
+          <a className="nav-home" href="/" aria-current={page === "home" && !onPlugins && !onWorkflows && !onKnowledge ? "page" : undefined} title={t("allProjects")}>
             <NavIcon d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" />
             <span className="nav-t">{t("projects")}</span>
           </a>
           <a className="nav-wf" href="/?page=workflows" aria-current={onWorkflows ? "page" : undefined} title={t("workflows")}>
             <NavIcon d="M3.5 3.5h7v7h-7zM13.5 13.5h7v7h-7zM10.5 7h3a4 4 0 0 1 4 4v2.5" />
             <span className="nav-t">{t("workflows")}</span>
+          </a>
+          <a className="nav-kb" href="/?page=knowledge" aria-current={onKnowledge ? "page" : undefined} title={t("kb_title")}>
+            <NavIcon d="M8 6.6l8.1 1.3M7 8.3l4 7.8M17.2 10.1l-4.2 6.1M6 4.2a2.2 2.2 0 1 1 0 4.4a2.2 2.2 0 1 1 0-4.4zM18 6a2.2 2.2 0 1 1 0 4.4A2.2 2.2 0 1 1 18 6zM12 15.6a2.2 2.2 0 1 1 0 4.4a2.2 2.2 0 1 1 0-4.4z" />
+            <span className="nav-t">{t("kb_nav")}</span>
           </a>
           <a href="/?page=plugins" aria-current={onPlugins ? "page" : undefined} title={t("plugins")}>
             <NavIcon d="M10 4.5a2 2 0 1 1 4 0V6h3.5a1 1 0 0 1 1 1v3.5H17a2 2 0 1 0 0 4h1.5V18a1 1 0 0 1-1 1H14v-1.5a2 2 0 1 0-4 0V19H6.5a1 1 0 0 1-1-1v-3.5H7a2 2 0 1 0 0-4H5.5V7a1 1 0 0 1 1-1H10z" />
@@ -358,7 +363,7 @@ export default function Shell({
           onGuide={() => {
             setWelcome(false);
             startGuide();
-            if (page !== "home" || onPlugins || onWorkflows) location.href = "/";
+            if (page !== "home" || onPlugins || onWorkflows || onKnowledge) location.href = "/";
           }}
         />
       )}
