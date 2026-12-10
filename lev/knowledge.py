@@ -88,7 +88,7 @@ MAX_REPO = 6_000_000  # bytes searched per source at most (documents first)
 # not searched: repo housekeeping, instructions for coding agents, translations other than Chinese and English
 SKIP_NAMES = re.compile(r"(?i)^(changelog|license|licence|copying|code_of_conduct|security|contributing|agents\.md|"
                         r"claude\.md|gemini\.md|copilot-instructions)|[._-](ja|ja-jp|ko|ko-kr|es|es-es|fr|de|pt|pt-br|"
-                        r"ru|it|vi|th|tr|ar)\.mdx?$")
+                        r"ru|it|vi|th|tr|ar)\.mdx?$|[._-](ja|ja-jp|ko|ko-kr|ru)[._-]")  # searched, not matched
 SKIP_DIRS = {".github", "test", "tests", "__tests__", "fixtures", "node_modules", "dist", "build", "vendor", "ja",
              "ja-jp", "ko", "ko-kr", "es", "fr", "de", "pt", "pt-br", "ru", "it", "vi", "th", "tr", "ar"}
 STOP = {"a", "an", "the", "of", "in", "on", "at", "to", "for", "and", "or", "with", "how", "what", "is", "are", "do",
@@ -500,7 +500,7 @@ def _source_files(root: Path) -> list[Path]:
     files = []
     for p in root.rglob("*"):
         ext = p.suffix.lower()
-        if ext not in INDEXED or ".git" in p.parts or SKIP_NAMES.match(p.name) or not p.is_file():
+        if ext not in INDEXED or ".git" in p.parts or SKIP_NAMES.search(p.name) or not p.is_file():
             continue
         if SKIP_DIRS & set(p.relative_to(root).parts[:-1]):
             continue
