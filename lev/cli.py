@@ -130,6 +130,7 @@ class Spinner:
         self.task = None
         self.label = "Working"
         self.started = 0.0
+        self.typed = None  # () -> str: what the user is typing mid-turn (TurnKeys), shown after the timer
 
     def start(self, label: str = "Working") -> None:
         self.label, self.started = label, time.monotonic()
@@ -145,7 +146,9 @@ class Spinner:
         while True:
             secs = int(time.monotonic() - self.started)
             frame = self.FRAMES[i % len(self.FRAMES)]
-            sys.stdout.write(f"\r\033[K{ORANGE}{frame} {self.label}…{RESET} {DIM}{secs}s{RESET}")
+            typed = self.typed() if self.typed else None
+            tail = "" if typed is None else f"  › {typed}" if typed else f"{DIM}  · type to add something · Esc to stop{RESET}"
+            sys.stdout.write(f"\r\033[K{ORANGE}{frame} {self.label}…{RESET} {DIM}{secs}s{RESET}{tail}")
             sys.stdout.flush()
             i += 1
             await asyncio.sleep(0.12)
@@ -167,6 +170,90 @@ class Spinner:
         print(text)
 
 
+class TurnKeys:
+    """While the agent works (a real terminal, not Windows): what the user types is shown on the spinner line;
+    Enter hands it to the agent mid-turn (agent.say), Esc or Ctrl+C stops the turn (agent.interrupt) and the
+    conversation stays. A second Ctrl+C while it's stopping quits 开拍 as before."""
+
+    def __init__(self, session: "Session"):
+        self.session = session
+        self.buf = ""
+        self.on = False
+        self.stopping = False
+        self.saved = None
+        self.decoder = None
+
+    def start(self) -> None:
+        try:
+            import codecs
+            import signal
+            import termios
+            import tty
+        except ImportError:  # Windows: Ctrl+C quits as before
+            return
+        if not (sys.stdin.isatty() and sys.stdout.isatty()):
+            return
+        loop = asyncio.get_running_loop()
+        fd = sys.stdin.fileno()
+        self.saved = termios.tcgetattr(fd)
+        tty.setcbreak(fd, termios.TCSANOW)  # keys one by one, not echoed; Ctrl+C still sends SIGINT; keeps what
+        # was typed just before (the default TCSAFLUSH would drop it)
+        self.decoder = codecs.getincrementaldecoder("utf-8")("ignore")
+        loop.add_reader(fd, self._read)
+        loop.add_signal_handler(signal.SIGINT, self._ctrl_c)
+        self.on = True
+        self.session.spinner.typed = lambda: self.buf
+
+    def stop(self) -> None:
+        if not self.on:
+            return
+        import signal
+        import termios
+
+        loop = asyncio.get_running_loop()
+        fd = sys.stdin.fileno()
+        loop.remove_reader(fd)
+        loop.remove_signal_handler(signal.SIGINT)
+        termios.tcsetattr(fd, termios.TCSADRAIN, self.saved)
+        self.on = False
+        self.session.spinner.typed = None
+
+    def _read(self) -> None:
+        data = self.decoder.decode(os.read(sys.stdin.fileno(), 1024))
+        if data.startswith("\x1b"):
+            if data == "\x1b":  # Esc alone (arrow keys etc. come as longer sequences: ignored)
+                self._stop()
+            return
+        for ch in data:
+            if ch in "\r\n":
+                text, self.buf = self.buf.strip(), ""
+                if text.startswith("/"):
+                    self.session.spinner.say(f"{DIM}Commands work once this turn ends (Esc stops it).{RESET}")
+                elif text and not self.stopping:
+                    self.session.agent.say(text)
+                    self.session.spinner.say(f"{DIM}> {text}  (passed on after the current step){RESET}")
+            elif ch in "\x7f\x08":
+                self.buf = self.buf[:-1]
+            elif ch == "\x15":  # Ctrl+U
+                self.buf = ""
+            elif ch.isprintable():
+                self.buf += ch
+
+    def _ctrl_c(self) -> None:
+        if self.stopping:  # stopping takes too long: quit as before
+            self.stop()
+            raise KeyboardInterrupt
+        self._stop()
+
+    def _stop(self) -> None:
+        if self.stopping:
+            return
+        self.stopping = True
+        self.buf = ""
+        self.session.spinner.say(f"{YELLOW}Stopping… (Ctrl+C again to quit 开拍){RESET}")
+        asyncio.ensure_future(self.session.agent.interrupt())
+
+
 class Session:
     def __init__(self, project: dict, interactive: bool):
         self.agent = None
@@ -177,6 +264,7 @@ class Session:
         self.project = project
         self.workdir = Path(project["path"])
         self.namer = AutoNamer()  # names + categorizes a new project from the first request
+        self.keys = TurnKeys(self) if self.spinner.enabled else None  # mid-turn: type to steer, Esc to stop
 
     async def auto_name(self, request: str) -> None:
         info, cost = await self.namer.run(self.project, request, "en")
@@ -233,6 +321,9 @@ class Session:
 
         await asyncio.to_thread(media_index.sync, self.workdir, "en", progress)  # keep .lev/index/ up to date
         self.spinner.start()
+        if self.keys:
+            self.keys.stopping = False
+            self.keys.start()
         turn = self.record.turn(request)  # .lev/sessions/ (lev/sessions.py)
         stopped = True  # Ctrl+C / an exception: the turn is still written
         self.failed = False
@@ -259,6 +350,8 @@ class Session:
                     name, args = pending.pop(ev.data.get("id", ""), (ev.data.get("name", ""), {}))
                     self.show_tool(name, args, ev.text, ev.data.get("is_error"))
                     self.spinner.label = "Working"
+                elif ev.kind == "steer":
+                    say(f"{DIM}  ↳ passed on: {ev.text[:80]}{RESET}")
                 elif ev.kind == "error":
                     self.failed = True
                     say(f"{RED}Error: {ev.text}{RESET}")
@@ -266,8 +359,12 @@ class Session:
                     cost = ev.data.get("cost_usd")
                     if cost is not None:
                         self.cost += cost
+                    if ev.data.get("stopped"):
+                        say(f"{YELLOW}Stopped. The conversation is still here: say what to do next.{RESET}")
             stopped = False
         finally:
+            if self.keys:
+                self.keys.stop()
             turn.finish(stopped=stopped)
             self.spinner.stop()
             for name, args in pending.values():  # calls that never got a result
@@ -592,8 +689,11 @@ class Session:
               f"\n{DIM}New conversation started (past conversations are not restored yet).{RESET}")
 
     async def ask(self, tool_name: str, tool_input: dict, reason: str) -> bool:
-        """Approval prompt for risky actions; pauses the spinner while waiting."""
+        """Approval prompt for risky actions; pauses the spinner (and mid-turn typing) while waiting."""
         self.spinner.stop()
+        paused = bool(self.keys and self.keys.on)
+        if paused:
+            self.keys.stop()
         detail = tool_input.get("command") or json.dumps(tool_input, ensure_ascii=False)
         print(f"{YELLOW}⚠ Approval needed: {tool_name}{RESET}")
         print(f"  {detail[:500]}")
@@ -603,6 +703,8 @@ class Session:
             answer = await asyncio.to_thread(input, "  Allow? [y/N] ")
         except EOFError:
             answer = ""
+        if paused:
+            self.keys.start()
         self.spinner.resume()
         return answer.strip().lower() in ("y", "yes")
 

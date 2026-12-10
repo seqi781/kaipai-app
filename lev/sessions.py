@@ -4,7 +4,8 @@
 每行一个 JSON：
     {"type": "session", "format": "lev.session@1", "id", "created", "lang"}          第一行
     {"type": "turn", "n", "started", "ended", "request",                            每轮一行，这轮结束时写
-     "items": [{"kind": "text", "text"} | {"kind": "tool", "name", "call", "result": [行], "error": bool}],
+     "items": [{"kind": "text", "text"} | {"kind": "tool", "name", "call", "result": [行], "error": bool}
+               | {"kind": "user", "text"}],                                          这轮进行中用户插的话
      "made": {"cuts": ["v3"], "outputs": ["output/a.mp4"], "media": ["media/b.png"]},  这轮新出现的东西
      "status": "done" | "stopped" | "error", "error"?: "…", "cost_usd"?: 0.01}
 
@@ -67,6 +68,7 @@ class Turn:
         self.cost = None
         self.before = _snapshot(recorder.workdir)
         self.closed = False
+        self.stopped = False  # the user stopped it (agent.interrupt())
 
     def event(self, ev) -> None:
         k = ev.kind
@@ -88,10 +90,15 @@ class Turn:
         elif k == "tool_result":
             name, args = self.calls.pop(ev.data.get("id", ""), (ev.data.get("name", ""), {}))
             self._tool(name, args, ev.text or "", bool(ev.data.get("is_error")))
+        elif k == "steer":
+            self.text = None
+            self.items.append({"kind": "user", "text": ev.text[:MAX_TEXT]})
         elif k == "error":
             self.error = ev.text
-        elif k == "done" and ev.data.get("cost_usd") is not None:
-            self.cost = ev.data["cost_usd"]
+        elif k == "done":
+            self.stopped = self.stopped or bool(ev.data.get("stopped"))
+            if ev.data.get("cost_usd") is not None:
+                self.cost = ev.data["cost_usd"]
 
     def _tool(self, name: str, args: dict, result: str, is_error: bool) -> None:
         if is_error:
@@ -112,6 +119,7 @@ class Turn:
         for name, args in self.calls.values():  # 没等到结果的调用
             self._tool(name, args, "", False)
         error = error or self.error
+        stopped = stopped or self.stopped
         line = {"type": "turn", "started": self.started, "ended": _now(), "request": self.request,
                 "items": [i for i in self.items if i["kind"] != "text" or i["text"].strip()],
                 "made": _made(self.before, _snapshot(self.recorder.workdir)),

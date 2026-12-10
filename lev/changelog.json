@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T09:52",
+    "date": "2026-12-10",
+    "zh": [
+      "命令行里，开拍干活时也能插话和喊停了：直接打字、按回车，它做完手上这一步就照你的话调整，不用从头再来；按 Esc 或 Ctrl+C 只停下这一轮，不会退出，对话还在，接着说下一步就行（连按两次 Ctrl+C 才退出）。两种模型都支持。网页上的停止按钮和插话随后加上。"
+    ],
+    "en": [
+      "On the command line you can now talk to Kaipai while it works: type and press Enter, and it adjusts once the current step is done, without starting over. Esc or Ctrl+C stops just this turn instead of quitting; the conversation stays, so say what to do next (press Ctrl+C twice to quit). Works with both kinds of models. The stop button and mid-turn messages in the web app come next."
+    ]
+  },
+  {
     "id": "2026-12-10T09:45",
     "date": "2026-12-10",
     "zh": [

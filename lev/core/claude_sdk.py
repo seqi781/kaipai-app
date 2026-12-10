@@ -27,7 +27,7 @@ from claude_agent_sdk import (
     query,
 )
 
-from . import AskFn, Event, background_denied, background_job, confirm_reason
+from . import AskFn, Event, background_denied, background_job, confirm_reason, steer_note
 from .. import machine
 from ..plugins import confirm_tools, load_plugins
 
@@ -70,7 +70,10 @@ class ClaudeSdkAgent:
             # 清单里 confirm 的插件工具（往外发东西）：auto 模式可能自己放行，所以每次都在这里问用户
             hooks={"PreToolUse": [HookMatcher(matcher="Bash", hooks=[self._no_background]),
                                   *([HookMatcher(matcher="|".join(sorted(confirm)), hooks=[self._confirm])]
-                                    if (confirm := confirm_tools()) else [])]},
+                                    if (confirm := confirm_tools()) else [])],
+                   # 用户在这一轮中插的话：每个工具调用一结束就带给模型
+                   "PostToolUse": [HookMatcher(hooks=[self._deliver])],
+                   "PostToolUseFailure": [HookMatcher(hooks=[self._deliver])]},
             setting_sources=[],  # 不读用户的 Claude Code 配置，开拍自成一体
             include_partial_messages=True,  # 流式输出：边生成边显示
             # 单条消息上限：默认 1MB，Read 一张 1MB 以上的图（转成 base64 后更大）就会让整个程序崩溃
@@ -81,6 +84,32 @@ class ClaudeSdkAgent:
         # 这个会话到目前一共花了多少：ResultMessage.total_cost_usd 是从会话开始累计的（一个连接里有很多轮），
         # 每轮的花费 = 这次的累计 - 上次的累计。Event 里给的是每轮的，命令行、网页、对话记录都按每轮加起来
         self.spent = 0.0
+        self.notes: list[str] = []  # 用户插的话，还没交给模型（say）
+        self.delivered: list[str] = []  # 钩子刚交给模型的，run() 给出 steer 事件
+        self.stopping = False  # interrupt() 叫停了这一轮
+        self.asked = False  # 这一轮的请求已经发出去了（之后才能 interrupt）
+
+    def say(self, text: str) -> None:
+        if text.strip():
+            self.notes.append(text.strip())
+
+    async def interrupt(self) -> None:
+        self.notes.clear()
+        self.stopping = True
+        if self.asked:
+            try:
+                await self.client.interrupt()
+            except Exception:  # noqa: BLE001 — the turn just ended
+                pass
+
+    async def _deliver(self, input_data, tool_use_id, context):
+        if not self.notes or self.stopping:
+            return {}
+        text = "\n\n".join(self.notes)
+        self.notes.clear()
+        self.delivered.append(text)
+        return {"hookSpecificOutput": {"hookEventName": input_data.get("hook_event_name", "PostToolUse"),
+                                       "additionalContext": steer_note(text, self.lang)}}
 
     async def _can_use_tool(self, tool_name, tool_input, context):
         reason = getattr(context, "decision_reason", None) or ""
@@ -196,13 +225,52 @@ class ClaudeSdkAgent:
             await asyncio.sleep(0.3)
 
     async def _run(self, request: str) -> AsyncIterator[Event]:
-        await self._plugins_ready()
-        await self.client.query(request)
+        self.stopping, self.asked, cost = False, False, None
+        self.notes.clear()
+        self.delivered.clear()
+        try:
+            await self._plugins_ready()
+            await self.client.query(request)
+            self.asked = True
+            if self.stopping:  # stopped while the plugins were coming up
+                await self.client.interrupt()
+            while True:
+                end = None
+                async for ev in self._receive():
+                    if ev.kind in ("done", "error"):
+                        end = ev
+                        if ev.data.get("cost_usd") is not None:
+                            cost = (cost or 0.0) + ev.data["cost_usd"]
+                    else:
+                        yield ev
+                for text in self.delivered:
+                    yield Event("steer", text)
+                self.delivered.clear()
+                if end is None:
+                    return
+                if self.stopping:
+                    yield Event("done", end.text, {**end.data, "cost_usd": cost, "stopped": True})
+                    return
+                if end.kind == "done" and self.notes:  # said after its last tool call: the turn goes on with it
+                    text = "\n\n".join(self.notes)
+                    self.notes.clear()
+                    yield Event("steer", text)
+                    await self.client.query(steer_note(text, self.lang))
+                    continue
+                yield Event(end.kind, end.text, {**end.data, "cost_usd": cost})
+                return
+        finally:
+            self.asked = False
+
+    async def _receive(self) -> AsyncIterator[Event]:
         block_types: dict[int, str] = {}  # 正在流式生成的内容块：序号 -> 类型
         streamed_ids: set[str] = set()  # 文字已流式显示过的消息，完整消息到达时不再重复显示
         message_id = ""
         tool_names: dict[str, str] = {}  # 工具调用 id -> 工具名，给结果配对用
         async for msg in self.client.receive_response():
+            for text in self.delivered:  # handed over by the hook after the last tool call
+                yield Event("steer", text)
+            self.delivered.clear()
             if type(msg).__name__ == "ConversationResetMessage":  # 对话被换掉（如 /clear）：累计归零
                 self.spent = 0.0
             elif isinstance(msg, StreamEvent):

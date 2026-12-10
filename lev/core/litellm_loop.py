@@ -21,7 +21,7 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import AsyncIterator
 
-from . import AskFn, Event, background_denied, background_job, confirm_reason
+from . import AskFn, Event, background_denied, background_job, confirm_reason, steer_note
 from .. import machine
 from ..plugins import confirm_tools, load_plugins
 from .providers import resolve
@@ -29,6 +29,7 @@ from .providers import resolve
 MAX_STEPS = 500  # tool rounds per request: only a guard against a model stuck in a loop (core A has no limit;
                  # what stops a long run is the spending limit or the user)
 MAX_OUT = 30000  # characters of one tool result the model sees
+STOPPED_NOTE = "Stopped by the user before this finished."
 BASH_TIMEOUT = 900  # seconds; long ffmpeg exports are fine
 
 # Bash commands that need the user's OK. rm is fine for the agent's own files (scratch files, an
@@ -151,6 +152,35 @@ COMPACT_PROMPT = {
 
 PLUGIN_START_TIMEOUT = 30  # seconds a plugin gets to come up; npx / first runs can be slow
 
+class _Stopped(Exception):
+    """interrupt(): the user stopped the turn."""
+
+
+_END = object()
+
+
+async def _next(it):
+    try:
+        return await it.__anext__()
+    except StopAsyncIteration:
+        return _END
+
+
+async def _kill(p) -> None:
+    """Stop a Bash command and everything it started."""
+    try:
+        if os.name == "posix":
+            os.killpg(p.pid, 9)
+        else:
+            p.kill()
+    except (ProcessLookupError, PermissionError):
+        pass
+    try:
+        await asyncio.wait_for(p.wait(), 5)
+    except (asyncio.TimeoutError, asyncio.CancelledError):
+        pass
+
+
 class LiteLLMAgent:
     def __init__(self, workdir: str, ask: AskFn | None = None, lang: str = "en", choice: dict | None = None,
                  budget_usd: float | None = None):
@@ -170,7 +200,50 @@ class LiteLLMAgent:
         self.budget_usd = budget_usd  # stop the session here (workflow runs); None = no limit
         self.spent = 0.0  # what this session cost so far; with an unknown price, at STAND_IN_PRICE (for the limit)
         self.turn_cost: float | None = None
+        self.notes: list[str] = []  # what the user said mid-turn, not yet given to the model (say)
+        self._stop = asyncio.Event()  # interrupt()
         self.reset_messages()
+
+    def say(self, text: str) -> None:
+        if text.strip():
+            self.notes.append(text.strip())
+
+    async def interrupt(self) -> None:
+        self.notes.clear()
+        self._stop.set()
+
+    async def _or_stop(self, aw):
+        """Await aw unless the user stops the turn first (then aw is cancelled and _Stopped raised)."""
+        if self._stop.is_set():
+            if asyncio.iscoroutine(aw):
+                aw.close()
+            raise _Stopped
+        task = asyncio.ensure_future(aw)
+        stop = asyncio.ensure_future(self._stop.wait())
+        try:
+            await asyncio.wait({task, stop}, return_when=asyncio.FIRST_COMPLETED)
+        except asyncio.CancelledError:
+            task.cancel()
+            raise
+        finally:
+            stop.cancel()
+        if task.done():
+            return task.result()
+        task.cancel()
+        try:
+            await task
+        except BaseException:  # noqa: BLE001
+            pass
+        raise _Stopped
+
+    def _steer(self) -> str:
+        """Hand what the user said mid-turn to the model as a user message; returns it ("" if nothing)."""
+        if not self.notes:
+            return ""
+        text = "\n\n".join(self.notes)
+        self.notes.clear()
+        self.messages.append({"role": "user", "content": steer_note(text, self.lang)})
+        return text
 
     def _system(self) -> str:
         """The system prompt plus the plugins' MCP server instructions (as core A gets them from the SDK)."""
@@ -343,6 +416,8 @@ class LiteLLMAgent:
 
     async def run(self, request: str) -> AsyncIterator[Event]:
         self.turn_cost = None
+        self._stop.clear()
+        self.notes.clear()
         keep = len(self.messages)
         try:
             async for ev in self._run(request):
@@ -368,35 +443,44 @@ class LiteLLMAgent:
             self._trim()
             if self.prompt_tokens >= self.cfg["context"] * COMPACT_AT:
                 await self._compact()
-            try:
-                stream = await self._stream(litellm)
-            except litellm.ContextWindowExceededError:  # still too long: summarize now and try once more
-                await self._compact(force=True)
-                stream = await self._stream(litellm)
             text, think, calls, in_text, last_usage = "", "", {}, False, None
-            async for chunk in stream:
-                usage = getattr(chunk, "usage", None)
-                if usage and getattr(usage, "prompt_tokens", None):
-                    self.prompt_tokens = usage.prompt_tokens
-                    last_usage = usage
-                if not chunk.choices:
-                    continue
-                delta = chunk.choices[0].delta
-                think += getattr(delta, "reasoning_content", None) or ""  # thinking models: not shown
-                if getattr(delta, "content", None):
-                    if not in_text:
-                        in_text = True
-                        yield Event("text_start")
-                    text += delta.content
-                    yield Event("text_delta", delta.content)
-                for tc in getattr(delta, "tool_calls", None) or []:
-                    c = calls.setdefault(tc.index or 0, {"id": "", "name": "", "args": ""})
-                    if tc.id:
-                        c["id"] = tc.id
-                    if tc.function and tc.function.name:
-                        c["name"] += tc.function.name
-                    if tc.function and tc.function.arguments:
-                        c["args"] += tc.function.arguments
+            try:
+                try:
+                    stream = await self._or_stop(self._stream(litellm))
+                except litellm.ContextWindowExceededError:  # still too long: summarize now and try once more
+                    await self._compact(force=True)
+                    stream = await self._or_stop(self._stream(litellm))
+                async for chunk in self._chunks(stream):
+                    usage = getattr(chunk, "usage", None)
+                    if usage and getattr(usage, "prompt_tokens", None):
+                        self.prompt_tokens = usage.prompt_tokens
+                        last_usage = usage
+                    if not chunk.choices:
+                        continue
+                    delta = chunk.choices[0].delta
+                    think += getattr(delta, "reasoning_content", None) or ""  # thinking models: not shown
+                    if getattr(delta, "content", None):
+                        if not in_text:
+                            in_text = True
+                            yield Event("text_start")
+                        text += delta.content
+                        yield Event("text_delta", delta.content)
+                    for tc in getattr(delta, "tool_calls", None) or []:
+                        c = calls.setdefault(tc.index or 0, {"id": "", "name": "", "args": ""})
+                        if tc.id:
+                            c["id"] = tc.id
+                        if tc.function and tc.function.name:
+                            c["name"] += tc.function.name
+                        if tc.function and tc.function.arguments:
+                            c["args"] += tc.function.arguments
+            except _Stopped:
+                if in_text:
+                    yield Event("text_end")
+                self._charge(last_usage)
+                if text:  # what it said before the stop stays in the conversation
+                    self.messages.append({"role": "assistant", "content": text})
+                yield self._stopped()
+                return
             if in_text:
                 yield Event("text_end")
             self._charge(last_usage)
@@ -412,6 +496,9 @@ class LiteLLMAgent:
                                       "function": {"name": c["name"], "arguments": c["args"] or "{}"}} for c in calls]
             self.messages.append(msg)
             if not calls:
+                if said := self._steer():  # said after its last tool call: the turn goes on with it
+                    yield Event("steer", said)
+                    continue
                 yield Event("done", text, {"cost_usd": self.turn_cost, "session_id": None})  # None: price unknown
                 return
             if self._over_budget():  # like core A's max_budget_usd: the turn ends as an error
@@ -422,13 +509,20 @@ class LiteLLMAgent:
                 return
 
             images: list[tuple[str, str]] = []
+            stopped = False
             for c in calls:
                 try:
                     args = json.loads(c["args"] or "{}")
                 except ValueError:
                     args = {}
+                if stopped:  # every call needs a result, or the next request is refused
+                    self.messages.append({"role": "tool", "tool_call_id": c["id"], "content": STOPPED_NOTE})
+                    continue
                 yield Event("tool_call", c["name"], {"input": args, "id": c["id"]})
-                out, err, image = await self._call(c["name"], args)
+                try:
+                    out, err, image = await self._or_stop(self._call(c["name"], args))
+                except _Stopped:
+                    stopped, (out, err, image) = True, (STOPPED_NOTE, True, None)
                 if image:
                     images.append(image)
                 yield Event("tool_result", out, {"is_error": err, "id": c["id"], "name": c["name"]})
@@ -437,8 +531,21 @@ class LiteLLMAgent:
                 self.messages.append({"role": "user", "content": [
                     {"type": "text", "text": "Images from the Read calls above: " + ", ".join(p for p, _ in images)},
                     *({"type": "image_url", "image_url": {"url": url}} for _, url in images)]})
+            if stopped or self._stop.is_set():
+                yield self._stopped()
+                return
+            if said := self._steer():
+                yield Event("steer", said)
         yield Event("error", "Stopped after too many steps." if self.lang != "zh" else "步骤太多，先停下了。",
                     {"cost_usd": self.turn_cost})
+
+    async def _chunks(self, stream):
+        """The stream's chunks, until the user stops the turn."""
+        while (chunk := await self._or_stop(_next(stream))) is not _END:
+            yield chunk
+
+    def _stopped(self) -> Event:
+        return Event("done", "", {"cost_usd": self.turn_cost, "session_id": None, "stopped": True})
 
     async def _stream(self, litellm):
         return await litellm.acompletion(
@@ -557,13 +664,18 @@ class LiteLLMAgent:
         sh = machine.bash()  # /bin/bash, or Git Bash on Windows; else the system shell
         io = dict(cwd=self.workdir, env=env, stdin=asyncio.subprocess.DEVNULL, stdout=asyncio.subprocess.PIPE,
                   stderr=asyncio.subprocess.STDOUT)
+        if os.name == "posix":
+            io["start_new_session"] = True  # its own process group, so stopping it stops what it started too
         p = await (asyncio.create_subprocess_exec(sh, "-c", cmd, **io) if sh
                    else asyncio.create_subprocess_shell(cmd, **io))
         try:
             out, _ = await asyncio.wait_for(p.communicate(), timeout=int(args.get("timeout") or BASH_TIMEOUT))
         except asyncio.TimeoutError:
-            p.kill()
+            await _kill(p)
             return "Stopped: the command took too long.", True
+        except asyncio.CancelledError:  # the user stopped the turn
+            await _kill(p)
+            raise
         text = out.decode(errors="replace")
         if len(text) > MAX_OUT:
             text = text[: MAX_OUT // 3] + f"\n[… {len(text) - MAX_OUT} characters cut …]\n" + text[-MAX_OUT // 2:]
