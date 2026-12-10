@@ -192,7 +192,8 @@ async def viral_breakdown(source: str, lang: str = "en", describe: bool = True) 
     """Break down a video that did well (a 爆款) to learn from it and remake its structure with new material.
     source: a link (Douyin, TikTok, Bilibili, YouTube, Xiaohongshu, Kuaishou, Instagram… a whole share text with a
     link in it works too), or a video of this project in media/ (or output/: break down your own video). If a link
-    won't download, ask the user to save the video and put it in media/. lang: "zh" or "en", the user's language
+    won't download, ask the user to save the video and put it in media/ (Douyin, Xiaohongshu and Instagram give
+    videos only to a browser: the user can also export their browser's cookies to ~/lev/cookies.txt). lang: "zh" or "en", the user's language
     (shot descriptions come in it). describe: false skips the shot descriptions (a cheap vision model; small cost).
     It measures, on this computer: every shot and how it changes to the next (cut, fade, through black or white)
     and how much it moves; pacing (average and median shot, cuts in the first 3 s, cuts per quarter); the music's

@@ -1,6 +1,9 @@
-"""Getting the video of a breakdown from a link: yt-dlp (Douyin, TikTok, Bilibili, YouTube, Xiaohongshu, Kuaishou,
-Instagram, Weibo… whatever it can open), and for Douyin, whose site wants a logged-in browser's cookies, the public
-share page as a second way. The video is a reference to study, kept in the breakdown's folder only."""
+"""Getting the video of a breakdown from a link with yt-dlp (Douyin, TikTok, Bilibili, YouTube, Xiaohongshu,
+Kuaishou, Instagram, Weibo… whatever it can open). Some sites (Douyin, Xiaohongshu, Instagram) only give the video to
+a browser that has visited them: the user can export their browser's cookies (a cookies.txt in the Netscape format)
+to ~/lev/cookies.txt and downloads use them; otherwise the user saves the video and puts it in media/. (Douyin's
+public share page used to carry the video's address; since 2026 it no longer does.) The video is a reference to
+study, kept in the breakdown's folder only."""
 
 from __future__ import annotations
 
@@ -10,12 +13,13 @@ import shutil
 import subprocess
 import sys
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
+from lev.projects import LEV_HOME
+
 MAX_MB = 800
-UA_MOBILE = ("Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) "
-             "Version/17.5 Mobile/15E148 Safari/604.1")
+COOKIES = LEV_HOME / "cookies.txt"  # the user's browser cookies (Netscape format), if they put them there
+NEEDS_COOKIES = ("douyin", "xiaohongshu", "instagram", "kuaishou", "wechat-channels")
 PLATFORMS = (("douyin", "douyin"), ("iesdouyin", "douyin"), ("tiktok", "tiktok"), ("bilibili", "bilibili"),
              ("b23.tv", "bilibili"), ("youtube", "youtube"), ("youtu.be", "youtube"), ("xiaohongshu", "xiaohongshu"),
              ("xhslink", "xiaohongshu"), ("kuaishou", "kuaishou"), ("instagram", "instagram"), ("weibo", "weibo"),
@@ -59,6 +63,8 @@ def download(url: str, folder: Path) -> dict:
            "--socket-timeout", "30", "--retries", "3", "--write-info-json", "-o", str(folder / "video.%(ext)s")]
     if shutil.which("node"):  # YouTube needs a JavaScript runtime
         cmd += ["--js-runtimes", "node"]
+    if COOKIES.is_file():
+        cmd += ["--cookies", str(COOKIES)]
     errors = []
     try:
         r = subprocess.run([*cmd, url], capture_output=True, text=True, timeout=900, stdin=subprocess.DEVNULL)
@@ -73,11 +79,9 @@ def download(url: str, folder: Path) -> dict:
         errors.append("yt-dlp: " + ((r.stderr or r.stdout).strip().splitlines() or ["failed"])[-1][:300])
     except subprocess.TimeoutExpired:
         errors.append("yt-dlp: took longer than 15 minutes")
-    if platform(url) == "douyin":
-        try:
-            return _douyin(url, folder)
-        except (FetchError, OSError, ValueError, KeyError, IndexError, TypeError) as e:
-            errors.append(f"share page: {e}"[:300])
+    if platform(url) in NEEDS_COOKIES and not COOKIES.is_file():
+        errors.append(f"{platform(url)} gives videos only to a browser that has visited it: the user can export "
+                      f"their browser's cookies (cookies.txt, Netscape format) to {COOKIES}, or save the video")
     raise FetchError("; ".join(errors))
 
 
@@ -86,49 +90,3 @@ def _found(folder: Path) -> Path | None:
         if p.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov", ".flv") and p.stat().st_size > 0:
             return p
     return None
-
-
-def _get(url: str, timeout: int = 30) -> tuple[str, bytes]:
-    req = urllib.request.Request(url, headers={"User-Agent": UA_MOBILE, "Referer": "https://www.douyin.com/"})
-    with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310  (http(s) links only, checked below)
-        return r.geturl(), r.read()
-
-
-def _douyin(url: str, folder: Path) -> dict:
-    """Douyin through its public share page (no login): find the video id, read the page's data, download the
-    video without the watermark."""
-    if urllib.parse.urlparse(url).scheme not in ("http", "https"):
-        raise FetchError("not a web link")
-    final, _ = _get(url)
-    m = re.search(r"/(?:video|note|share/video)/(\d{8,})", final) or re.search(r"(?:modal_id|vid)=(\d{8,})", final)
-    if not m:
-        raise FetchError("no video id in the link")
-    vid = m.group(1)
-    _, page = _get(f"https://www.iesdouyin.com/share/video/{vid}/")
-    html = page.decode("utf-8", "replace")
-    m = re.search(r"window\._ROUTER_DATA\s*=\s*(\{.*?\})\s*</script>", html, re.S)
-    if not m:
-        raise FetchError("the share page has no video data (Douyin changed it, or wants a login)")
-    data = json.loads(m.group(1))
-    item = None
-    for v in (data.get("loaderData") or {}).values():
-        items = ((v or {}).get("videoInfoRes") or {}).get("item_list") if isinstance(v, dict) else None
-        if items:
-            item = items[0]
-            break
-    if not item:
-        raise FetchError("no video in the share page's data")
-    play = item["video"]["play_addr"]["url_list"][0].replace("playwm", "play")
-    _, body = _get(play, timeout=120)
-    if len(body) < 50_000:
-        raise FetchError("the video download came back empty")
-    (folder / "video.mp4").write_bytes(body)
-    st = item.get("statistics") or {}
-    raw = {"webpage_url": f"https://www.douyin.com/video/{vid}", "title": item.get("desc") or "",
-           "uploader": (item.get("author") or {}).get("nickname") or "", "like_count": st.get("digg_count"),
-           "comment_count": st.get("comment_count"), "repost_count": st.get("share_count"),
-           "view_count": st.get("play_count") or None, "description": item.get("desc") or "",
-           "tags": [x.get("hashtag_name") for x in item.get("text_extra") or [] if x.get("hashtag_name")],
-           "duration": ((item.get("video") or {}).get("duration") or 0) / 1000 or None}
-    (folder / "video.info.json").write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
-    return {**_info(raw, url), "file": "video.mp4"}
