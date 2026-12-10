@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-10T16:20",
+    "date": "2026-12-10",
+    "zh": [
+      "动效有了统一的风格：深色、科技、浅色、暖纸四套。一条片子里的片头、姓名条、数据图、片尾都用同一套配色和字体，放在一起不再东拼西凑。跟智能体说想要哪种感觉就行。",
+      "Remotion 插件新带了 5 个模板：科技风标题、要点列表、数据柱状图、对比卡、转场卡。装了插件就能用，也都跟着风格走。"
+    ],
+    "en": [
+      "Motion graphics now come in themes: dark, tech, light and paper. The titles, name straps, charts and ending card of one video share the same colours and fonts, so they look like one set. Tell the agent the feel you want.",
+      "The Remotion plugin now ships 5 more templates: tech title, key points, data bars, compare card and chapter card. They work as soon as the plugin is installed and follow the theme too."
+    ]
+  },
+  {
     "id": "2026-12-10T16:05",
     "date": "2026-12-10",
     "zh": [

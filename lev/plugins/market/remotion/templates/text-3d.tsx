@@ -6,7 +6,7 @@ import React, { useMemo } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import * as THREE from "three";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
-import { colour, fit, FONT, Frame, str } from "./common";
+import { colour, fit, Frame, look, str } from "./common";
 import {
   accentOf, boxOf, Caption, fitScale, materials, MATERIALS, MOTIONS, num, pick, pose, Stage3D, stagger, view,
 } from "./common3d";
@@ -87,7 +87,7 @@ export default function Text3D(p: Frame & Record<string, unknown>) {
       </Stage3D>
       {subtitle ? (
         <Caption text={subtitle} top={H / 2 + ((size.y * k) / vh) * H * 0.5 + short * 0.05}
-                 size={fit(subtitle, W * 0.8, short * 0.055)} font={FONT} opacity={subIn * out} />
+                 size={fit(subtitle, W * 0.8, short * 0.055)} t={look(p)} opacity={subIn * out} />
       ) : null}
     </AbsoluteFill>
   );

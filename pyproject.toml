@@ -28,4 +28,4 @@ build-backend = "setuptools.build_meta"
 include = ["lev*"]
 
 [tool.setuptools.package-data]
-lev = ["prompts/*.md", "plugins/*/.claude-plugin/plugin.json", "plugins/marketplace.json", "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/templates/*.tsx", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]
+lev = ["prompts/*.md", "plugins/*/.claude-plugin/plugin.json", "plugins/marketplace.json", "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/*.json", "plugins/market/*/templates/*.tsx", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]

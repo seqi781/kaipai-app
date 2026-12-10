@@ -9,7 +9,7 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { Background, fit, FONT, Frame, str } from "./common";
+import { Background, fit, Frame, Look, look, str } from "./common";
 
 export const FOV = 30;
 const CAMERA_Z = 10;
@@ -172,9 +172,10 @@ export const Stage3D: React.FC<{
   const { __w: W, __h: H, __frames: total } = p;
   const short = Math.min(W, H);
   const out = p.__transparent ? interpolate(frame, [total - 10, total - 1], [1, 0], clamp) : 1;
+  const t = look(p);
   return (
     <AbsoluteFill>
-      {p.__transparent ? null : <Background value={p.background} accent={accent} frame={frame} total={total} />}
+      <Background t={{ ...t, accent }} frame={frame} total={total} short={short} />
       <AbsoluteFill style={{
         opacity: out,
         filter: glow ? `drop-shadow(0 0 ${short * 0.012}px ${glow}) drop-shadow(0 0 ${short * 0.04}px ${glow})` : undefined,
@@ -234,12 +235,12 @@ export function boxOf(geometries: { geometry: THREE.BufferGeometry; x?: number; 
 }
 
 // a line of 2D text under the 3D object (subtitle, caption)
-export const Caption: React.FC<{ text: string; top: number; size: number; font: string; opacity: number }> = ({
-  text, top, size, font, opacity,
+export const Caption: React.FC<{ text: string; top: number; size: number; t: Look; opacity: number }> = ({
+  text, top, size, t, opacity,
 }) => (
-  <AbsoluteFill style={{ alignItems: "center", fontFamily: font, pointerEvents: "none" }}>
-    <div style={{ position: "absolute", top, fontSize: size, color: "#ffffffe6", letterSpacing: "0.08em",
-                  textShadow: `0 ${size * 0.06}px ${size * 0.3}px rgba(0,0,0,0.55)`, whiteSpace: "pre",
+  <AbsoluteFill style={{ alignItems: "center", fontFamily: t.font, pointerEvents: "none" }}>
+    <div style={{ position: "absolute", top, fontSize: size, color: t.text.dim, letterSpacing: "0.08em",
+                  textShadow: t.text.shadow(size), whiteSpace: "pre",
                   opacity, transform: `translateY(${(1 - opacity) * size * 0.6}px)` }}>
       {text}
     </div>
@@ -350,24 +351,24 @@ export function headingLayout(title: string, subtitle: string, W: number, H: num
   return { top, tSize, sSize, bottom };
 }
 
-export const Heading: React.FC<{ title: string; subtitle: string; W: number; H: number; frame: number; opacity: number }> = ({
-  title, subtitle, W, H, frame, opacity,
-}) => {
+export const Heading: React.FC<{
+  title: string; subtitle: string; W: number; H: number; frame: number; opacity: number; t: Look;
+}> = ({ title, subtitle, W, H, frame, opacity, t }) => {
   if (!title && !subtitle) return null;
   const { top, tSize, sSize } = headingLayout(title, subtitle, W, H);
   const a = interpolate(frame, [3, 16], [0, 1], clamp) * opacity;
   const b = interpolate(frame, [9, 22], [0, 1], clamp) * opacity;
   const line = (size: number): React.CSSProperties => ({
-    position: "absolute", whiteSpace: "pre", textShadow: `0 ${size * 0.06}px ${size * 0.3}px rgba(0,0,0,0.55)`,
+    position: "absolute", whiteSpace: "pre", textShadow: t.text.shadow(size),
   });
   return (
-    <AbsoluteFill style={{ alignItems: "center", fontFamily: FONT, color: "#ffffff", pointerEvents: "none" }}>
+    <AbsoluteFill style={{ alignItems: "center", fontFamily: t.font, color: t.text.ink, pointerEvents: "none" }}>
       {title ? (
-        <div style={{ ...line(tSize), top, fontSize: tSize, fontWeight: 800, letterSpacing: "0.04em", opacity: a,
+        <div style={{ ...line(tSize), top, fontSize: tSize, fontWeight: t.weight, letterSpacing: "0.04em", opacity: a,
                       transform: `translateY(${(1 - a) * tSize * 0.4}px)` }}>{title}</div>
       ) : null}
       {subtitle ? (
-        <div style={{ ...line(sSize), top: top + tSize * 1.3, fontSize: sSize, color: "#ffffffd0", letterSpacing: "0.08em",
+        <div style={{ ...line(sSize), top: top + tSize * 1.3, fontSize: sSize, color: t.text.dim, letterSpacing: "0.08em",
                       opacity: b, transform: `translateY(${(1 - b) * sSize * 0.6}px)` }}>{subtitle}</div>
       ) : null}
     </AbsoluteFill>

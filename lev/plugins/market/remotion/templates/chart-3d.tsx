@@ -7,11 +7,10 @@ import React, { useMemo } from "react";
 import { AbsoluteFill, interpolate, spring, useCurrentFrame } from "remotion";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { colour, emWidth, FONT, Frame, str } from "./common";
+import { emWidth, Frame, look, str } from "./common";
 import { Heading, headingLayout, matrixOf, pick, project, Stage3D, view } from "./common3d";
 
 const PALETTE = ["#4C8DFF", "#3DDC97", "#FF6B6B", "#A78BFA", "#FF9F43", "#2EC4D6", "#F472B6", "#94A3B8"];
-const HIGHLIGHT = "#FFC93C";
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 // bars
@@ -72,7 +71,9 @@ export default function Chart3D(p: Frame & Record<string, unknown>) {
   const kind = pick(p.kind, ["bars", "donut"], "bars");
   const list = readItems(p.items, kind === "donut" ? 8 : 10);
   const unit = str(p.unit).trim();
-  const base = colour(p.color, "") || PALETTE[0];
+  const t = look(p);
+  const base = t.accent;
+  const HIGHLIGHT = t.accent2;
   const hl = str(p.highlight).trim();
   const hi = hl ? list.findIndex((it) => it.label === hl) : -1;
   const title = str(p.title).trim();
@@ -100,7 +101,7 @@ export default function Chart3D(p: Frame & Record<string, unknown>) {
       const c = i === hi ? HIGHLIGHT : i === 0 ? base : PALETTE[i % PALETTE.length];
       return { geometry: it.value > 0 ? piece(a0, a1) : null, material: glossy(c, i === hi), h: 0, a0, a1 };
     });
-  }, [kind, JSON.stringify(list), hi, base]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [kind, JSON.stringify(list), hi, base, HIGHLIGHT]); // eslint-disable-line react-hooks/exhaustive-deps
   const floor = useMemo(() => new THREE.MeshPhysicalMaterial({
     color: "#1b1d24", roughness: 0.45, metalness: 0.2, clearcoat: 0.6, clearcoatRoughness: 0.2,
   }), []);
@@ -198,22 +199,22 @@ export default function Chart3D(p: Frame & Record<string, unknown>) {
       <Stage3D p={p} accent={hi >= 0 ? HIGHLIGHT : base}>
         {scene}
       </Stage3D>
-      <AbsoluteFill style={{ fontFamily: FONT, color: "#ffffff", pointerEvents: "none" }}>
+      <AbsoluteFill style={{ fontFamily: t.font, color: t.text.ink, pointerEvents: "none" }}>
         {labels.map((l) => {
           const tx = l.align === "center" ? "-50%" : l.align === "right" ? "-100%" : "0%";
           const ty = l.anchor === "above" ? "-100%" : l.anchor === "below" ? "0%" : "-50%";
           return (
             <div key={l.key} style={{
               position: "absolute", left: l.x, top: l.y, transform: `translate(${tx}, ${ty})`, opacity: l.opacity,
-              textAlign: l.align, whiteSpace: "pre", textShadow: "0 2px 10px rgba(0,0,0,0.6)", lineHeight: 1.25,
+              textAlign: l.align, whiteSpace: "pre", textShadow: t.text.shadow(numSize), lineHeight: 1.25,
             }}>
-              {l.lines[0] ? <div style={{ fontSize: l.size ?? nameSize, color: "#ffffffd0" }}>{l.lines[0]}</div> : null}
+              {l.lines[0] ? <div style={{ fontSize: l.size ?? nameSize, color: t.text.dim }}>{l.lines[0]}</div> : null}
               {l.lines[1] ? <div style={{ fontSize: l.size ?? numSize, fontWeight: 700 }}>{l.lines[1]}</div> : null}
             </div>
           );
         })}
       </AbsoluteFill>
-      <Heading title={title} subtitle={subtitle} W={W} H={H} frame={frame} opacity={out} />
+      <Heading title={title} subtitle={subtitle} W={W} H={H} frame={frame} opacity={out} t={t} />
     </AbsoluteFill>
   );
 }

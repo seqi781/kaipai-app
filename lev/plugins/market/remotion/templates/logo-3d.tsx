@@ -6,7 +6,7 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import * as THREE from "three";
-import { colour, fit, FONT, Frame, str } from "./common";
+import { colour, fit, Frame, look, str } from "./common";
 import {
   accentOf, boxOf, Caption, fitScale, lightness, materials, MATERIALS, MOTIONS, num, pick, pose, shade, Stage3D,
   stagger, svgParts, svgSize, usePicture, view,
@@ -133,7 +133,7 @@ export default function Logo3D(p: Frame & Record<string, unknown>) {
       </Stage3D>
       {caption ? (
         <Caption text={caption} top={H / 2 + (height / vh) * H * 0.5 + short * 0.05}
-                 size={fit(caption, W * 0.8, short * 0.055)} font={FONT} opacity={capIn * out} />
+                 size={fit(caption, W * 0.8, short * 0.055)} t={look(p)} opacity={capIn * out} />
       ) : null}
     </AbsoluteFill>
   );

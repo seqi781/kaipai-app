@@ -1,0 +1,70 @@
+{
+  "default": "dark",
+  "themes": {
+    "dark": {
+      "title": {"en": "Dark", "zh": "深色"},
+      "about": {
+        "en": "Near-black with a soft glow and a warm yellow accent, bold sans titles. Fits most videos.",
+        "zh": "近黑底加柔光，暖黄强调色，粗黑体标题。大多数视频都合适。"
+      },
+      "tokens": {
+        "dark": true, "bg": "#0E1116", "pattern": "glow",
+        "surface": "#171B24", "surface2": "#1C212C", "line": "rgba(245,247,250,0.14)",
+        "ink": "#F5F7FA", "dim": "rgba(245,247,250,0.72)",
+        "accent": "#FFC93C", "accent2": "#FF6A3D", "onAccent": "#16120A",
+        "font": "\"Noto Sans CJK SC\", \"Noto Sans SC\", \"Source Han Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"WenQuanYi Micro Hei\", \"Helvetica Neue\", Arial, sans-serif",
+        "mono": "\"DejaVu Sans Mono\", \"SF Mono\", Menlo, Consolas, \"Noto Sans Mono CJK SC\", monospace",
+        "weight": 800, "fill": "", "radius": 0.03, "shadow": "rgba(0,0,0,0.5)"
+      }
+    },
+    "tech": {
+      "title": {"en": "Tech", "zh": "科技"},
+      "about": {
+        "en": "Black with a dot grid, silver metal titles, an electric blue accent, sharp corners and mono labels. Tech, AI, product launches.",
+        "zh": "黑底点阵，银色金属质感标题，电光蓝强调色，直角和等宽小字。科技、AI、产品发布。"
+      },
+      "tokens": {
+        "dark": true, "bg": "#050607", "pattern": "dots",
+        "surface": "#0D1117", "surface2": "#11161F", "line": "rgba(233,236,239,0.16)",
+        "ink": "#E9ECEF", "dim": "rgba(233,236,239,0.62)",
+        "accent": "#4D8DFF", "accent2": "#35E0C9", "onAccent": "#04101F",
+        "font": "\"Noto Sans CJK SC\", \"Noto Sans SC\", \"Source Han Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"WenQuanYi Micro Hei\", \"Helvetica Neue\", Arial, sans-serif",
+        "mono": "\"DejaVu Sans Mono\", \"SF Mono\", Menlo, Consolas, \"Noto Sans Mono CJK SC\", monospace",
+        "weight": 900, "fill": "linear-gradient(180deg, #FFFFFF 10%, #C9D1DB 55%, #8D97A5 100%)",
+        "radius": 0.008, "shadow": "rgba(0,0,0,0.6)"
+      }
+    },
+    "light": {
+      "title": {"en": "Light", "zh": "浅色"},
+      "about": {
+        "en": "Light grey with white cards, dark text, a clear blue accent and soft shadows. Knowledge, data, tutorials, business.",
+        "zh": "浅灰底白卡片，深色字，清爽的蓝色强调色和柔和阴影。知识、数据、教程、商务。"
+      },
+      "tokens": {
+        "dark": false, "bg": "#EEF0F4", "pattern": "soft",
+        "surface": "#FFFFFF", "surface2": "#F4F5F8", "line": "rgba(17,24,39,0.1)",
+        "ink": "#111827", "dim": "#6B7280",
+        "accent": "#2F6BFF", "accent2": "#F5A524", "onAccent": "#FFFFFF",
+        "font": "\"Noto Sans CJK SC\", \"Noto Sans SC\", \"Source Han Sans SC\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", \"WenQuanYi Micro Hei\", \"Helvetica Neue\", Arial, sans-serif",
+        "mono": "\"DejaVu Sans Mono\", \"SF Mono\", Menlo, Consolas, \"Noto Sans Mono CJK SC\", monospace",
+        "weight": 800, "fill": "", "radius": 0.032, "shadow": "rgba(15,23,42,0.16)"
+      }
+    },
+    "paper": {
+      "title": {"en": "Paper", "zh": "暖纸"},
+      "about": {
+        "en": "Warm paper with a light grain, serif titles in dark brown, a terracotta accent. Stories, history, culture, slow vlogs.",
+        "zh": "暖色纸张加细微颗粒，深棕色宋体标题，赭红强调色。故事、历史、人文、慢节奏 vlog。"
+      },
+      "tokens": {
+        "dark": false, "bg": "#F2EBDD", "pattern": "paper",
+        "surface": "#FBF7EF", "surface2": "#EAE1CF", "line": "rgba(43,36,32,0.16)",
+        "ink": "#2B2420", "dim": "rgba(43,36,32,0.64)",
+        "accent": "#C8553D", "accent2": "#2F6F6A", "onAccent": "#FFF8EE",
+        "font": "\"Noto Serif CJK SC\", \"Source Han Serif SC\", \"Songti SC\", \"STSong\", \"SimSun\", Georgia, serif",
+        "mono": "\"DejaVu Sans Mono\", \"SF Mono\", Menlo, Consolas, \"Noto Sans Mono CJK SC\", monospace",
+        "weight": 700, "fill": "", "radius": 0.012, "shadow": "rgba(60,40,20,0.16)"
+      }
+    }
+  }
+}

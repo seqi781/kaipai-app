@@ -40,7 +40,7 @@ FFMPEG = {
 }
 # what lev needs next to the compiled module (read at run time, not code)
 DATA = ["prompts/*.md", "plugins/*/.claude-plugin/plugin.json", "plugins/marketplace.json",
-        "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/templates/*.tsx", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]
+        "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/*.json", "plugins/market/*/templates/*.tsx", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]
 
 README = """开拍 (Kaipai)
 

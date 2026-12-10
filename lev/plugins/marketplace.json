@@ -281,8 +281,8 @@
     },
     {
       "name": "remotion",
-      "version": "0.3.0",
-      "description": "Motion graphics with Remotion, rendered on this computer: opening titles, name straps, ending cards, 3D title text, 3D logos, 3D product showcases and 3D charts, or a custom animation the agent writes. Remotion is free for individuals and companies of up to 3 people.",
+      "version": "0.4.0",
+      "description": "Motion graphics with Remotion, rendered on this computer: opening titles, name straps, ending cards, tech titles, key points, data bars, compare cards, chapter cards, 3D title text, 3D logos, 3D product showcases and 3D charts, all in one theme per video (dark, tech, light, paper), or a custom animation the agent writes. Remotion is free for individuals and companies of up to 3 people.",
       "category": "video",
       "homepage": "https://www.remotion.dev",
       "mcpServers": {
@@ -358,11 +358,11 @@
           "i18n": {
             "en": {
               "name": "Motion graphics: Remotion",
-              "description": "Animated opening titles, name straps, ending cards, 3D title text, 3D logos, 3D product showcases and 3D charts in your cuts, rendered on this computer (3D is quick with a graphics card, slower on a server without one); the agent can also write a custom animation when no template fits. Needs Node.js; downloads about 330 MB (Remotion and the headless browser it renders with). Remotion License: free for individuals and companies of up to 3 people, larger companies need a company license (remotion.dev/license)."
+              "description": "Animated opening titles, name straps, ending cards, tech titles, key points, data bars, compare cards, chapter cards, 3D title text, 3D logos, 3D product showcases and 3D charts in your cuts, in one theme for the whole video (dark, tech, light or paper), rendered on this computer (3D is quick with a graphics card, slower on a server without one); the agent can also write a custom animation when no template fits. Needs Node.js; downloads about 330 MB (Remotion and the headless browser it renders with). Remotion License: free for individuals and companies of up to 3 people, larger companies need a company license (remotion.dev/license)."
             },
             "zh": {
               "name": "动效 Remotion",
-              "description": "在剪辑里加动态片头、姓名条、片尾、3D 立体字、3D Logo、3D 产品展示台和 3D 数据图，在这台电脑上渲染（3D 有显卡时快，没有显卡的服务器上会慢一些）；没有合适的模板时，智能体也能自己写一段动画。需要 Node.js；安装要下载约 330 MB（Remotion 和它用来渲染的无头浏览器）。Remotion 的许可：个人和 3 人以内的公司免费，更大的公司要买公司授权（remotion.dev/license）。"
+              "description": "在剪辑里加动态片头、姓名条、片尾、科技风标题、要点列表、数据柱状图、对比卡、转场卡、3D 立体字、3D Logo、3D 产品展示台和 3D 数据图，一条片子用同一套风格（深色、科技、浅色、暖纸），在这台电脑上渲染（3D 有显卡时快，没有显卡的服务器上会慢一些）；没有合适的模板时，智能体也能自己写一段动画。需要 Node.js；安装要下载约 330 MB（Remotion 和它用来渲染的无头浏览器）。Remotion 的许可：个人和 3 人以内的公司免费，更大的公司要买公司授权（remotion.dev/license）。"
             }
           }
         }

@@ -8,7 +8,7 @@ import { AbsoluteFill, cancelRender, continueRender, delayRender, interpolate, s
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { colour, Frame, str } from "./common";
+import { Frame, look, str } from "./common";
 import { Heading, headingLayout, pick, shade, Stage3D, usePicture, view } from "./common3d";
 
 const SLICES = 20; // a photo is stacked from this many slices to give it a little thickness
@@ -84,7 +84,8 @@ export default function Product3D(p: Frame & Record<string, unknown>) {
   const model = useModel(isModel ? modelUrl : null);
   const pic = usePicture(isModel ? null : imageUrl);
   const motion = pick(p.motion, ["spin", "sway", "still"], isModel ? "spin" : "sway");
-  const accent = colour(p.color, "") || "#FFC93C";
+  const t = look(p);
+  const accent = t.accent;
   const pedestal = pick(p.pedestal, ["round", "none"], "round") === "round";
   const title = str(p.title).trim();
   const subtitle = str(p.subtitle).trim();
@@ -178,7 +179,7 @@ export default function Product3D(p: Frame & Record<string, unknown>) {
           </group>
         </group>
       </Stage3D>
-      <Heading title={title} subtitle={subtitle} W={W} H={H} frame={frame} opacity={out} />
+      <Heading title={title} subtitle={subtitle} W={W} H={H} frame={frame} opacity={out} t={t} />
     </AbsoluteFill>
   );
 }

@@ -13,6 +13,9 @@
 //
 // Props that are image or 3D model files in the project's media/ ("media/logo.svg", "media/shoe.glb") reach the
 // component as data: URLs.
+// Every component gets the theme named in props.theme (themes.json next to this file; default its "default") as
+// __theme: {name, dark, bg, surface, ink, accent, font …}, so built-in, library and the agent's own templates share
+// one look.
 // A component whose source mentions __glyphs also gets the outlines of every character in its string props,
 // taken from a Chinese-capable font on this computer (for 3D text): __glyphs = {char: {d: SVG path, a: advance}}
 // in em units with y pointing up, __font = {name, missing: [chars the font has no glyph for]}.
@@ -152,6 +155,15 @@ registerRoot(Root);
   return outDir;
 }
 
+// the theme for props.theme: its tokens and its name
+function theme(name) {
+  const all = JSON.parse(fs.readFileSync(path.join(HERE, "themes.json"), "utf8"));
+  const want = typeof name === "string" && name.trim() ? name.trim().toLowerCase() : all.default;
+  const th = all.themes[want];
+  if (!th) throw new Error(`No theme "${name}"; the themes are ${Object.keys(all.themes).join(", ")}`);
+  return { name: want, ...th.tokens };
+}
+
 const IMAGE = /^media\/.+\.(svg|png|jpe?g|webp|gif|glb)$/i;
 const MIME = {
   svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif",
@@ -255,6 +267,7 @@ async function render(job) {
   const templateFile = /^[a-z0-9-]+$/.test(t) ? path.join(HERE, "templates", `${t}.tsx`) : path.resolve(t);
   if (!fs.existsSync(templateFile)) throw new Error(`No template ${t}`);
   const props = inlineImages(job.props || {});
+  const look = theme(job.props?.theme); // before bundling: a wrong name fails at once
   const wantsGlyphs = fs.readFileSync(templateFile, "utf8").includes("__glyphs");
   const serveUrl = await bundleFor(templateFile);
   fs.utimesSync(serveUrl, new Date(), new Date());
@@ -266,6 +279,7 @@ async function render(job) {
     __fps: job.fps || 30,
     __frames: Math.max(1, job.frames | 0),
     __transparent: !!job.transparent,
+    __theme: look,
   };
   const chromiumOptions = { gl: GL };
   const composition = await selectComposition({
