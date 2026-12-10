@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T13:34",
+    "date": "2026-12-10",
+    "zh": [
+      "网页配方一次能抓好几页了：内容分在好几个分类页、好几页里的网站，一个配方就能全抓下来。也可以让它每次从总页上找分类链接，网站以后新加的分类会自动带上。"
+    ],
+    "en": [
+      "A web recipe can now take several pages at once: for sites that spread their content over category pages or pages 2, 3…, one recipe gets it all. It can also find the category links on an index page every time, so categories the site adds later come along by themselves."
+    ]
+  },
+  {
     "id": "2026-12-10T12:58",
     "date": "2026-12-10",
     "zh": [

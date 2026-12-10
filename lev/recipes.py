@@ -2,16 +2,19 @@
 
 配方写给程序执行，由智能体和用户一起做（配方插件 lev/plugins/recipe/ 的工具）：智能体试着写规则、抓出几条给用户看，
 用户说对了才保存。规则是 CSS 选择器，不是代码，分享出去也安全。
-    ~/lev/recipes/<名字>/recipe.json    配方（lev.recipe@1）
+    ~/lev/recipes/<名字>/recipe.json    配方（lev.recipe@1；抓好几页的写成 @2，旧版本的开拍不改写它）
     ~/lev/recipes/<名字>/old/<时间>.json 改之前的版本
 规则：
     {"items": "每一条的选择器",
      "fields": {"字段名": "条目里的选择器" | "选择器@属性" | "" (条目自己的字) | "@属性" (条目自己的属性)},
      "section": "分类标题的选择器（可选）：每条记下它前面最近的一个分类标题"}
+要抓的页：pages（一组网址），加上 follow（{"from": 总页, "links": "链接的选择器"}，每次抓时从总页找出链接，
+网站新加的分类也会带上），最多 MAX_PAGES 页。抓好几页时每条多一个 page 字段（来自哪一页）。
 抓一次：取网页 → 按规则找出每一条 → 每条一个 {字段: 文字}。保存时记下当时的条数和各字段有值的比例（expect）
 和前几条（sample，用户验收过的样子）；以后照着抓时比一比，差得多（网站改版了）就报「可能失效了」。
 """
 
+import asyncio
 import json
 import os
 import re
@@ -26,11 +29,13 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 from .projects import LEV_HOME
 
 FORMAT = "lev.recipe@1"
-FORMAT_VERSION = 1  # 能读、能改的最高版本；更新的版本写的配方不改写
+FORMAT_VERSION = 2  # 能读、能改的最高版本；更新的版本写的配方不改写。@2 = 抓好几页（pages / follow）
 RECIPES_DIR = LEV_HOME / "recipes"
 PAGE_MAX = 8 * 1024 * 1024
 MAX_ITEMS = 5000
 SAMPLE = 5
+MAX_PAGES = 60
+AT_ONCE = 4  # pages fetched at the same time (be gentle with the site)
 BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 
 
@@ -225,6 +230,84 @@ def extract(html: str, rules: dict, base: str) -> list[dict]:
     return out
 
 
+def check_follow(follow) -> dict | None:
+    if not follow:
+        return None
+    if isinstance(follow, str):
+        try:
+            follow = json.loads(follow)
+        except ValueError:
+            raise RecipeError('follow must be {"from": "index page", "links": "CSS selector of the links"}.') from None
+    if not isinstance(follow, dict) or not follow.get("from") or not follow.get("links"):
+        raise RecipeError('follow must be {"from": "index page", "links": "CSS selector of the links"}.')
+    return {"from": str(follow["from"]).strip(), "links": str(follow["links"]).strip()}
+
+
+async def discover(follow: dict) -> list[str]:
+    """总页上的链接（去重，按页面上的顺序）。"""
+    html, final = await fetch(follow["from"])
+    soup = BeautifulSoup(html, "html.parser")
+    sel, _, attr = follow["links"].partition("@")
+    try:
+        nodes = soup.select(sel.strip())
+    except Exception as e:  # noqa: BLE001
+        raise RecipeError(f"Bad selector in follow.links: {e}") from None
+    out = []
+    for n in nodes:
+        href = n.get((attr or "href").strip())
+        if href:
+            u = urljoin(final, str(href)).split("#")[0]
+            if urlparse(u).scheme in ("http", "https") and u not in out:
+                out.append(u)
+    return out
+
+
+def _pages(pages) -> list[str]:
+    if isinstance(pages, str):
+        pages = [pages]
+    out = []
+    for u in pages or []:
+        u = str(u or "").strip()
+        if u and u not in out:
+            out.append(u)
+    return out
+
+
+async def collect(pages, rules: dict, follow: dict | None = None) -> dict:
+    """抓一组页（加上 follow 找到的）：{"rows", "pages": {网址: 条数}, "errors": {网址: 原因}, "found": [follow 找到的]}。
+    抓好几页时每条带上 page。"""
+    rules = check_rules(rules)
+    urls, found = _pages(pages), []
+    if follow:
+        found = await discover(follow)
+        urls += [u for u in found if u not in urls]
+    if not urls:
+        raise RecipeError("No page to take things from: give urls (or follow).")
+    if len(urls) > MAX_PAGES:
+        raise RecipeError(f"{len(urls)} pages: at most {MAX_PAGES} at a time.")
+    gate = asyncio.Semaphore(AT_ONCE)
+
+    async def one(u: str):
+        async with gate:
+            try:
+                html, final = await fetch(u)
+                return u, extract(html, rules, final), None
+            except RecipeError as e:
+                return u, [], str(e)
+
+    done = await asyncio.gather(*(one(u) for u in urls))
+    rows, counts, errors = [], {}, {}
+    for u, got, err in done:
+        counts[u] = len(got)
+        if err:
+            errors[u] = err
+        for r in got:
+            rows.append({**r, "page": u} if len(urls) > 1 else r)
+    if errors and len(errors) == len(urls):
+        raise RecipeError("; ".join(f"{u}: {e}" for u, e in errors.items())[:1000])
+    return {"rows": rows, "pages": counts, "errors": errors, "found": found}
+
+
 def stats(rows: list[dict]) -> dict:
     """条数，和每个字段有值的比例。"""
     keys = list(rows[0].keys()) if rows else []
@@ -232,15 +315,18 @@ def stats(rows: list[dict]) -> dict:
             "filled": {k: round(sum(1 for r in rows if r.get(k)) / len(rows), 2) for k in keys} if rows else {}}
 
 
-def problems(now: dict, expect: dict) -> list[str]:
-    """和保存时比，差得多的地方（网站可能改版了）。"""
-    out = []
+def problems(now: dict, expect: dict, pages: dict | None = None, errors: dict | None = None) -> list[str]:
+    """和保存时比，差得多的地方（网站可能改版了）。pages / errors：这次每页的条数、打不开的页。"""
+    out = [f"{u}: {e}" for u, e in (errors or {}).items()]
+    out += [f"{u}: nothing found on this page" for u, n in (pages or {}).items() if not n and u not in (errors or {})]
     n, was = now.get("count", 0), (expect or {}).get("count", 0)
-    if n == 0:
+    if n == 0 and not pages:
         out.append("nothing found")
     elif was and n < was * 0.5:
         out.append(f"only {n} items (it found {was} when saved)")
     for k, f in ((expect or {}).get("filled") or {}).items():
+        if k == "page":
+            continue
         g = (now.get("filled") or {}).get(k, 0)
         if n and f >= 0.5 and g < f - 0.4:
             out.append(f"field {k!r} is filled in {g:.0%} of the items ({f:.0%} when saved)")
@@ -287,10 +373,15 @@ def list_all() -> list[dict]:
     return out
 
 
-def save(name: str, about: str, url: str, rules: dict, rows: list[dict], project: str | None = None) -> dict:
-    """新建，或者替换同名的配方（旧的放进 old/<时间>.json）。rows：刚按 rules 从 url 抓到的，记下样子。"""
+def save(name: str, about: str, pages, rules: dict, rows: list[dict], project: str | None = None,
+         follow: dict | None = None) -> dict:
+    """新建，或者替换同名的配方（旧的放进 old/<时间>.json）。rows：刚按 rules 从这些页抓到的，记下样子。"""
     n = _clean_name(name)
     rules = check_rules(rules)
+    pages = _pages(pages)
+    follow = check_follow(follow)
+    if not pages and not follow:
+        raise RecipeError("Give the page(s) it takes things from.")
     if not rows:
         raise RecipeError("These rules find nothing on that page: fix them (recipe_try) before saving.")
     d = RECIPES_DIR / n
@@ -301,18 +392,31 @@ def save(name: str, about: str, url: str, rules: dict, rows: list[dict], project
         keep = d / "old" / (datetime.now().strftime("%Y%m%d-%H%M%S") + ".json")
         keep.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(d / "recipe.json", keep)
-    r = {"format": FORMAT, "name": n, "about": str(about or "").strip()[:500], "url": url, "rules": rules,
-         "expect": stats(rows), "sample": rows[:SAMPLE],
+    many = len(pages) > 1 or bool(follow)
+    r = {"format": "lev.recipe@2" if many else FORMAT, "name": n, "about": str(about or "").strip()[:500],
+         "url": (pages or [follow["from"]])[0], "rules": rules, "expect": stats(rows), "sample": rows[:SAMPLE],
          "created": (old or {}).get("created") or _now(), "updated": _now()}
+    if many:
+        r["pages"] = pages
+        if follow:
+            r["follow"] = follow
     if project or (old or {}).get("from_project"):
         r["from_project"] = project or old["from_project"]
     _write(d / "recipe.json", r)
     return r
 
 
+def pages_of(r: dict) -> tuple[list[str], dict | None]:
+    """配方要抓的页和 follow（@1 的只有 url 一页）。"""
+    return (_pages(r.get("pages")) or ([] if r.get("follow") else _pages(r.get("url")))), r.get("follow")
+
+
 def describe(r: dict) -> str:
     e = r.get("expect") or {}
-    return (f"{r['name']}: {r.get('about') or ''} · {r.get('url')} · {e.get('count', '?')} items when saved · "
+    pages, follow = pages_of(r)
+    where = (f"{len(pages)} pages" if len(pages) > 1 else (pages[0] if pages else "")) + \
+        (f" + the links on {follow['from']}" if follow else "")
+    return (f"{r['name']}: {r.get('about') or ''} · {where} · {e.get('count', '?')} items when saved · "
             f"fields: {', '.join((r.get('rules') or {}).get('fields', {}).keys())}"
             + (" + section" if (r.get("rules") or {}).get("section") else ""))
 
@@ -328,9 +432,9 @@ def write_results(rows: list[dict], folder: Path, stem: str, url: str) -> tuple[
         if row.get("section") and row["section"] != section:
             section = row["section"]
             lines += [f"## {section}", ""]
-        lines.append(f"### {i}")
+        lines.append(f"### {i}" + (f" · {row['page']}" if row.get("page") else ""))
         for k, v in row.items():
-            if k != "section" and v:
+            if k not in ("section", "page") and v:
                 lines.append(f"- **{k}**: {v}" if "\n" not in v else f"- **{k}**:\n\n{v}\n")
         lines.append("")
     m.write_text("\n".join(lines), encoding="utf-8")
