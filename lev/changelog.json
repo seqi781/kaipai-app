@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T23:20",
+    "date": "2026-12-10",
+    "zh": [
+      "用阿里云百炼等其他模型时：拆爆款看镜头、整理素材看画面、给项目起名这些小调用不再加载 LiteLLM，用到它们的插件少占 250 多 MB 内存，第一次调用快几秒。"
+    ],
+    "en": [
+      "With other models (Alibaba Cloud Bailian and the like): the small side calls (a breakdown looking at its shots, indexing looking at footage, naming a project) no longer load LiteLLM, so the plugins that make them keep over 250 MB less memory and the first call is a few seconds faster."
+    ]
+  },
+  {
     "id": "2026-12-10T22:21",
     "date": "2026-12-10",
     "zh": [

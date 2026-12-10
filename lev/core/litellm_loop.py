@@ -108,6 +108,31 @@ STAND_IN_PRICE = (3e-6, 15e-6)  # $/token in, out: for the spending limit when t
 LITELLM_PREFIX = {"bailian": "dashscope", "deepseek": "deepseek", "openrouter": "openrouter", "openai": ""}
 
 
+_PRICES: dict | None = None
+
+
+def _price_list() -> dict:
+    """LiteLLM's price list. Where LiteLLM isn't loaded (a plugin making a side call), read the copy it ships
+    instead of loading it: loading it keeps ~300 MB for the life of the process and fetches the latest list."""
+    if "litellm" in sys.modules:
+        return getattr(sys.modules["litellm"], "model_cost", None) or {}
+    global _PRICES
+    if _PRICES is None:
+        _PRICES = {}
+        try:
+            import importlib.util
+
+            spec = importlib.util.find_spec("litellm")  # finds the package without running it
+            for folder in (spec.submodule_search_locations or []) if spec else []:
+                f = Path(folder) / "model_prices_and_context_window_backup.json"
+                if f.is_file():
+                    _PRICES = json.loads(f.read_text(encoding="utf-8"))
+                    break
+        except (ImportError, OSError, ValueError):
+            pass
+    return _PRICES
+
+
 def price(cfg: dict) -> tuple[float, float] | None:
     """The model's price in $ per token (in, out): the model's "price" in llm.json ([in, out] $ per million
     tokens), else LiteLLM's price list; None when unknown (e.g. flat-rate plans)."""
@@ -115,11 +140,10 @@ def price(cfg: dict) -> tuple[float, float] | None:
     if isinstance(given, (list, tuple)) and len(given) == 2:
         return float(given[0]) / 1e6, float(given[1]) / 1e6
     try:
-        import litellm
-
+        prices = _price_list()
         prefix = LITELLM_PREFIX.get(cfg.get("provider", ""), "")
         for key in ([f"{prefix}/{cfg['model']}"] if prefix else []) + [cfg["model"]]:
-            info = litellm.model_cost.get(key) or {}
+            info = prices.get(key) or {}
             if info.get("input_cost_per_token") is not None and info.get("output_cost_per_token") is not None:
                 return info["input_cost_per_token"], info["output_cost_per_token"]
     except Exception:  # noqa: BLE001
@@ -767,21 +791,33 @@ class LiteLLMAgent:
 # ---------- one-shot side tasks (naming a project, describing media) on the user's own provider ----------
 
 async def _json_call(cfg: dict, system: str, content, tries: int = 2) -> tuple[dict, float | None]:
-    """One tool-less call that must answer with a JSON object; asks once more if it doesn't parse."""
-    import logging
+    """One tool-less call that must answer with a JSON object; asks once more if it doesn't parse.
+    A plain request to the provider's OpenAI-compatible endpoint (what "test connection" uses), not LiteLLM:
+    these calls also run inside plugins (a breakdown describing its shots), where loading LiteLLM would keep
+    ~300 MB for as long as the plugin runs."""
+    from types import SimpleNamespace
 
-    import litellm
+    from .providers import ProviderError, _request
 
-    litellm.suppress_debug_info = True
-    logging.getLogger("LiteLLM").setLevel(logging.ERROR)  # media indexing runs one event loop per file: no warnings
+    p = {**cfg, "base_url": cfg.get("base_url") or "https://api.openai.com/v1"}
     messages = [{"role": "system", "content": system}, {"role": "user", "content": content}]
     last, cost = "", None
     for _ in range(tries):
-        r = await litellm.acompletion(model="openai/" + cfg["model"], api_base=cfg["base_url"] or None,
-                                      api_key=cfg["api_key"] or None, messages=messages, timeout=180)
-        c = cost_of(cfg, getattr(r, "usage", None))
+        for wait in (3, 10, None):  # busy (429) or a server error (5xx): try twice more, a bit later
+            try:
+                r = await asyncio.to_thread(_request, p, "/chat/completions",
+                                            {"model": cfg["model"], "messages": messages}, 180)
+                break
+            except ProviderError as e:
+                if wait is None or not re.match(r"(429|5\d\d):", str(e)):
+                    raise
+                await asyncio.sleep(wait)
+        usage = r.get("usage")
+        c = cost_of(cfg, SimpleNamespace(**usage) if isinstance(usage, dict) else None)
         cost = None if c is None else (cost or 0.0) + c
-        last = r.choices[0].message.content or ""
+        last = (((r.get("choices") or [{}])[0] or {}).get("message") or {}).get("content") or ""
+        if isinstance(last, list):  # an answer in parts
+            last = "".join(x.get("text", "") for x in last if isinstance(x, dict))
         m = re.search(r"\{.*\}", last, re.S)
         if m:
             try:
