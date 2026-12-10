@@ -29,6 +29,7 @@ BASE = os.environ.get("USEHOOO_BASE_URL", "https://api.usehooo.com/v1").rstrip("
 RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "9:21", "2:1", "1:2"]
 TTS_MAX = 600  # characters per speech request
 VIDEO_BATCH = 12  # clips per ai_videos call
+IMAGE_BATCH = 12  # images per ai_images call
 VIDEO_AT_ONCE = 8  # clips generating at the same time (the account's limit; more gets 429 too_many_tasks: wait)
 API_AT_ONCE = 3  # requests with the key in flight at the same time (the docs' limit per key)
 _api_slots: asyncio.Semaphore | None = None
@@ -211,26 +212,77 @@ async def ai_image(
     reference_images: up to 10 project files (media/...) or https links, for keeping a person, product or
     style consistent. name: a short file name without extension. model: "muse-image" (about 2K, 13 aspect
     ratios) or "codex-image" (¥0.10, only 1:1, 3:2, 2:3; better at text in images).
-    Returns the saved path and the cost. Never put real people into fake news-like scenes."""
-    body: dict[str, Any] = {"model": model, "prompt": prompt, "async": True}
+    Returns the saved path and the cost. Never put real people into fake news-like scenes.
+    Several images (a set of starting frames): ai_images makes them at the same time."""
+    body = _image_body(prompt, aspect_ratio, reference_images, model)
+    async with httpx.AsyncClient() as c:
+        return _out(await _image(c, body, name))
+
+
+def _image_body(prompt: Any, aspect_ratio: Any = "9:16", reference_images: Any = None, model: Any = "muse-image") -> dict:
+    """One image's request, checked before anything is generated (or paid for)."""
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ToolError("Each image needs a prompt.")
+    body: dict[str, Any] = {"model": model or "muse-image", "prompt": prompt, "async": True}
     if r := _ratio(aspect_ratio):
         body["aspect_ratio"] = r
     if reference_images:
-        if len(reference_images) > 10:
-            raise ToolError("At most 10 reference images.")
-        body["images"] = [_image_ref(x) for x in reference_images]
+        if not isinstance(reference_images, list) or len(reference_images) > 10:
+            raise ToolError("reference_images: a list of at most 10.")
+        body["images"] = [_image_ref(str(x)) for x in reference_images]
+    return body
+
+
+async def _image(c: httpx.AsyncClient, body: dict, name: str | None, taken: set | None = None) -> dict:
+    r = await _post(c, "/images/generations", body)
+    if r.status_code not in (200, 202):
+        raise _error(r)
+    task = r.json()
+    if task.get("status") != "completed" or not task.get("data"):
+        task = await _poll(c, f"{BASE}/images/tasks/{task['id']}", 10 * 60)
+    url = (task.get("data") or [{}])[0].get("url") or task.get("url")
+    ext = Path(url.split("?")[0]).suffix.lstrip(".") or "png"
+    dest = _name(name, "image", ext, taken)
+    await _download(c, url, dest)
+    return {"path": str(dest.relative_to(Path.cwd())), "model": task.get("model"), "cost": _cost(task)}
+
+
+@mcp.tool(structured_output=False)
+async def ai_images(images: list[dict[str, Any]]) -> str:
+    """Generate several AI images at the same time and save them into media/: up to 12 per call, so a set (the
+    starting frames of a video's clips, covers to choose from) takes about as long as its slowest image instead
+    of a minute each, one after another. images: a list of {"prompt", "aspect_ratio" (default "9:16"),
+    "reference_images", "name", "model"}, each the same as in ai_image (¥0.03 per image with muse-image). Every
+    image gets its own result (path, cost, or its error); one failing doesn't stop the others. An image that
+    needs another as its reference (a product shot made first, then the scenes with it) has to exist first:
+    make that one with ai_image, then the rest here."""
+    if not images:
+        raise ToolError("No images.")
+    if len(images) > IMAGE_BATCH:
+        raise ToolError(f"At most {IMAGE_BATCH} images per call; send the rest in another call.")
+    todo = []
+    for i, x in enumerate(images, 1):
+        if not isinstance(x, dict):
+            raise ToolError(f"Image {i} must be an object with a prompt.")
+        try:
+            todo.append((_image_body(x.get("prompt"), x.get("aspect_ratio", "9:16"), x.get("reference_images"),
+                                     x.get("model", "muse-image")), x.get("name") if isinstance(x.get("name"), str) else None))
+        except ToolError as e:
+            raise ToolError(f"Image {i}: {e}") from None
+    taken: set = set()
+
+    async def one(c: httpx.AsyncClient, i: int, body: dict, name: str | None) -> dict:
+        try:
+            return {"image": i, **await _image(c, body, name, taken)}
+        except Exception as e:  # noqa: BLE001  one image's trouble mustn't lose the others
+            return {"image": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
+
     async with httpx.AsyncClient() as c:
-        r = await _post(c, "/images/generations", body)
-        if r.status_code not in (200, 202):
-            raise _error(r)
-        task = r.json()
-        if task.get("status") != "completed" or not task.get("data"):
-            task = await _poll(c, f"{BASE}/images/tasks/{task['id']}", 10 * 60)
-        url = (task.get("data") or [{}])[0].get("url") or task.get("url")
-        ext = Path(url.split("?")[0]).suffix.lstrip(".") or "png"
-        dest = _name(name, "image", ext)
-        await _download(c, url, dest)
-    return _out({"path": str(dest.relative_to(Path.cwd())), "model": task.get("model"), "cost": _cost(task)})
+        results = await asyncio.gather(*(one(c, i, body, name) for i, (body, name) in enumerate(todo, 1)))
+    total = sum(float(r["cost"].lstrip("¥")) for r in results if r.get("cost"))
+    made = sum(1 for r in results if "path" in r)
+    return _out({"made": made, "failed": len(results) - made, "cost": f"¥{total:.2f}" if total else None,
+                 "images": results})
 
 
 def _sound(p: Path) -> bool | None:

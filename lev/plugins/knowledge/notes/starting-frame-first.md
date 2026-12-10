@@ -42,7 +42,7 @@ sources: [masonmosen/muse-video-prompt-skill, wuwangzhang1216/DirectorSKILL, Emi
 - 首帧里表情已经到位，视频没有变化的余地。
 
 ## 在开拍里
-- 首帧：`ai_image(prompt, aspect_ratio: "9:16", reference_images: [...], name: "s03-frame")`。
+- 首帧：`ai_image(prompt, aspect_ratio: "9:16", reference_images: [...], name: "s03-frame")`。一组首帧用 `ai_images` 一次发出去（最多 12 张，同时生成）；要当参考图的那张（比如产品主图）先单独做好。
 - 视频：`ai_videos` 的每一条 `{"prompt", "duration", "aspect_ratio", "images": ["media/s03-frame.png", ...], "name"}`。`images` 最多 4 张，第一张永远是首帧，其余是人物、场景、风格的参考。
 - 截尾帧用 Bash：`ffmpeg -v error -sseof -0.3 -i media/s03.mp4 -update 1 media/s03-last.png`。视频文件不能直接放进 `images`。
 - 整个流程见 [[ai-generation-pipeline]]，花费估算见 [[budget-and-cost]]，Muse 对首帧的反应见 [[model-notes-muse]]。
@@ -84,7 +84,7 @@ When one action runs across two clips, you can grab the last frame of the first 
 - A frame where the expression has already arrived, leaving the clip nothing to change.
 
 ## In 开拍
-- Frame: `ai_image(prompt, aspect_ratio: "9:16", reference_images: [...], name: "s03-frame")`.
+- Frame: `ai_image(prompt, aspect_ratio: "9:16", reference_images: [...], name: "s03-frame")`. A set of frames goes to `ai_images` in one call (up to 12, made at the same time); make the one the others use as a reference (the product master, say) first on its own.
 - Clips: in `ai_videos`, each `{"prompt", "duration", "aspect_ratio", "images": ["media/s03-frame.png", ...], "name"}`. Up to 4 `images`; the first is always the starting frame, the rest are references for people, place and style.
 - Grab a last frame with Bash: `ffmpeg -v error -sseof -0.3 -i media/s03.mp4 -update 1 media/s03-last.png`. Video files can't go into `images` directly.
 - The whole pipeline is in [[ai-generation-pipeline]], cost estimates in [[budget-and-cost]], and how Muse treats starting frames in [[model-notes-muse]].

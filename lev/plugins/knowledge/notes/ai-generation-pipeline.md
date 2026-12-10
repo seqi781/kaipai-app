@@ -31,7 +31,7 @@ sources: [wuwangzhang1216/DirectorSKILL, Emily2040/seedance-2.0, OpenMontageInc/
 - 拍出来并采用了的状态（衣服湿了、杯子换了手）优先于计划，后面的镜头跟着它写（见 [[character-consistency]]）。
 
 ## 在开拍里
-- 首帧：`ai_image(prompt, aspect_ratio, reference_images, name)`，`muse-image` ¥0.03 一张。
+- 首帧：`ai_image(prompt, aspect_ratio, reference_images, name)`，`muse-image` ¥0.03 一张；一组首帧用 `ai_images` 一次做完（最多 12 张，同时生成，不用一张一张等）。
 - 片段：`ai_videos(clips)` 一次最多 12 条、同时生成 8 条，一条失败不影响别的；单条用 `ai_video(prompt, duration 2~10, aspect_ratio, images)`，`images` 第一张是首帧（画幅相同），其余是参考。720p、24 帧，¥0.05/秒，每条 1~3 分钟。
 - 动手前先 `ai_balance`，把预计花费告诉用户（见 [[budget-and-cost]]）。
 - 返回 `"sound": false` 的片段没有声音：要声音就重出或配音效。
@@ -65,7 +65,7 @@ Scoring difficulty is described in [[pre-production]]. Plan a 20-shot medium-dif
 - A state that was shot and accepted (wet clothes, the cup in the other hand) overrides the plan; write the following shots to match it (see [[character-consistency]]).
 
 ## In 开拍
-- Starting frames: `ai_image(prompt, aspect_ratio, reference_images, name)`, `muse-image` ¥0.03 each.
+- Starting frames: `ai_image(prompt, aspect_ratio, reference_images, name)`, `muse-image` ¥0.03 each; a set goes to `ai_images` in one call (up to 12, made at the same time instead of one by one).
 - Clips: `ai_videos(clips)` takes up to 12 per call and generates 8 at a time; one failure doesn't stop the others. A single clip is `ai_video(prompt, duration 2–10, aspect_ratio, images)`, where the first image is the starting frame (same aspect ratio) and the rest are references. 720p, 24 fps, ¥0.05 per second, 1–3 minutes each.
 - Check `ai_balance` first and tell the user the estimated cost (see [[budget-and-cost]]).
 - A clip that returns `"sound": false` has no audio: regenerate it or add effects if it needs sound.
