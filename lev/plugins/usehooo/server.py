@@ -30,7 +30,7 @@ RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9
 TTS_MAX = 600  # characters per speech request
 VIDEO_BATCH = 12  # clips per ai_videos call
 IMAGE_BATCH = 12  # images per ai_images call
-VIDEO_AT_ONCE = 8  # clips generating at the same time (the account's limit; more gets 429 too_many_tasks: wait)
+AT_ONCE = 8  # images or clips of one batch generating at the same time (the account's limit; past it: 429, wait)
 API_AT_ONCE = 3  # requests with the key in flight at the same time (the docs' limit per key)
 _api_slots: asyncio.Semaphore | None = None
 
@@ -217,7 +217,7 @@ async def ai_image(
     A product whose packaging carries words (a brand name on a can): muse-image keeps pictures free of text of its
     own accord and may refuse (upstream_rejected, not charged) a prompt that asks for printed words; say they are
     already on the reference's packaging and stay unchanged ("keep the words printed on the reference can exactly
-    as they are"), which went through when spelling the words out was refused."""
+    as they are"), which usually goes through; it can still be refused now and then: try once more."""
     body = _image_body(prompt, aspect_ratio, reference_images, model)
     async with httpx.AsyncClient() as c:
         return _out(await _image(c, body, name))
@@ -238,9 +238,16 @@ def _image_body(prompt: Any, aspect_ratio: Any = "9:16", reference_images: Any =
 
 
 async def _image(c: httpx.AsyncClient, body: dict, name: str | None, taken: set | None = None) -> dict:
-    r = await _post(c, "/images/generations", body)
-    if r.status_code not in (200, 202):
-        raise _error(r)
+    """Generate one image and save it into media/. While usehooo's queue or the account is full (429
+    capacity_full / too_many_tasks: other images of a batch, other agents), it waits its turn (up to 10 min)."""
+    start = time.monotonic()
+    while True:
+        r = await _post(c, "/images/generations", body)
+        if r.status_code in (200, 202):
+            break
+        if r.status_code != 429 or time.monotonic() - start > 10 * 60:
+            raise _error(r)
+        await asyncio.sleep(_retry_after(r, 15))
     task = r.json()
     if task.get("status") != "completed" or not task.get("data"):
         task = await _poll(c, f"{BASE}/images/tasks/{task['id']}", 10 * 60)
@@ -253,9 +260,9 @@ async def _image(c: httpx.AsyncClient, body: dict, name: str | None, taken: set 
 
 @mcp.tool(structured_output=False)
 async def ai_images(images: list[dict[str, Any]]) -> str:
-    """Generate several AI images at the same time and save them into media/: up to 12 per call, so a set (the
-    starting frames of a video's clips, covers to choose from) takes about as long as its slowest image instead
-    of a minute each, one after another. images: a list of {"prompt", "aspect_ratio" (default "9:16"),
+    """Generate several AI images at the same time and save them into media/: up to 12 per call (8 generating at
+    once; past the account's limit an image waits its turn), so a set (the starting frames of a video's clips,
+    covers to choose from) takes about as long as its slowest images instead of a minute each, one after another. images: a list of {"prompt", "aspect_ratio" (default "9:16"),
     "reference_images", "name", "model"}, each the same as in ai_image (¥0.03 per image with muse-image). Every
     image gets its own result (path, cost, or its error); one failing doesn't stop the others. An image that
     needs another as its reference (a product shot made first, then the scenes with it) has to exist first:
@@ -275,11 +282,14 @@ async def ai_images(images: list[dict[str, Any]]) -> str:
             raise ToolError(f"Image {i}: {e}") from None
     taken: set = set()
 
+    slots = asyncio.Semaphore(AT_ONCE)
+
     async def one(c: httpx.AsyncClient, i: int, body: dict, name: str | None) -> dict:
-        try:
-            return {"image": i, **await _image(c, body, name, taken)}
-        except Exception as e:  # noqa: BLE001  one image's trouble mustn't lose the others
-            return {"image": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
+        async with slots:
+            try:
+                return {"image": i, **await _image(c, body, name, taken)}
+            except Exception as e:  # noqa: BLE001  one image's trouble mustn't lose the others
+                return {"image": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
 
     async with httpx.AsyncClient() as c:
         results = await asyncio.gather(*(one(c, i, body, name) for i, (body, name) in enumerate(todo, 1)))
@@ -401,7 +411,7 @@ async def ai_videos(clips: list[dict[str, Any]]) -> str:
                               x.get("images"), x.get("name"), x.get("model", "muse-video")))
         except ToolError as e:
             raise ToolError(f"Clip {i}: {e}") from None
-    slots = asyncio.Semaphore(VIDEO_AT_ONCE)
+    slots = asyncio.Semaphore(AT_ONCE)
     taken: set = set()
 
     async def one(c: httpx.AsyncClient, i: int, clip: dict) -> dict:

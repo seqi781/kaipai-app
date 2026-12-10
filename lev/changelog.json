@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T19:55",
+    "date": "2026-12-10",
+    "zh": [
+      "一次生成一组 AI 图时，生成服务排满了，有的图会直接失败（一组 11 张丢了 5 张）。现在会等空位再做，一组最多同时做 8 张，不会再因为排队丢图。"
+    ],
+    "en": [
+      "When a set of AI images met a full generation queue, some images simply failed (5 of a set of 11). They now wait for a free slot, with at most 8 of a set generating at once, so a busy queue no longer loses images."
+    ]
+  },
+  {
     "id": "2026-12-10T18:23",
     "date": "2026-12-10",
     "zh": [
