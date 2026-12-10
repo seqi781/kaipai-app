@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-10T15:52",
+    "date": "2026-12-10",
+    "zh": [
+      "智能体派出去的后台任务做完了，会自己回来告诉它：智能体正在干活，就在手头这一步做完后告诉它；空着，就自动开一轮，让它去看做出了什么，接着做、再告诉你。不用再守着等，也不用你回来问。",
+      "这个项目派的任务全部结束了才说一次，中途有失败的马上说。当时没人开着这个项目的话，下次打开时再说。"
+    ],
+    "en": [
+      "Background tasks the agent hands out now report back to it when they end: if it is working, it hears after its current step; if it is idle, a turn starts by itself, so it looks at what they made, carries on and tells you. No more waiting on them, and no need to come back and ask.",
+      "It is told once, when all the tasks from that project have ended, or right away when one fails. If nobody has the project open then, it hears when the project is next opened."
+    ]
+  },
+  {
     "id": "2026-12-10T15:32",
     "date": "2026-12-10",
     "zh": [

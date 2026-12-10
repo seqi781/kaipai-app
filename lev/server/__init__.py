@@ -143,6 +143,8 @@ class Connection:
         {type:"approval_request", id, tool, summary, detail, reason}
         {type:"approval_closed", id}    the request was cancelled (turn stopped / reset)
         {type:"turn_start"} / {type:"turn_end"}
+              a turn 开拍 starts by itself (background tasks this project started have ended: tasks.take) begins
+              with an event note (text: its message to the agent); one said mid-turn comes as an event note too
         {type:"indexing", done, total}  new media being looked at before the agent starts (turn start)
         {type:"status", core, model, mode, context_pct, cost_usd, lang, workdir}
         {type:"project", id, name, category, path, ...}   current project (on connect, after switching,
@@ -168,6 +170,8 @@ class Connection:
         self.send_lock = asyncio.Lock()
         self.closed = False
         self.namer = AutoNamer()  # names + categorizes a new project from the first request
+        self.lock = asyncio.Lock()  # one handle() at a time: the page's messages and the task watcher's
+        self.noted: list[dict] = []  # ended tasks said to the agent mid-turn, not passed on yet (tasks.take)
 
     async def send(self, msg: dict) -> None:
         if self.closed:
@@ -236,11 +240,14 @@ class Connection:
 
     # ---- turns ----
 
-    async def run_turn(self, text: str) -> None:
+    async def run_turn(self, text: str, note: bool = False) -> None:
+        """note: 开拍 starts this turn itself; text is its message (background tasks ended), not the user's."""
         self.wrapping = False
         await self.send({"type": "turn_start"})
+        if note:
+            await self.send({"type": "event", "kind": "note", "text": text, "data": {}})
         calls: dict[str, tuple[str, dict]] = {}
-        turn = self.record.turn(text)  # .lev/sessions/ (lev/sessions.py)
+        turn = self.record.turn(text, note)  # .lev/sessions/ (lev/sessions.py)
         try:
             # keep .lev/index/ up to date (new media get looked at first); the page shows the progress
             loop = asyncio.get_running_loop()
@@ -269,6 +276,8 @@ class Connection:
                         msg["result"] = format_result(name, ev.text) if ev.text else []
                 elif ev.kind == "done" and ev.data.get("cost_usd") is not None:
                     self.cost += ev.data["cost_usd"]
+                elif ev.kind == "note":
+                    self.noted = []  # the ended tasks reached the agent
                 await self.send(msg)
         except asyncio.CancelledError:
             turn.finish(stopped=True)
@@ -280,6 +289,9 @@ class Connection:
         finally:
             self.in_agent = False
             self.wrapping = True
+            if self.noted:  # the turn ended before they were passed on: told in a turn of their own instead
+                tasks.untake(self.noted)
+                self.noted = []
             turn.finish()
             self.deny_all()
             await self.send({"type": "turn_end"})
@@ -289,6 +301,35 @@ class Connection:
             self.project = info
             await self.send({"type": "project", **info})
         await self.send_status()
+
+    async def watch_tasks(self) -> None:
+        """Every few seconds: have background tasks started from this project ended? Then tell the agent."""
+        while not self.closed:
+            await asyncio.sleep(tasks.TELL_EVERY)
+            try:
+                async with self.lock:
+                    await self.tell_tasks()
+            except Exception:  # noqa: BLE001 — a failed check must never break the conversation
+                pass
+
+    async def tell_tasks(self) -> None:
+        """Ended tasks this project started (tasks.take): mid-turn they're said to the agent (after its current
+        step), otherwise a turn starts for them, so it looks at what they made and tells the user."""
+        if not self.agent or self.closed or self.noted:
+            return
+        if self.turn and not self.turn.done() and (not self.in_agent or self.wrapping):
+            return  # the agent isn't on this turn yet, or it's just ending: next time
+        recs, left = await asyncio.to_thread(tasks.take, self.project["id"])
+        if not recs:
+            return
+        text = tasks.notice(recs, left, self.lang)
+        if not (self.turn and not self.turn.done()):
+            self.turn = asyncio.create_task(self.run_turn(text, note=True))
+        elif self.in_agent and not self.wrapping and self.agent:
+            self.noted = recs
+            self.agent.say(text, note=True)
+        else:  # the turn changed while they were being looked up
+            tasks.untake(recs)
 
     async def cancel_turn(self) -> None:
         """Stop a running turn (used by reset / language switch)."""
@@ -391,6 +432,7 @@ class Connection:
             await self.send_status()
 
     async def serve(self) -> None:
+        watcher = None
         try:
             await self.send({"type": "project", **self.project})  # first: the page needs it right away
             try:
@@ -398,6 +440,7 @@ class Connection:
             except Exception as e:
                 await self.send({"type": "error", "text": f"Agent failed to start: {e}"})
             await self.send_status()
+            watcher = asyncio.create_task(self.watch_tasks())
             while not self.closed:  # a failed send means the page is gone
                 raw = await self.ws.receive_text()
                 try:
@@ -405,13 +448,16 @@ class Connection:
                 except ValueError:
                     continue
                 try:
-                    await self.handle(msg)
+                    async with self.lock:
+                        await self.handle(msg)
                 except Exception as e:
                     await self.send({"type": "error", "text": f"{type(e).__name__}: {e}"})
         except (WebSocketDisconnect, WebSocketGone):
             pass
         finally:
             self.closed = True
+            if watcher:
+                watcher.cancel()
             self.deny_all()
             if self.turn and not self.turn.done():
                 self.turn.cancel()

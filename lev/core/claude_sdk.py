@@ -27,7 +27,7 @@ from claude_agent_sdk import (
     query,
 )
 
-from . import AskFn, Event, background_denied, background_job, confirm_reason, steer_note
+from . import AskFn, Event, background_denied, background_job, confirm_reason, handover
 from .. import machine
 from ..plugins import confirm_tools, load_plugins
 
@@ -84,14 +84,14 @@ class ClaudeSdkAgent:
         # 这个会话到目前一共花了多少：ResultMessage.total_cost_usd 是从会话开始累计的（一个连接里有很多轮），
         # 每轮的花费 = 这次的累计 - 上次的累计。Event 里给的是每轮的，命令行、网页、对话记录都按每轮加起来
         self.spent = 0.0
-        self.notes: list[str] = []  # 用户插的话，还没交给模型（say）
-        self.delivered: list[str] = []  # 钩子刚交给模型的，run() 给出 steer 事件
+        self.notes: list[tuple[str, bool]] = []  # 插的话 (text, note)，还没交给模型（say）
+        self.delivered: list[Event] = []  # 钩子刚交给模型的，run() 给出这些 steer / note 事件
         self.stopping = False  # interrupt() 叫停了这一轮
         self.asked = False  # 这一轮的请求已经发出去了（之后才能 interrupt）
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, note: bool = False) -> None:
         if text.strip():
-            self.notes.append(text.strip())
+            self.notes.append((text.strip(), note))
 
     async def interrupt(self) -> None:
         self.notes.clear()
@@ -105,11 +105,11 @@ class ClaudeSdkAgent:
     async def _deliver(self, input_data, tool_use_id, context):
         if not self.notes or self.stopping:
             return {}
-        text = "\n\n".join(self.notes)
+        text, events = handover(self.notes, self.lang)
         self.notes.clear()
-        self.delivered.append(text)
+        self.delivered += events
         return {"hookSpecificOutput": {"hookEventName": input_data.get("hook_event_name", "PostToolUse"),
-                                       "additionalContext": steer_note(text, self.lang)}}
+                                       "additionalContext": text}}
 
     async def _can_use_tool(self, tool_name, tool_input, context):
         reason = getattr(context, "decision_reason", None) or ""
@@ -244,8 +244,8 @@ class ClaudeSdkAgent:
                             cost = (cost or 0.0) + ev.data["cost_usd"]
                     else:
                         yield ev
-                for text in self.delivered:
-                    yield Event("steer", text)
+                for ev in self.delivered:
+                    yield ev
                 self.delivered.clear()
                 if end is None:
                     return
@@ -253,10 +253,11 @@ class ClaudeSdkAgent:
                     yield Event("done", end.text, {**end.data, "cost_usd": cost, "stopped": True})
                     return
                 if end.kind == "done" and self.notes:  # said after its last tool call: the turn goes on with it
-                    text = "\n\n".join(self.notes)
+                    text, events = handover(self.notes, self.lang)
                     self.notes.clear()
-                    yield Event("steer", text)
-                    await self.client.query(steer_note(text, self.lang))
+                    for ev in events:
+                        yield ev
+                    await self.client.query(text)
                     continue
                 yield Event(end.kind, end.text, {**end.data, "cost_usd": cost})
                 return
@@ -269,8 +270,8 @@ class ClaudeSdkAgent:
         message_id = ""
         tool_names: dict[str, str] = {}  # 工具调用 id -> 工具名，给结果配对用
         async for msg in self.client.receive_response():
-            for text in self.delivered:  # handed over by the hook after the last tool call
-                yield Event("steer", text)
+            for ev in self.delivered:  # handed over by the hook after the last tool call
+                yield ev
             self.delivered.clear()
             if type(msg).__name__ == "ConversationResetMessage":  # 对话被换掉（如 /clear）：累计归零
                 self.spent = 0.0

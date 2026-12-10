@@ -14,9 +14,13 @@
 （lev/cut.py _latest）；它不能再派任务、不能跑工作流。
 后台任务和工作流运行共用名额（workflows.take_slot）：同时跑几个看这台电脑的内存和核数（machine.max_agents），
 其余排队（顺序不保证）。
+对话里派的任务（task_start，by.tell）结束后告诉派它的那个项目的对话（take / notice，网页和命令行的对话每几秒查一次）：
+这个项目派的都结束了才说一次，有失败的马上说。智能体正在干活就插进去，空着就开一轮，没人开着这个项目就等下次打开。
+    ~/lev/tasks/<编号>.told        已经告诉过了（或者智能体用 task_wait / task_status 看到了它的结局），不再说
 """
 
 import asyncio
+import contextlib
 import json
 import os
 import re
@@ -41,6 +45,8 @@ MAX_AT_ONCE = 10  # 一次最多派这么多
 MAX_OPEN = 10  # 还没结束的（排队的 + 在跑的）最多这么多
 ID = re.compile(r"\d{8}-\d{6}-[0-9a-f]{4}")
 MAX_PARTS = 3  # 一个项目里同时最多几个做零件的助手
+ENDED = ("done", "failed", "stopped")
+TELL_EVERY = 5  # 对话每隔几秒看一次有没有派出去的任务结束了（take）
 # marker in a new project's .lev/run.json (older code reads its outputs)
 DELIVER = [{"name": "result", "kind": "file", "about": "the files you made, in output/"}]
 
@@ -197,7 +203,8 @@ def _media_rel(f: str, work: Path) -> str | None:
 
 def queue(items: list, by: dict, base: Path | None = None) -> list[dict]:
     """派一批任务（先全部检查，再一起建），记录写成 queued；还没开始跑：调 start() 起后台进程。
-    by：谁派的 {"kind": "human" | "agent", "project": 派的人所在的项目 id}。where = here 时 base 就是那个项目。"""
+    by：谁派的 {"kind": "human" | "agent", "project": 派的人所在的项目 id, "tell"?: true（结束后告诉那个项目的对话，
+    见 take）}。where = here 时 base 就是那个项目。"""
     if os.environ.get("LEV_TASK_ID"):
         raise TaskError("This is a background task: it can't start other tasks. Do the job yourself.")
     if not isinstance(items, list) or not items:
@@ -305,6 +312,74 @@ async def wait(ids: list[str], seconds: float) -> list[dict]:
         if all(r.get("status") not in ("queued", "running") for r in recs) or time.time() >= end:
             return recs
         await asyncio.sleep(3)
+
+
+# ---------- telling the conversation that started them ----------
+
+def _told(tid: str) -> Path:
+    return _file(tid).with_name(f"{tid}.told")
+
+
+def _tells(rec: dict) -> bool:
+    return bool((rec.get("by") or {}).get("tell")) and rec.get("status") in ENDED
+
+
+def mark_told(recs: list[dict], project: str) -> None:
+    """The agent in this project saw how these ended (task_wait, task_status): nobody needs to tell it again.
+    Tasks started from other projects still get told there."""
+    for r in recs:
+        if _tells(r) and (r.get("by") or {}).get("project") == project:
+            with contextlib.suppress(OSError):
+                _told(r["id"]).touch()
+
+
+def take(project: str) -> tuple[list[dict], int]:
+    """Tasks started from this project's conversation (by.tell) that ended and it wasn't told yet, once it is time
+    to tell it: all of them ended, or one failed. They're marked told here, by whoever takes them first (two tabs
+    or the web and the command line on one project: only one gets them). Returns (them, how many are still
+    queued or running); ([], n) when there's nothing to tell now. Undo with untake if it can't be passed on."""
+    mine = [r for r in all_tasks(200) if (r.get("by") or {}).get("tell") and (r.get("by") or {}).get("project") == project]
+    left = sum(r.get("status") in ("queued", "running") for r in mine)
+    ended = [r for r in mine if _tells(r) and not _told(r["id"]).exists()]
+    if not ended or (left and not any(r.get("status") == "failed" for r in ended)):
+        return [], left
+    got = []
+    for r in ended:
+        try:
+            os.close(os.open(_told(r["id"]), os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        except OSError:  # taken by another conversation just now (or can't be marked: then not now)
+            continue
+        got.append(r)
+    return got, left
+
+
+def untake(recs: list[dict]) -> None:
+    """They weren't passed on after all (the turn ended or was stopped first): tell them next time."""
+    for r in recs:
+        with contextlib.suppress(OSError):
+            _told(r["id"]).unlink()
+
+
+def notice(recs: list[dict], left: int = 0, lang: str = "en") -> str:
+    """开拍's message to the conversation that started these tasks, saying how they ended (agent.say(note=True)
+    mid-turn, or the request of a turn of its own)."""
+    zh = lang == "zh"
+    out = [("（开拍发来的消息，不是用户说的：你派的后台任务结束了。看看它们做出了什么，接着做用户要的事，再简单告诉用户结果。）"
+            if zh else "(From 开拍, not the user: background tasks you started have ended. Look at what they made, carry "
+            "on with what the user asked for, and tell the user briefly how it went.)")]
+    out += [line(r) + (f"\n  notes: {r['notes'][:600]}" if r.get("notes") else "") for r in recs]
+    if any(r.get("status") != "done" for r in recs):
+        out.append("没做完的：task_status 加它的编号能看到原因（日志的最后几行）；还需要、原因也解决了，再重新派。" if zh else
+                   "The ones that didn't finish: task_status with the id shows why (the end of its log); start one "
+                   "again only if it's still needed and the cause is dealt with.")
+    if any(r.get("status") == "done" and r.get("deliver", "video") == "video" for r in recs):
+        out.append("每条做好的视频，用用户的语言写发布文案（标题、一段简介、几个标签），存进 output/，文件名和视频一样、后缀 .md。"
+                   if zh else "For each finished video, write its publishing copy in the user's language (a title, a "
+                   "short description, a few tags) into output/ as a .md file with the same name as the video.")
+    if left:
+        out.append(f"还有 {left} 个在排队或在做，结束了会再告诉你。" if zh else
+                   f"{left} more still waiting or running; you'll be told when they end.")
+    return "\n".join(out)
 
 
 def start(rec: dict) -> dict:

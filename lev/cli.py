@@ -254,6 +254,9 @@ class TurnKeys:
         asyncio.ensure_future(self.session.agent.interrupt())
 
 
+TASKS_ENDED = "\x00tasks-ended"  # what the input box returns when the task watcher closed it (Session.tell_tasks)
+
+
 class Session:
     def __init__(self, project: dict, interactive: bool):
         self.agent = None
@@ -265,6 +268,10 @@ class Session:
         self.workdir = Path(project["path"])
         self.namer = AutoNamer()  # names + categorizes a new project from the first request
         self.keys = TurnKeys(self) if self.spinner.enabled else None  # mid-turn: type to steer, Esc to stop
+        self.box = None  # the input box (a real terminal): the task watcher closes it to start a turn
+        self.busy = False  # a turn is with the agent
+        self.noted: list[dict] = []  # ended tasks said to the agent mid-turn, not passed on yet (tasks.take)
+        self.told: tuple[str, list[dict]] | None = None  # ended tasks taken for a turn of their own
 
     async def auto_name(self, request: str) -> None:
         info, cost = await self.namer.run(self.project, request, "en")
@@ -309,11 +316,13 @@ class Session:
             ("class:status.mode", f"⏵⏵ {self.info.get('mode', '')} mode"),
         ])
 
-    async def handle(self, request: str) -> None:
+    async def handle(self, request: str, note: bool = False) -> None:
         # Tool calls are shown together with their result (so parallel calls stay paired);
         # while a tool runs, the spinner says which one.
+        # note: 开拍 starts this turn itself; request is its message (background tasks ended), not the user's.
         pending: dict[str, tuple[str, dict]] = {}
-        naming = asyncio.create_task(self.auto_name(request)) if self.namer.wanted(self.project) else None
+        naming = (asyncio.create_task(self.auto_name(request)) if self.namer.wanted(self.project) and not note
+                  else None)
 
         def progress(done: int, total: int, file: str) -> None:  # new media get looked at before the turn
             print(f"{DIM}  " + (f"looking at {total} new media file(s)…" if not done else f"indexed {file} ({done}/{total})")
@@ -324,9 +333,10 @@ class Session:
         if self.keys:
             self.keys.stopping = False
             self.keys.start()
-        turn = self.record.turn(request)  # .lev/sessions/ (lev/sessions.py)
+        turn = self.record.turn(request, note)  # .lev/sessions/ (lev/sessions.py)
         stopped = True  # Ctrl+C / an exception: the turn is still written
         self.failed = False
+        self.busy = True
         try:
             async for ev in self.agent.run(request):
                 turn.event(ev)
@@ -352,6 +362,9 @@ class Session:
                     self.spinner.label = "Working"
                 elif ev.kind == "steer":
                     say(f"{DIM}  ↳ passed on: {ev.text[:80]}{RESET}")
+                elif ev.kind == "note":
+                    self.noted = []
+                    say(f"{DIM}  ↳ passed on: background tasks ended{RESET}")
                 elif ev.kind == "error":
                     self.failed = True
                     say(f"{RED}Error: {ev.text}{RESET}")
@@ -363,6 +376,11 @@ class Session:
                         say(f"{YELLOW}Stopped. The conversation is still here: say what to do next.{RESET}")
             stopped = False
         finally:
+            self.busy = False
+            if self.noted:  # the turn ended before they were passed on: told in a turn of their own instead
+                from . import tasks
+                tasks.untake(self.noted)
+                self.noted = []
             if self.keys:
                 self.keys.stop()
             turn.finish(stopped=stopped)
@@ -380,6 +398,56 @@ class Session:
             cat = f" ({self.project['category']})" if self.project.get("category") else ""
             print(f"{DIM}  project named: {self.project['name']}{cat}{RESET}")
         await self.refresh_status()
+
+    async def watch_tasks(self) -> None:
+        """Every few seconds: have background tasks started from this project ended? Then tell the agent."""
+        from . import tasks
+        while True:
+            await asyncio.sleep(tasks.TELL_EVERY)
+            try:
+                await self.tell_tasks()
+            except Exception:  # noqa: BLE001 — a failed check must never break the session
+                pass
+
+    def _idle(self) -> bool:
+        """Waiting at an empty input box (nothing typed yet)."""
+        app = self.box.app if self.box else None
+        return bool(app and app.is_running and app.future and not app.future.done() and not self.box.buffer.text)
+
+    async def tell_tasks(self) -> None:
+        """Ended tasks this project started (tasks.take): mid-turn they're said to the agent (after its current
+        step); at an empty input box, the box closes and a turn starts for them."""
+        from . import tasks
+        if not self.agent or self.noted or self.told or not (self.busy or self._idle()):
+            return
+        recs, left = await asyncio.to_thread(tasks.take, self.project["id"])
+        if not recs:
+            return
+        text = tasks.notice(recs, left, "en")
+        if self.busy:
+            self.noted = recs
+            self.agent.say(text, note=True)
+            self.spinner.say(f"{DIM}  Background tasks ended: passed on after the current step{RESET}")
+            return
+        if self._idle():
+            self.told = (text, recs)
+            try:
+                self.box.app.exit(result=TASKS_ENDED)
+                return
+            except Exception:  # noqa: BLE001 — the box was closing anyway
+                self.told = None
+        tasks.untake(recs)
+
+    async def tell_turn(self) -> None:
+        """The turn for ended tasks that the watcher closed the input box for."""
+        from . import tasks
+        if not self.told:
+            return
+        (text, recs), self.told = self.told, None
+        print(f"{DIM}Background tasks you started have ended:{RESET}")
+        for r in recs:
+            print(f"{DIM}  {tasks.line(r)[:160]}{RESET}")
+        await self.handle(text, note=True)
 
     def show_tool(self, name: str, args: dict, result: str, is_error) -> None:
         color = RED if is_error else DIM
@@ -949,10 +1017,13 @@ def make_prompt(session: Session):
     if not sys.stdin.isatty():
         return lambda: asyncio.to_thread(input, "\n> ")
     box = InputBox(session)
+    session.box = box
 
     async def read_line():
         print()
         line = await box.read()
+        if line == TASKS_ENDED:
+            return line
         if line.strip():
             first, *rest = line.split("\n")
             print(f"{DIM}>{RESET} {first}")
@@ -982,6 +1053,7 @@ async def amain(args: list[str]) -> int | None:
         print(f"{RED}{e}{RESET}\n{DIM}Recent projects: {names}{RESET}")
         return
     session = Session(project, interactive=not args)
+    watcher = None
     from . import telemetry
     if note := telemetry.notice("en"):  # the command line is English only
         print(f"{DIM}{note}{RESET}")
@@ -1010,6 +1082,8 @@ async def amain(args: list[str]) -> int | None:
         except Exception:  # noqa: BLE001 — a failed check must never stop 开拍
             pass
         read_line = make_prompt(session)
+        if session.box:  # background tasks started from here that end get told to the agent
+            watcher = asyncio.create_task(session.watch_tasks())
         while True:
             try:
                 line = (await read_line()).strip()
@@ -1017,6 +1091,9 @@ async def amain(args: list[str]) -> int | None:
                 break
             except KeyboardInterrupt:
                 print(f"{DIM}(press Ctrl+D or type /exit to quit){RESET}")
+                continue
+            if line == TASKS_ENDED:
+                await session.tell_turn()
                 continue
             if not line:
                 continue
@@ -1026,6 +1103,8 @@ async def amain(args: list[str]) -> int | None:
                 continue
             await session.handle(line)
     finally:
+        if watcher:
+            watcher.cancel()
         await session.stop_agent()
         projects.remove_if_empty(session.project)
 

@@ -5,9 +5,11 @@
     {"type": "session", "format": "lev.session@1", "id", "created", "lang"}          第一行
     {"type": "turn", "n", "started", "ended", "request",                            每轮一行，这轮结束时写
      "items": [{"kind": "text", "text"} | {"kind": "tool", "name", "call", "result": [行], "error": bool}
-               | {"kind": "user", "text"}],                                          这轮进行中用户插的话
+               | {"kind": "user", "text", "note"?: true}],                           这轮进行中用户插的话
+                                                       （note: 不是用户说的，是开拍自己插的，比如后台任务结束了）
      "made": {"cuts": ["v3"], "outputs": ["output/a.mp4"], "media": ["media/b.png"]},  这轮新出现的东西
-     "status": "done" | "stopped" | "error", "error"?: "…", "cost_usd"?: 0.01}
+     "status": "done" | "stopped" | "error", "error"?: "…", "cost_usd"?: 0.01,
+     "note"?: true}                                    这一轮是开拍自己开的（request 是它的消息，比如后台任务结束了）
 
 只追加，旧行不改。读的时候不认识的行（以后的新类型）跳过，坏行也跳过。
 """
@@ -57,9 +59,10 @@ def _made(before: dict, after: dict) -> dict:
 class Turn:
     """一轮：把核心的事件攒起来，结束时写成一行。"""
 
-    def __init__(self, recorder: "Recorder", request: str):
+    def __init__(self, recorder: "Recorder", request: str, note: bool = False):
         self.recorder = recorder
         self.request = request
+        self.note = note  # 开拍 started this turn itself (request: its message), not the user
         self.started = _now()
         self.items: list[dict] = []
         self.calls: dict[str, tuple[str, dict]] = {}
@@ -90,9 +93,9 @@ class Turn:
         elif k == "tool_result":
             name, args = self.calls.pop(ev.data.get("id", ""), (ev.data.get("name", ""), {}))
             self._tool(name, args, ev.text or "", bool(ev.data.get("is_error")))
-        elif k == "steer":
+        elif k in ("steer", "note"):
             self.text = None
-            self.items.append({"kind": "user", "text": ev.text[:MAX_TEXT]})
+            self.items.append({"kind": "user", "text": ev.text[:MAX_TEXT], **({"note": True} if k == "note" else {})})
         elif k == "error":
             self.error = ev.text
         elif k == "done":
@@ -128,6 +131,8 @@ class Turn:
             line["error"] = error[:2000]
         if self.cost is not None:
             line["cost_usd"] = self.cost
+        if self.note:
+            line["note"] = True
         try:
             self.recorder._write(line)
         except OSError:
@@ -145,8 +150,8 @@ class Recorder:
         self.n = 0
         self.created = _now()
 
-    def turn(self, request: str) -> Turn:
-        return Turn(self, request)
+    def turn(self, request: str, note: bool = False) -> Turn:
+        return Turn(self, request, note)
 
     def _write(self, line: dict) -> None:
         d = sessions_dir(self.workdir)

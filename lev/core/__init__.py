@@ -51,6 +51,7 @@ class Event:
     # text_start / text_delta / text_end: 流式输出一段话的开始、片段、结束；
     # tool_call: 调用工具（data: input, id）；tool_result: 工具结果（data: id, name, is_error）；
     # steer: 用户在这一轮进行中插的话（agent.say()）已经交给模型了（text: 那句话）；
+    # note: 开拍自己插的话（agent.say(note=True)，比如派出去的后台任务结束了）已经交给模型了（text: 那段话）；
     # done: 本轮完成（data.stopped 为 True：用户用 agent.interrupt() 停下的，对话还在）；error: 出错
     # （两者的 data.cost_usd 都是这一轮的花费，不是累计；核心 B 不知道模型价格时是 None）
     kind: str
@@ -66,8 +67,9 @@ class Agent(Protocol):
     async def set_model(self, model: str) -> None: ...  # 同一服务商里换模型，对话接着
     async def status(self) -> dict: ...  # 给状态栏用：core / model / mode / context_pct
     # 这一轮进行中：插话，下一个工具调用结束时交给模型（之后没有工具调用了，就在这轮末尾接着说），给出 steer 事件。
-    # run() 开始前说的也算（等它开始做时交给它）；这一轮出错或被停下时，还没交出去的丢掉
-    def say(self, text: str) -> None: ...
+    # run() 开始前说的也算（等它开始做时交给它）；这一轮出错或被停下时，还没交出去的丢掉。
+    # note=True：不是用户说的，是开拍自己的消息（已经写好开头），原样交给模型，给出 note 事件
+    def say(self, text: str, note: bool = False) -> None: ...
     async def interrupt(self) -> None: ...  # 停下这一轮（run() 以 done、data.stopped 结束），对话还在；没插上的话丢掉
 
 
@@ -76,6 +78,15 @@ def steer_note(text: str, lang: str = "en") -> str:
     if lang == "zh":
         return f"（用户在你工作时发来这条消息，从现在起照它调整：）\n{text}"
     return f"(The user sent this while you were working; adjust to it from now on:)\n{text}"
+
+
+def handover(notes: list[tuple[str, bool]], lang: str = "en") -> tuple[str, list[Event]]:
+    """What was said mid-turn (agent.say: (text, note)), as one message for the model (both cores), and the
+    events that say it was passed on: steer for the user's words, note for 开拍's own (handed over as they are)."""
+    users = "\n\n".join(t for t, note in notes if not note)
+    mine = "\n\n".join(t for t, note in notes if note)
+    text = "\n\n".join(x for x in (steer_note(users, lang) if users else "", mine) if x)
+    return text, [*([Event("steer", users)] if users else []), *([Event("note", mine)] if mine else [])]
 
 
 def create_agent(workdir: str, ask: AskFn | None = None, lang: str = "en",

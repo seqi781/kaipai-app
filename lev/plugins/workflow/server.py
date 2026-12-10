@@ -317,7 +317,7 @@ async def task_start(tasks: list[dict[str, Any]]) -> str:
          some files; it returns a .md list of good moments with times;
        - a part that takes several tries: a title animation, music, generated shots, a cover image. Anything one
          tool call makes (one image, one voice-over), make yourself.
-       Then task_wait for them, use their files (in media/parts/…) in your cut, export, write the publishing copy.
+       Once they have ended, use their files (in media/parts/…) in your cut, export, write the publishing copy.
     2. Several videos from this project's material at once (where "here", deliver "video"): versions, lengths,
        formats, one per clip. Each agent makes one and exports it into output/; its cut versions are its own.
        Afterwards you write the publishing copy for each finished video.
@@ -326,12 +326,14 @@ async def task_start(tasks: list[dict[str, Any]]) -> str:
     length, aspect, look, captions, music, what to deliver), "where": "here" (default) or "new", "deliver": "video"
     (default) or "part", "files": [files to use: in this project or full paths], "title": a few words,
     "max_cost_usd": spending limit (default 2, at most 20)}. At most 10 at once. How many work at the same time
-    depends on this computer (the result says; the others wait). This returns right away; nobody is told when a task ends: wait with task_wait when you
-    need the results now, or tell the user how many started and what each may cost at most. A background task can't
-    start other tasks."""
+    depends on this computer (the result says; the others wait). This returns right away. When they have all ended
+    (or one failed), 开拍 tells you in this conversation with how each ended, even if your turn is over by then (if
+    nobody has the project open, as soon as it is opened again). So after starting them, tell the user how many
+    started and what each may cost at most, then go on with other work or end your turn; use task_wait only for
+    results you can't go on without. A background task can't start other tasks."""
     _not_in_run("starting background tasks")
     try:
-        recs = T.queue(tasks, {"kind": "agent", "project": Path.cwd().name}, Path.cwd())
+        recs = T.queue(tasks, {"kind": "agent", "project": Path.cwd().name, "tell": True}, Path.cwd())
         recs = [T.start(r) for r in recs]
     except T.TaskError as e:
         raise ToolError(str(e)) from None
@@ -348,7 +350,8 @@ async def task_start(tasks: list[dict[str, Any]]) -> str:
 async def task_wait(tasks: list[str] | None = None, max_wait_s: int = 240) -> str:
     """Wait for background tasks to end (default: every task started from this project that hasn't ended), up to
     max_wait_s seconds (at most 300). Returns how each stands; call it again while some are still running. Tell the
-    user briefly what you're waiting for before the first call."""
+    user briefly what you're waiting for before the first call. Only when you can't go on without them: otherwise
+    end your turn, and 开拍 tells you when they have ended."""
     try:
         ids = list(tasks or [])
         if not ids:
@@ -360,6 +363,7 @@ async def task_wait(tasks: list[str] | None = None, max_wait_s: int = 240) -> st
         recs = await T.wait(ids, min(max(10, max_wait_s), 300))
     except T.TaskError as e:
         raise ToolError(str(e)) from None
+    T.mark_told(recs, Path.cwd().name)  # seen here: 开拍 won't tell the conversation again
     left = sum(r.get("status") in ("queued", "running") for r in recs)
     head = f"{left} still waiting or running; call task_wait again." if left else "All ended."
     if not left and any(r.get("status") == "done" and r.get("deliver", "video") == "video" for r in recs):
@@ -377,13 +381,16 @@ async def task_status(task: str = "", last: int = 10) -> str:
     while it runs or when it failed, the end of its log."""
     try:
         if task:
-            return T.detail(T.get(task))
+            rec = T.get(task)
+            T.mark_told([rec], Path.cwd().name)
+            return T.detail(rec)
         here = Path.cwd().name
         recs = [r for r in T.all_tasks(200)
                 if here in ((r.get("by") or {}).get("project"), (r.get("project") or {}).get("id"))]
         recs = recs[: min(max(1, last), 50)] or T.all_tasks(min(max(1, last), 50))
     except T.TaskError as e:
         raise ToolError(str(e)) from None
+    T.mark_told(recs, Path.cwd().name)
     return "\n".join(T.line(r) for r in recs) if recs else "No background tasks yet."
 
 

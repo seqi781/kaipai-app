@@ -21,7 +21,7 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import AsyncIterator
 
-from . import AskFn, Event, background_denied, background_job, confirm_reason, steer_note
+from . import AskFn, Event, background_denied, background_job, confirm_reason, handover
 from .. import machine
 from ..plugins import confirm_tools, load_plugins
 from .providers import resolve
@@ -200,13 +200,13 @@ class LiteLLMAgent:
         self.budget_usd = budget_usd  # stop the session here (workflow runs); None = no limit
         self.spent = 0.0  # what this session cost so far; with an unknown price, at STAND_IN_PRICE (for the limit)
         self.turn_cost: float | None = None
-        self.notes: list[str] = []  # what the user said mid-turn, not yet given to the model (say)
+        self.notes: list[tuple[str, bool]] = []  # said mid-turn (text, note), not yet given to the model (say)
         self._stop = asyncio.Event()  # interrupt()
         self.reset_messages()
 
-    def say(self, text: str) -> None:
+    def say(self, text: str, note: bool = False) -> None:
         if text.strip():
-            self.notes.append(text.strip())
+            self.notes.append((text.strip(), note))
 
     async def interrupt(self) -> None:
         self.notes.clear()
@@ -236,14 +236,15 @@ class LiteLLMAgent:
             pass
         raise _Stopped
 
-    def _steer(self) -> str:
-        """Hand what the user said mid-turn to the model as a user message; returns it ("" if nothing)."""
+    def _steer(self) -> list[Event]:
+        """Hand what was said mid-turn to the model as a user message; returns its steer / note events ([] if
+        nothing was said)."""
         if not self.notes:
-            return ""
-        text = "\n\n".join(self.notes)
+            return []
+        text, events = handover(self.notes, self.lang)
         self.notes.clear()
-        self.messages.append({"role": "user", "content": steer_note(text, self.lang)})
-        return text
+        self.messages.append({"role": "user", "content": text})
+        return events
 
     def _system(self) -> str:
         """The system prompt plus the plugins' MCP server instructions (as core A gets them from the SDK)."""
@@ -498,7 +499,8 @@ class LiteLLMAgent:
             self.messages.append(msg)
             if not calls:
                 if said := self._steer():  # said after its last tool call: the turn goes on with it
-                    yield Event("steer", said)
+                    for ev in said:
+                        yield ev
                     continue
                 yield Event("done", text, {"cost_usd": self.turn_cost, "session_id": None})  # None: price unknown
                 return
@@ -535,8 +537,8 @@ class LiteLLMAgent:
             if stopped or self._stop.is_set():
                 yield self._stopped()
                 return
-            if said := self._steer():
-                yield Event("steer", said)
+            for ev in self._steer():
+                yield ev
         yield Event("error", "Stopped after too many steps." if self.lang != "zh" else "步骤太多，先停下了。",
                     {"cost_usd": self.turn_cost})
 
