@@ -1213,6 +1213,9 @@ def workflow_main(args: list[str]) -> None:
             if r["not_ready"]:
                 print(f"{RED}Not ready yet (runs won't start until they are): {', '.join(r['not_ready'])}. "
                       f"Add the keys or turn them on in /plugins.{RESET}")
+            if r["optional_not_ready"]:
+                print(f"Used if ready, not ready here (runs go without them): {', '.join(r['optional_not_ready'])}. "
+                      f"Install them or add their keys in /plugins.")
             print(f"\nSomeone else wrote these steps; read them before running it:\n\n{wf['steps']}\n")
             req = " ".join(f"{x['name']}=…" for x in wf["inputs"] if x["required"])
             print(f"{DIM}Run it: lev run \"{wf['name']}\" {req}{RESET}".rstrip())

@@ -2,7 +2,7 @@
 
 工作流写给 AI 看，也由智能体来做、来跑（工作流插件 lev/plugins/workflow/ 的工具）：做的时候智能体先和用户
 商量，把运行时要做的决定都问清楚，用户同意了才保存。脚本用 `lev run`（lev/cli.py）。
-    ~/lev/workflows/<名字>/workflow.json   工作流（lev.workflow@1）
+    ~/lev/workflows/<名字>/workflow.json   工作流（lev.workflow@1；有「有就用」的插件 optional_plugins 的写成 @2）
     ~/lev/workflows/<名字>/assets/         每次运行都用的文件（logo、片头、音乐），保存时从项目的 media/ 复制来
     ~/lev/workflows/<名字>/old/<时间>/     改之前的版本（连同 assets）
     ~/lev/workflows/<名字>/feedback.jsonl  用户的改进意见，一条一行，只追加：智能体按意见改了步骤就记一条（improve）
@@ -40,7 +40,7 @@ from . import locks, machine, module_args, projects
 from .projects import LEV_HOME
 
 FORMAT = "lev.workflow@1"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2  # 能读、能改的最高版本。@2 = 有 optional_plugins：旧版本的开拍不认识它，改的时候会丢掉，所以它不改也不跑
 WORKFLOWS_DIR = LEV_HOME / "workflows"
 RUNS_DIR = LEV_HOME / "runs"
 UPLOADS_DIR = RUNS_DIR / "uploads"  # 网页上传的运行输入（运行开始时放进它的项目；3 天后清掉）
@@ -158,6 +158,11 @@ def check(wf) -> dict:
     for p in out["plugins"]:
         if p not in known:
             errs.append(f"plugins: no plugin named {p!r} (there are: {', '.join(sorted(known))}).")
+    # 有就用的插件：这台电脑上可以没有（别人导入、没填 key），所以不查装没装；运行时告诉智能体哪些能用
+    opt = list(dict.fromkeys(str(p).strip() for p in _list(wf.get("optional_plugins"))))
+    opt = [p for p in opt if p and len(p) <= 64 and p not in out["plugins"]][:20]
+    if opt:
+        out["optional_plugins"] = opt
     try:
         out["max_cost_usd"] = round(float(wf.get("max_cost_usd") or DEFAULT_COST), 2)
     except (TypeError, ValueError):
@@ -168,7 +173,22 @@ def check(wf) -> dict:
     if errs:
         raise WorkflowError("\n".join(errs))
     out["lang"] = "zh" if re.search(r"[一-鿿]", out["steps"] + out["description"]) else "en"
+    out["format"] = "lev.workflow@2" if out.get("optional_plugins") else FORMAT  # 用不到新东西的，旧版本照样能改
     return out
+
+
+def plugins_not_ready(names) -> list[str]:
+    """这些插件里，这台电脑现在用不了的，每个写成「名字 (原因)」：没装（插件市场里有没有）、关着、缺 key。"""
+    from . import plugins
+
+    state = {p["name"]: p.get("status") for p in plugins.list_plugins()}
+    try:
+        market = {e.get("name") for e in json.loads(plugins.MARKET.read_text(encoding="utf-8")).get("plugins") or []}
+    except (OSError, ValueError, AttributeError):
+        market = set()
+    return [f"{p} ({state[p]})" if p in state else
+            f"{p} (not installed{'; it is in the plugin market' if p in market else ''})"
+            for p in names or [] if state.get(p) != "ready"]
 
 
 def _in(folder: Path, base: Path, f: str) -> Path | None:
@@ -355,6 +375,8 @@ def describe(wf: dict) -> str:
         lines.append("  assets: " + ", ".join(wf["assets"]))
     if wf.get("plugins"):
         lines.append("  plugins: " + ", ".join(wf["plugins"]))
+    if wf.get("optional_plugins"):
+        lines.append("  plugins used if ready: " + ", ".join(wf["optional_plugins"]))
     lines.append(f"  spending limit per run: ${wf['max_cost_usd']:g}")
     if isinstance(wf.get("imported"), dict):
         lines.append(f"  imported {str(wf['imported'].get('at') or '')[:10]} from {wf['imported'].get('from')}")
@@ -371,7 +393,8 @@ SHARE_EXT = ".kaipai-workflow.zip"
 MAX_IMPORT_BYTES = 1 << 30  # 导入的文件：下载的、解开的 assets 都不超过 1 GB
 MAX_IMPORT_FILES = 500
 MAX_JSON_BYTES = 1 << 20
-_SHARED = ("format", "name", "description", "inputs", "steps", "outputs", "plugins", "max_cost_usd", "assets", "lang")
+_SHARED = ("format", "name", "description", "inputs", "steps", "outputs", "plugins", "optional_plugins", "max_cost_usd",
+           "assets", "lang")
 _KEY = re.compile("|".join([  # 像密钥的字符串（和 deploy/public/sync.py 查的差不多）
     r"\bsk-[A-Za-z0-9_-]{20,}", r"\bsk_[A-Za-z0-9]{20,}", r"\b(?:ghp|gho|ghs|ghu|github_pat)_[A-Za-z0-9_]{20,}",
     r"\bAKIA[0-9A-Z]{16}\b", r"\bAIza[0-9A-Za-z_-]{35}\b", r"\bxox[abprs]-[A-Za-z0-9-]{10,}", r"\bhf_[A-Za-z0-9]{30,}",
@@ -487,9 +510,10 @@ def _source(source: str, base: Path) -> Path | None:
 def import_(source: str, name: str | None = None, replace: bool = False, base: Path | None = None,
             log=None) -> dict:
     """导入别人分享的工作流。source：导出的文件（.kaipai-workflow.zip，或解开了的文件夹；相对 base 或它的 media/）
-    或网址。先查文件、版本、assets 全不全、大小；需要的插件这里没有的，插件市场里有、这台电脑能装的就装上，有一个装
-    不了就什么都不导入。同名的不换（name：换个名字；replace：换掉它，旧版本照常进 old/）。记下来源（imported），
-    运行时会提醒智能体步骤是别人写的。返回 {workflow, replaced, installed: [刚装的插件], not_ready: ["插件 (状态)"]}。"""
+    或网址。先查文件、版本、assets 全不全、大小；必须有的插件（plugins）这里没有的，插件市场里有、这台电脑能装的就装上，
+    有一个装不了就什么都不导入；有就用的（optional_plugins）不装，只说哪些用不了。同名的不换（name：换个名字；
+    replace：换掉它，旧版本照常进 old/）。记下来源（imported），运行时会提醒智能体步骤是别人写的。
+    返回 {workflow, replaced, installed: [刚装的插件], not_ready / optional_not_ready: ["插件 (原因)"]}。"""
     from . import plugins, system
 
     log = log or (lambda s: None)
@@ -570,9 +594,9 @@ def import_(source: str, name: str | None = None, replace: bool = False, base: P
                 installed.append(p)
         imported = {"from": origin, "at": _now(), **({"exported": str(wf["exported"])[:40]} if wf.get("exported") else {})}
         saved = save({**wf, "assets": assets}, workdir=tmp, imported=imported)
-    state = {p["name"]: p.get("status") for p in plugins.list_plugins()}
     return {"workflow": saved, "replaced": bool(existing), "installed": installed,
-            "not_ready": [f"{p} ({state.get(p) or 'not installed'})" for p in saved["plugins"] if state.get(p) != "ready"]}
+            "not_ready": plugins_not_ready(saved["plugins"]),
+            "optional_not_ready": plugins_not_ready(saved.get("optional_plugins"))}
 
 
 # ---------- 运行 ----------
@@ -682,10 +706,7 @@ def queue(name: str, inputs: dict, base: Path | None = None, review: bool = Fals
     if _version(wf) > FORMAT_VERSION:
         raise WorkflowError(f"{wf['name']!r} was saved by a newer version of 开拍; update 开拍 to run it.")
     resolved = resolve_inputs(wf, inputs, base)
-    from . import plugins
-
-    state = {p["name"]: p.get("status") for p in plugins.list_plugins()}
-    off = [f"{p} ({state.get(p) or 'not installed'})" for p in wf.get("plugins") or [] if state.get(p) != "ready"]
+    off = plugins_not_ready(wf.get("plugins"))  # 有就用的（optional_plugins）不挡
     if off:
         raise WorkflowError(f"Plugins this workflow needs aren't ready: {', '.join(off)}.")
     rid = f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}"
@@ -906,6 +927,16 @@ def _request(wf: dict, given: dict, assets: list[str], lang: str, run: str | Non
                       "What this workflow made lately (where you choose an input that wasn't given, don't repeat "
                       "these):\n") + "\n".join(recent) + "\n")
     steps = wf["steps"] + ("\n\n" + _IMPORTED["zh" if zh else "en"] if wf.get("imported") else "")
+    opt = wf.get("optional_plugins") or []
+    if opt:  # 有就用的插件：这次哪些能用（运行开始时看）
+        off = {x.split(" (")[0] for x in plugins_not_ready(opt)}
+        on, off = [p for p in opt if p not in off], [p for p in opt if p in off]
+        extra += (("有就用的插件：" + (f"这次能用的有 {'、'.join(on)}" if on else "这次一个都用不了")
+                   + (f"；用不了的（没装、关着或缺 key）有 {'、'.join(off)}，按步骤里没有它们时的办法做" if off else "") + "。\n")
+                  if zh else
+                  ("Plugins used if ready: " + (f"ready this time: {', '.join(on)}" if on else "none is ready this time")
+                   + (f"; not ready (not installed, turned off or missing a key): {', '.join(off)}, so do what the "
+                      "steps say for when they're missing" if off else "") + ".\n"))
     return _REQUEST["zh" if zh else "en"].format(
         name=wf["name"], inputs="\n".join(lines) or ("（无）" if zh else "(none)"),
         assets=((head + ", ".join(assets) + "\n") if assets else "") + extra, steps=steps,

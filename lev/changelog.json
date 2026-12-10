@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T12:07",
+    "date": "2026-12-10",
+    "zh": [
+      "工作流的插件可以分成「必须有」和「有就用」了：要 key、要账号，或者很多人没装的插件，可以设成「有就用」。电脑上没有这些插件时，工作流照样能导入、能跑，按步骤里写好的办法替代，比如没有 ElevenLabs 就用本机配音。这样分享出去的工作流，别人拿到也能直接跑。用了「有就用」的工作流，要这一版或更新的开拍才能跑。"
+    ],
+    "en": [
+      "A workflow's plugins can now be required or “used if ready”: make plugins that need a key, an account or a program many people don't have “used if ready”. Without them the workflow still imports and runs, doing what its steps say instead (no ElevenLabs: the local voice, say), so a shared workflow runs for whoever imports it. A workflow that uses this needs this version of Kaipai or newer to run."
+    ]
+  },
+  {
     "id": "2026-12-10T09:52",
     "date": "2026-12-10",
     "zh": [

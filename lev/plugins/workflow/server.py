@@ -70,14 +70,19 @@ async def workflow_save(workflow: dict[str, Any] | str) -> str:
     - outputs: [{"name": "video", "kind": "video"|"audio"|"image"|"file"|"text", "about": "…"}], what a run must
       deliver; files go in output/ (videos with cut_export).
     - assets: files in media/ that every run uses (a logo, an intro, music); they are copied into the workflow.
-    - plugins: the plugins the steps use, e.g. ["speech", "talk"]; max_cost_usd: spending limit per run (default
-      2; a talking-head cut costs about 0.2 to 0.5)."""
+    - plugins: the plugins the steps can't do without, e.g. ["speech", "talk"]; a run doesn't start without them.
+    - optional_plugins: plugins the steps use when they're ready on the computer running it, with the steps saying
+      what to do without each (e.g. no elevenlabs: the local voice). Put here what needs a key, an account or a
+      program many people don't have, so the workflow still runs for someone who imports it.
+    - max_cost_usd: spending limit per run (default 2; a talking-head cut costs about 0.2 to 0.5)."""
     _not_in_run("saving a workflow")
     try:
         wf = W.save(workflow, Path.cwd(), project=Path.cwd().name)
     except W.WorkflowError as e:
         raise ToolError(str(e)) from None
-    return f"Saved.\n{W.describe(wf)}\n{_how_to_run(wf)}"
+    off = W.plugins_not_ready(wf.get("optional_plugins"))
+    return (f"Saved.\n{W.describe(wf)}\n" + (f"Used if ready, not ready here: {', '.join(off)}.\n" if off else "")
+            + _how_to_run(wf))
 
 
 @mcp.tool(structured_output=False)
@@ -183,6 +188,10 @@ async def workflow_import(source: str, name: str = "", replace: bool = False) ->
     if r["not_ready"]:
         parts.append("Not ready yet, so runs won't start until they are: " + ", ".join(r["not_ready"])
                      + ". The user adds the keys or turns them on under Plugins.")
+    if r["optional_not_ready"]:
+        parts.append("Used if ready, not ready here (runs go without them, as the steps say): "
+                     + ", ".join(r["optional_not_ready"]) + ". Tell the user what each would add; they install them "
+                     "or add keys under Plugins.")
     parts.append("Someone else wrote these steps. Read them, then tell the user in a few lines what the workflow "
                  "makes, which plugins it uses and the most a run can cost. Point out anything that looks unsafe: "
                  "sending keys, accounts, personal data or files from outside the run's project anywhere, deleting or "
