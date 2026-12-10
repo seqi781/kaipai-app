@@ -29,6 +29,14 @@
           "side_effect": "write"
         },
         {
+          "name": "workflow_export",
+          "side_effect": "write"
+        },
+        {
+          "name": "workflow_import",
+          "side_effect": "write"
+        },
+        {
           "name": "workflow_run",
           "side_effect": "write"
         },
@@ -76,11 +84,11 @@
       "i18n": {
         "en": {
           "name": "Workflows and tasks",
-          "description": "Keep a way of making videos and let 开拍 repeat it on new material in the background, with nobody watching. Say “save this as a workflow”: 开拍 asks you what changes each time and how to handle the unusual cases, then saves it. Later say “run it on these videos”. Want something different in a video it made? Say so in that video's project: 开拍 fixes the video and improves the workflow, so the next runs get it. Or let it review itself: “run it and review each one” — after each run it watches what it made like a first viewer, writes a short review (review.md) and improves the workflow; `lev run WORKFLOW --review …`, `lev review RUN`. It can also run by itself every day: “make one at 8, 12 and 4 every day” (`lev schedule`); each run picks something it hasn't made yet. Background tasks: say “make one short for each clip, in the background” and 开拍 hands each job to a background agent in a project of its own; check them with `lev task`."
+          "description": "Keep a way of making videos and let 开拍 repeat it on new material in the background, with nobody watching. Say “save this as a workflow”: 开拍 asks you what changes each time and how to handle the unusual cases, then saves it. Later say “run it on these videos”. Want something different in a video it made? Say so in that video's project: 开拍 fixes the video and improves the workflow, so the next runs get it. Or let it review itself: “run it and review each one” — after each run it watches what it made like a first viewer, writes a short review (review.md) and improves the workflow; `lev run WORKFLOW --review …`, `lev review RUN`. It can also run by itself every day: “make one at 8, 12 and 4 every day” (`lev schedule`); each run picks something it hasn't made yet. Share a workflow: “export this workflow” packs it into one file (`lev workflow export`); someone else says “import this workflow” with the file or a link (`lev workflow import`), and 开拍 installs the plugins it needs and tells them what it does. Background tasks: say “make one short for each clip, in the background” and 开拍 hands each job to a background agent in a project of its own; check them with `lev task`."
         },
         "zh": {
           "name": "工作流和后台任务",
-          "description": "把一种做视频的方法存下来，以后换新素材，开拍在后台自动再做一遍，不用人盯着。说「把这次的做法存成工作流」，开拍会先问你每次换什么、遇到特殊情况怎么办，商量好再保存；以后说「用它处理这几条视频」就行。看了它做的视频想改哪里，就在那条视频的项目里说：开拍改好这一条，也把意见改进工作流，下一条就照着做。也可以让它自己复盘：说「跑完每条都复盘一下」，每次跑完它会像第一个观众那样看一遍成片，写一份简短的复盘（复盘.md），再改进工作流；命令行是 `lev run 工作流 --review …`、`lev review 运行编号`。还能每天到点自己跑：说「每天 8 点、12 点、16 点各做一条」（命令行 `lev schedule`），每次自己挑一个以前没做过的。后台任务：说「这几条视频各剪一条短片，放后台做」，开拍会把每件活交给一个后台智能体，各自在新项目里做；用 `lev task` 查看进度。"
+          "description": "把一种做视频的方法存下来，以后换新素材，开拍在后台自动再做一遍，不用人盯着。说「把这次的做法存成工作流」，开拍会先问你每次换什么、遇到特殊情况怎么办，商量好再保存；以后说「用它处理这几条视频」就行。看了它做的视频想改哪里，就在那条视频的项目里说：开拍改好这一条，也把意见改进工作流，下一条就照着做。也可以让它自己复盘：说「跑完每条都复盘一下」，每次跑完它会像第一个观众那样看一遍成片，写一份简短的复盘（复盘.md），再改进工作流；命令行是 `lev run 工作流 --review …`、`lev review 运行编号`。还能每天到点自己跑：说「每天 8 点、12 点、16 点各做一条」（命令行 `lev schedule`），每次自己挑一个以前没做过的。分享工作流：说「把这个工作流导出来」，开拍把它打包成一个文件（命令行 `lev workflow export`）；别人说「导入这个工作流」，给出文件或网址（`lev workflow import`），开拍会装上它要用的插件，再告诉对方它会做什么。后台任务：说「这几条视频各剪一条短片，放后台做」，开拍会把每件活交给一个后台智能体，各自在新项目里做；用 `lev task` 查看进度。"
         }
       }
     }

@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T09:45",
+    "date": "2026-12-10",
+    "zh": [
+      "工作流可以分享了：说「把这个工作流导出来」，开拍把它打包成一个文件，里面是步骤和每次都要用的配乐等素材，不带你提过的改进意见和旧版本。别人说「导入这个工作流」，给出这个文件或下载网址，开拍检查过后存下来，缺的插件从插件市场装上，再把步骤读一遍，告诉对方它会做什么、有没有可疑的地方。命令行是 lev workflow export 和 lev workflow import。"
+    ],
+    "en": [
+      "Workflows can be shared: say “export this workflow” and Kaipai packs it into one file with its steps and the music and other files every run uses, without your feedback history or earlier versions. Someone else says “import this workflow” and gives the file or a link to it; Kaipai checks it, installs the plugins it needs from the plugin market, then reads the steps and tells them what it does and anything that looks unsafe. On the command line: lev workflow export and lev workflow import."
+    ]
+  },
+  {
     "id": "2026-12-09T20:14",
     "date": "2026-12-09",
     "zh": [

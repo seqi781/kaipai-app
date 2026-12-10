@@ -938,6 +938,8 @@ USAGE = """Usage:
                                    (--review: afterwards it watches what it made and improves the workflow)
   lev review RUN                   review a run that delivered: watch it, write output/review.md, improve the workflow
   lev schedule [add|remove|tick]   run a workflow by itself every day at set times (no argument: list them)
+  lev workflow export NAME [FILE]  pack a workflow into one file to share: its steps and files (.kaipai-workflow.zip)
+  lev workflow import FILE|URL     add a workflow someone shared (--name NEW: under another name; --replace)
   lev task "WHAT TO DO" [FILE …]   hand a job to a background agent in a new project (--budget DOLLARS, default 2)
   lev task [ID] [--stop]           list the background tasks, show one, or stop one
   lev tutorial [ID]                install a tutorial: a ready-made project to replay and try (list: lev tutorial list)
@@ -1067,6 +1069,54 @@ def schedule_main(args: list[str]) -> None:
             raise schedules.ScheduleError("lev schedule [add WORKFLOW --at HH:MM,… [--tz ZONE] [--review] [INPUT=VALUE …] "
                                           "| remove ID | tick]")
     except (schedules.ScheduleError, workflows.WorkflowError) as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(2)
+
+
+def workflow_main(args: list[str]) -> None:
+    """lev workflow …: share workflows (lev/workflows.py export() / import_()). exit 2 = it couldn't be done."""
+    from . import workflows
+
+    try:
+        if not args:
+            show_workflows()
+            print(f"{DIM}Share one: lev workflow export NAME [FILE] · add one someone shared: "
+                  f"lev workflow import FILE|URL [--name NEW] [--replace]{RESET}")
+            return
+        if args[0] == "export" and len(args) in (2, 3):
+            r = workflows.export(args[1], args[2] if len(args) == 3 else None)
+            print(r["file"])
+            print(f"{DIM}{r['bytes'] / 1e6:.1f} MB: the steps and {r['assets']} file(s); left out: the feedback "
+                  f"history, earlier versions, which project it came from.{RESET}", file=sys.stderr)
+            for w in r["warnings"]:
+                print(f"{RED}Check before sharing it: {w}{RESET}", file=sys.stderr)
+            return
+        if args[0] == "import" and len(args) >= 2:
+            if os.environ.get("LEV_TASK_ID"):
+                raise workflows.WorkflowError("This is a background task: it can't import workflows.")
+            source, name, replace, rest = args[1], None, False, args[2:]
+            while rest:
+                a = rest.pop(0)
+                if a == "--name" and rest:
+                    name = rest.pop(0)
+                elif a == "--replace":
+                    replace = True
+                else:
+                    raise workflows.WorkflowError(f"Don't know {a!r}.")
+            r = workflows.import_(source, name, replace, Path.cwd(), lambda t: print(f"{DIM}{t}{RESET}", file=sys.stderr))
+            wf = r["workflow"]
+            print(("Replaced" if r["replaced"] else "Imported") + f" {wf['name']!r}.\n{workflows.describe(wf)}")
+            if r["installed"]:
+                print("Installed from the plugin market: " + ", ".join(r["installed"]))
+            if r["not_ready"]:
+                print(f"{RED}Not ready yet (runs won't start until they are): {', '.join(r['not_ready'])}. "
+                      f"Add the keys or turn them on in /plugins.{RESET}")
+            print(f"\nSomeone else wrote these steps; read them before running it:\n\n{wf['steps']}\n")
+            req = " ".join(f"{x['name']}=…" for x in wf["inputs"] if x["required"])
+            print(f"{DIM}Run it: lev run \"{wf['name']}\" {req}{RESET}".rstrip())
+            return
+        raise workflows.WorkflowError("lev workflow [export NAME [FILE] | import FILE|URL [--name NEW] [--replace]]")
+    except workflows.WorkflowError as e:
         print(f"{RED}{e}{RESET}", file=sys.stderr)
         sys.exit(2)
 
@@ -1221,6 +1271,9 @@ def main() -> None:
         return
     if args[:1] == ["schedule"]:  # workflows every day; a request that starts with "schedule" needs quotes
         schedule_main(args[1:])
+        return
+    if args[:1] == ["workflow"]:  # sharing workflows; a request that starts with "workflow" needs quotes
+        workflow_main(args[1:])
         return
     if args[:1] == ["task"]:  # background tasks; a request that starts with "task" needs quotes: lev "task …"
         task_main(args[1:])
