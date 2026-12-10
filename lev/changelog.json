@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-10T20:40",
+    "date": "2026-12-10",
+    "zh": [
+      "爆款拆解能测出更多叠化了：紧挨着硬切的、两边画面都在动的短叠化（0.1～0.8 秒），以前常被漏掉。一条 3D 科普短片从测出 5 个镜头变成 7 个。",
+      "智能体改剪辑单时，如果填的值不对（比如字幕字号），会直接告诉它哪个值不对、能填什么，不用再白试。"
+    ],
+    "en": [
+      "Breakdowns find more dissolves: short ones (0.1–0.8 s) right next to a cut or between moving shots used to be missed. A 3D explainer short now reads as 7 shots instead of 5.",
+      "When the agent edits a cut with a value that isn't allowed (a caption size, say), it is told which value and what it can be, instead of trying again blind."
+    ]
+  },
+  {
     "id": "2026-12-10T19:55",
     "date": "2026-12-10",
     "zh": [

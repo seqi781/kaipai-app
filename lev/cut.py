@@ -1725,8 +1725,9 @@ def edit(workdir, changes, note: str = "", version: str | None = None, by: str =
     if errors:
         raise CutError("Nothing was saved. With these changes the cut has problems:\n"
                        + "\n".join(f"- {e}" for e in errors))
-    if not diff(base, clean):
-        raise CutError(f"These changes leave {base['id']} as it is: nothing was saved.")
+    if not diff(base, clean):  # often a value that isn't allowed and fell back to the old one: say which
+        raise CutError(f"These changes leave {base['id']} as it is: nothing was saved."
+                       + "".join(f"\n- {w}" for w in warns))
     return _keep(workdir, clean, warns, base["id"], by)
 
 

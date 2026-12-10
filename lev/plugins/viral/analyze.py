@@ -74,6 +74,9 @@ def aspect(w: int, h: int) -> str:
 
 SIG_FPS = 12  # tiny grey frames a second, for gradual transitions and brightness
 RGB_W, RGB_H = 48, 27  # small colour frames at the video's own rate (at most 30 a second), for hard cuts
+DIS_MIN = 20.0  # a short dissolve joins two pictures at least this different (mean 0..255 on the small colour frames)
+DIS_MOVE = 2.0  # ... that differ this many times more than the picture moves over the same time on the calmer side
+DIS_BLEND = 0.2  # ... and its middle frame is this close to a mix of them (a jerk of the camera: about 0.25)
 BLEND = 0.3  # a gradual change counts as a dissolve when its middle frame is this close to a mix of both sides
 
 
@@ -157,11 +160,65 @@ def hard_cuts(rgb: np.ndarray, rate: int, duration: float) -> list[float]:
     return [round(c, 2) for c, _ in found if MIN_SHOT <= c <= duration - MIN_SHOT]
 
 
+def dissolves(rgb: np.ndarray, rate: int, duration: float, hard: list[float]) -> list[float]:
+    """Short dissolves between moving shots, which the 0.6 s grey comparison misses. At the video's own rate, frame j
+    is a mix of the frames h before and after (about half and half, and the frames either side of j lean further
+    to their own side), those two frames are different pictures, and they differ far more than the picture moves
+    over the same time on the calmer side, within the same shot (a pan, a zoom or a jerk of the camera isn't a mix,
+    or changes as much before or after as across). Tried for half-lengths of about 0.07 to 0.4 s. Returns the
+    middle times."""
+    if len(rgb) < 8:
+        return []
+    d_all = _diffs(rgb)
+    keep = np.concatenate([[0], np.nonzero(d_all[1:] > 0.5)[0] + 1])
+    g = rgb[keep].astype(np.float32)
+    t = keep / float(rate)
+    n = len(g)
+    sid = np.searchsorted(np.asarray(hard, dtype=np.float64), t + 0.5 / rate, side="right")  # shot of each frame
+    first = np.searchsorted(sid, sid, side="left")
+    last = np.searchsorted(sid, sid, side="right") - 1
+
+    def mix(m, a, b, ab, abab):
+        return np.clip(((m - b) * ab).sum(axis=1) / abab, 0, 1)
+
+    cands: list[tuple[float, float]] = []
+    for h in sorted({max(1, round(x * rate)) for x in (0.07, 0.1, 0.14, 0.2, 0.3, 0.4)}):
+        for lo in range(h + 1, n - h - 1, 512):  # 512 frames at a time: a few MB per array
+            j = np.arange(lo, min(n - h - 1, lo + 512))
+            a, b, m = g[j - h], g[j + h], g[j]
+            ab = a - b
+            abab = np.maximum((ab * ab).sum(axis=1), 1e-6)
+            dab = np.abs(ab).mean(axis=1)
+            alpha = mix(m, a, b, ab, abab)
+            err = np.abs(m - (alpha[:, None] * a + (1 - alpha[:, None]) * b)).mean(axis=1) / np.maximum(dab, 1e-6)
+            steady = (mix(g[j - 1], a, b, ab, abab) > alpha) & (alpha > mix(g[j + 1], a, b, ab, abab))
+            # how much the picture moves over 2h frames before a and after b, not reaching into another shot
+            p0 = np.maximum(j - 3 * h, first[j - h]); span0 = j - h - p0
+            p1 = np.minimum(j + 3 * h, last[j + h]); span1 = p1 - (j + h)
+            before = np.where(span0 >= h, np.abs(a - g[p0]).mean(axis=1) * 2 * h / np.maximum(span0, 1), np.inf)
+            after = np.where(span1 >= h, np.abs(g[p1] - b).mean(axis=1) * 2 * h / np.maximum(span1, 1), np.inf)
+            moves = np.minimum(before, after)
+            ok = ((sid[j - h] == sid[j + h]) & (dab >= DIS_MIN) & (dab >= DIS_MOVE * moves + 3) & (err <= DIS_BLEND)
+                  & (np.abs(alpha - 0.5) <= 0.25) & steady)
+            for k in np.nonzero(ok)[0]:
+                cands.append((float(t[j[k]]), float(dab[k] / (moves[k] + 3))))
+    cands.sort()
+    out: list[tuple[float, float]] = []
+    for c, sc in cands:  # one dissolve shows up at several half-lengths and frames: keep the strongest
+        if out and c - out[-1][0] < 0.3:
+            if sc > out[-1][1]:
+                out[-1] = (c, sc)
+            continue
+        out.append((c, sc))
+    return [round(c, 2) for c, _ in out if all(abs(c - x) >= 0.2 for x in hard) and 0.3 < c < duration - 0.3]
+
+
 def transitions(scores: list[tuple[float, float]], sig: np.ndarray, duration: float,
                 rgb: np.ndarray | None = None, rate: int = 30) -> list[dict]:
     """Where shots change: [{t, kind}]. Hard cuts from the small colour frames (hard_cuts; without them, from
     ffmpeg's scene score, which only sees brightness); gradual ones (dissolves, fades) from the tiny grey frames
-    compared 0.6 s apart: a short peak of change, not a pan's plateau.
+    compared 0.6 s apart: a short peak of change, not a pan's plateau; then short dissolves the grey frames miss
+    (next to a cut, between moving shots) from the colour frames (dissolves).
     kind: "cut", "fade" (one picture melts into the next), "black" / "white" (through black / white)."""
     hard = []
     if rgb is not None and len(rgb) >= 3:
@@ -194,6 +251,10 @@ def transitions(scores: list[tuple[float, float]], sig: np.ndarray, duration: fl
             low = float(bright[max(0, i - k):i + k + 1].min())
             high = float(bright[max(0, i - k):i + k + 1].max())
             out.append({"t": round(t, 2), "kind": "black" if low < 0.05 else "white" if high > 0.95 else "fade"})
+    if rgb is not None and len(rgb) >= 8:
+        for t in dissolves(rgb, rate, duration, hard):
+            if all(abs(t - c["t"]) >= 0.3 for c in out):
+                out.append({"t": t, "kind": "fade"})
     return sorted(out, key=lambda c: c["t"])
 
 
