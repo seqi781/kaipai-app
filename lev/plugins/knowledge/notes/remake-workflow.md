@@ -40,6 +40,18 @@ sources: [kelano86/reverse-video, JuneYaooo/rea-video, OpenMontageInc/OpenMontag
 - 只学了表面（滤镜、字体），没学到结构。
 - 没有对比就交付。
 
+## 一次实测学到的（2026-12-10）
+开拍在后台一次跑完一条 20 秒饮料产品片的复刻（53 分钟，生成 2.74 元，模型 1.81 美元）。学到的：
+- **先数清有几个画面**：「同一构图只换底色」的跳切最容易被数成一个镜头。拆解工具现在按颜色找剪辑点，还是要扫一眼接触表；数字对不上，就逐帧核对。
+- **首帧一组一起出**：用 `ai_images`，一次最多 12 张。一张一张出，那次光首帧就花了半小时。
+- **包装上有字的产品**：先出一张准确的主图，其余镜头都拿它当参考图。`muse-image` 不肯印字时，写「参考图包装上本来就有的字原样保留」（见 [[model-notes-muse]]）。
+- **视频额度花在动作上**：0.5 秒左右的换色镜头，静图加轻推就够；开罐、加冰、倒饮料这种动作链才值得生成视频。12 条额度留 1 条返工。
+- **没有音乐生成服务时**（比如 ElevenLabs 免费档用不了音乐接口），可以按原片的速度用代码合成：
+  - 先算好每一拍的时间（第一拍 + k × 拍长），剪辑点直接放在这些时间上；
+  - 合成的配乐听感单薄，交付时告诉用户，换一首可商用的曲子会更好。
+- **剪辑点按绝对帧位置算**：每个点四舍五入到帧，不要把每段时长累加，误差会越积越多。
+- **数字对不上时先怀疑测量**：对比工具和自己核对的结果对不上，先查测量，再改成片。那次对比工具说只有 17% 卡拍，原因是当时测拍子的算法每拍早 65 毫秒（已修），成片其实卡得很准。
+
 ## 在开拍里（2026 年 12 月的情况）
 - 爆款拆解插件（`viral`）一步做完拆解：`viral_breakdown(链接或 media/ 里的视频, lang)`。
   - 原片下载到 `.lev/breakdowns/<id>/`，剪辑单拿不到它。抖音等平台常要登录，下载不了就请用户把视频存下来放进 `media/`。
@@ -91,6 +103,18 @@ Then shot by shot: time, the beat's job (hook, proof, turn, call to action), fiv
 - Copying lines, framing or music, which turns it into a repost.
 - Learning only the surface (filter, font) and missing the structure.
 - Delivering without comparing.
+
+## What one real run taught (2026-12-10)
+开拍 remade a 20-second drink ad in one unattended background run (53 minutes, ¥2.74 of generation, $1.81 of model). Lessons:
+- **Count the pictures first**: jump cuts that keep the framing and only swap the backdrop colour are the easiest to count as one shot. The breakdown tool finds cuts by colour now, but still glance at the contact sheet; if the numbers disagree, check frame by frame.
+- **Make starting frames as a set**: `ai_images`, up to 12 at once. One at a time, the starting frames alone took half an hour.
+- **Products with words on the packaging**: make one accurate master image first and use it as the reference for every other shot. When `muse-image` won't print the words, say "keep the words already printed on the reference packaging exactly as they are" (see [[model-notes-muse]]).
+- **Spend video clips on actions**: a half-second colour-swap shot is fine as a still with a gentle push-in; action chains (opening the can, adding ice, pouring) are worth generated video. Keep one of the 12 clips for a redo.
+- **With no music generation available** (ElevenLabs' free plan can't use the music API), a track can be synthesized in code at the original's tempo:
+  - work out every beat's time first (first beat + k × beat length) and put the cuts on those times;
+  - a synthesized track sounds thin, so tell the user a licensed song would do better.
+- **Place cuts on absolute frame positions**: round each cut to a frame; adding up segment lengths lets the error grow.
+- **When the numbers disagree, suspect the measurement first**: if the compare tool disagrees with your own check, look at the measuring before changing the video. That run's compare tool reported 17% of cuts on the beat because the beat tracker then put every beat 65 ms early (since fixed); the cuts were actually on the beat.
 
 ## In 开拍 (as of December 2026)
 - The viral breakdown plugin (`viral`) does the breakdown in one call: `viral_breakdown(link or a video in media/, lang)`.
