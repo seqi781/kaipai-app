@@ -13,6 +13,8 @@ import json
 import mimetypes
 import os
 import re
+import shutil
+import subprocess
 import time
 import uuid
 import wave
@@ -26,8 +28,27 @@ from mcp.server.mcpserver.exceptions import ToolError
 BASE = os.environ.get("USEHOOO_BASE_URL", "https://api.usehooo.com/v1").rstrip("/")
 RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "9:21", "2:1", "1:2"]
 TTS_MAX = 600  # characters per speech request
+VIDEO_BATCH = 12  # clips per ai_videos call
+VIDEO_AT_ONCE = 8  # clips generating at the same time (the account's limit; more gets 429 too_many_tasks: wait)
+API_AT_ONCE = 3  # requests with the key in flight at the same time (the docs' limit per key)
+_api_slots: asyncio.Semaphore | None = None
 
 mcp = MCPServer("usehooo")
+
+
+def _api() -> asyncio.Semaphore:
+    """Keeps this plugin under the per-key limit of requests in flight (many clips poll at once)."""
+    global _api_slots
+    if _api_slots is None:
+        _api_slots = asyncio.Semaphore(API_AT_ONCE)
+    return _api_slots
+
+
+def _retry_after(r: httpx.Response, default: float) -> float:
+    try:
+        return max(float(r.headers.get("retry-after") or 0), default)
+    except ValueError:
+        return default
 
 
 def _out(data: Any) -> str:
@@ -65,7 +86,8 @@ async def _post(c: httpx.AsyncClient, path: str, body: dict, idempotent: bool = 
     retry never creates or bills a second task."""
     headers = {**_headers(), **({"Idempotency-Key": uuid.uuid4().hex} if idempotent else {})}
     for attempt in range(4):
-        r = await c.post(f"{BASE}{path}", json=body, headers=headers, timeout=120)
+        async with _api():
+            r = await c.post(f"{BASE}{path}", json=body, headers=headers, timeout=120)
         if r.status_code not in (429, 503) or attempt == 3:
             return r
         try:
@@ -82,16 +104,19 @@ async def _post(c: httpx.AsyncClient, path: str, body: dict, idempotent: bool = 
     return r
 
 
-def _name(name: str | None, kind: str, ext: str) -> Path:
-    """media/<name>.<ext>, never overwriting: ai-image-1.webp, my-shot-2.mp4 …"""
+def _name(name: str | None, kind: str, ext: str, taken: set | None = None) -> Path:
+    """media/<name>.<ext>, never overwriting: ai-image-1.webp, my-shot-2.mp4 … (taken: names already given to
+    other clips of the same batch)."""
     stem = re.sub(r"[^\w\-]+", "-", (name or "").strip(), flags=re.UNICODE).strip("-")[:60] or f"ai-{kind}"
     media = Path.cwd() / "media"
     media.mkdir(exist_ok=True)
+    taken = taken if taken is not None else set()
     p = media / f"{stem}.{ext}"
     i = 2
-    while p.exists():
+    while p.exists() or p in taken:
         p = media / f"{stem}-{i}.{ext}"
         i += 1
+    taken.add(p)
     return p
 
 
@@ -141,9 +166,21 @@ async def _download(c: httpx.AsyncClient, url: str, dest: Path) -> None:
 
 async def _poll(c: httpx.AsyncClient, url: str, limit: float) -> dict:
     start = time.monotonic()
+    wait = 5.0
     while True:
-        await asyncio.sleep(5)
-        r = await c.get(url, headers=_headers(), timeout=30)
+        await asyncio.sleep(wait)
+        wait = 5.0
+        if time.monotonic() - start > limit:
+            raise ToolError(f"Still not finished after {int(limit / 60)} minutes; it keeps running on usehooo "
+                            f"({url.rsplit('/', 1)[-1]}).")
+        try:
+            async with _api():
+                r = await c.get(url, headers=_headers(), timeout=30)
+        except httpx.HTTPError:  # a dropped connection while it generates: ask again
+            continue
+        if r.status_code in (429, 503):  # busy (many clips asking at once): ask again a bit later
+            wait = min(_retry_after(r, 5), 30)
+            continue
         if r.status_code != 200:
             raise _error(r)
         task = r.json()
@@ -152,8 +189,6 @@ async def _poll(c: httpx.AsyncClient, url: str, limit: float) -> dict:
         if task.get("status") == "failed":
             e = task.get("error") or {}
             raise ToolError(f"Generation failed ({e.get('code')}): {e.get('message')} (not charged)")
-        if time.monotonic() - start > limit:
-            raise ToolError(f"Still not finished after {int(limit / 60)} minutes; task {task.get('id')} keeps running on usehooo.")
 
 
 def _cost(task: dict) -> str | None:
@@ -198,6 +233,62 @@ async def ai_image(
     return _out({"path": str(dest.relative_to(Path.cwd())), "model": task.get("model"), "cost": _cost(task)})
 
 
+def _sound(p: Path) -> bool | None:
+    """Does the clip have a sound track? None when ffprobe isn't there to tell."""
+    exe = shutil.which("ffprobe")
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+                            "-of", "csv=p=0", str(p)], capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return bool(r.stdout.strip()) if r.returncode == 0 else None
+
+
+def _clip(prompt: Any, duration: Any = 5, aspect_ratio: Any = "9:16", images: Any = None, name: Any = None,
+          model: Any = "muse-video") -> dict:
+    """One clip's settings, checked before anything is generated (or paid for)."""
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ToolError("Each clip needs a prompt.")
+    try:
+        duration = int(duration)
+    except (TypeError, ValueError):
+        raise ToolError("duration must be 2 to 10 seconds.") from None
+    if not 2 <= duration <= 10:
+        raise ToolError("duration must be 2 to 10 seconds.")
+    if images and (not isinstance(images, list) or len(images) > 4):
+        raise ToolError("images: a list of at most 4.")
+    body: dict[str, Any] = {"model": model or "muse-video", "prompt": prompt, "duration": duration}
+    if r := _ratio(aspect_ratio):
+        body["aspect_ratio"] = r
+    if images:
+        body["images"] = [_image_ref(str(x)) for x in images]
+    return {"body": body, "name": name if isinstance(name, str) else None}
+
+
+async def _video(c: httpx.AsyncClient, clip: dict, taken: set | None = None) -> dict:
+    """Generate one clip and save it into media/. While the account already has as many clips generating as it
+    may (429 too_many_tasks: other clips of a batch, other agents), it waits for one to finish (up to 20 min)."""
+    start = time.monotonic()
+    while True:
+        r = await _post(c, "/videos", clip["body"])
+        if r.status_code in (200, 201, 202):
+            break
+        if r.status_code != 429 or time.monotonic() - start > 20 * 60:
+            raise _error(r)
+        await asyncio.sleep(_retry_after(r, 20))
+    task = await _poll(c, f"{BASE}/videos/{r.json()['id']}", 30 * 60)
+    dest = _name(clip["name"], "video", "mp4", taken)
+    await _download(c, task["url"], dest)
+    out = {"path": str(dest.relative_to(Path.cwd())), "seconds": task.get("duration_seconds"),
+           "size": task.get("aspect_ratio"), "cost": _cost(task)}
+    if await asyncio.to_thread(_sound, dest) is False:
+        out["sound"] = False
+        out["note"] = "This clip came without sound: add sound in the cut, or make it again if it needs its own."
+    return out
+
+
 @mcp.tool(structured_output=False)
 async def ai_video(
     prompt: str,
@@ -208,30 +299,68 @@ async def ai_video(
     model: str = "muse-video",
 ) -> str:
     """Generate one AI video clip (720p MP4, 24 fps, usually with sound) and save it into media/. Takes about
-    1 to 3 minutes; costs ¥0.05 per second. duration: 2 to 10 seconds. prompt: what happens, second by
-    second if needed (action, camera movement, mood, sound); keep it consistent with the duration.
-    images: up to 4 project files (media/...) or https links; the FIRST image is the starting frame (make
-    it the same aspect ratio as the clip, e.g. from ai_image), the rest are references for people, scene and
-    style. A good way to get a consistent look: ai_image first, then animate it here.
-    name: a short file name without extension. Returns the saved path, length and cost."""
-    if not 2 <= int(duration) <= 10:
-        raise ToolError("duration must be 2 to 10 seconds.")
-    body: dict[str, Any] = {"model": model, "prompt": prompt, "duration": int(duration)}
-    if r := _ratio(aspect_ratio):
-        body["aspect_ratio"] = r
-    if images:
-        if len(images) > 4:
-            raise ToolError("At most 4 images.")
-        body["images"] = [_image_ref(x) for x in images]
+    1 to 3 minutes; costs ¥0.05 per second. Several clips: ai_videos makes them at the same time.
+    duration: 2 to 10 seconds. aspect_ratio: 16:9, 9:16, 1:1, 4:3, 3:4, 3:2, 2:3, 5:4, 4:5, 21:9, 9:21, 2:1 or
+    1:2; if the prompt names a ratio it must be this one (a prompt that says another gets refused).
+    prompt: what happens, second by second if needed (action, camera movement, mood, sound); keep it consistent
+    with the duration. images: up to 4 project files (media/...) or https links; the FIRST image is the starting
+    frame (make it the same aspect ratio as the clip, e.g. from ai_image), the rest are references for people,
+    scene and style. name: a short file name without extension. Returns the saved path, length and cost.
+    How this generator tends to behave (from tests; what to make is still up to the user's request):
+    - It follows about 3 to 5 actions in 10 s; more get merged or dropped, and things tend to happen a little
+      earlier than the times written.
+    - Hard cuts inside one clip are unreliable (the face may change after the cut): when the video needs several
+      shots or cuts on the beat, one clip per shot, joined in the cut, is steadier.
+    - A starting frame keeps people, clothes and framing steady. For a first-person (POV) view, a starting frame
+      seen through the viewer's eyes keeps the viewer out of the picture; text alone often shows them.
+    - It knows only what the prompt says: a shot taken from a longer script needs its setting (era, place, who),
+      and a one-line idea gives a generic clip unless it is written out (who, where, action, camera, sound).
+    - What happens to objects goes better spelled out in order (pick it up, tap it, cut it, then taste it).
+    - Now and then a clip comes without sound; the result then says "sound": false."""
+    clip = _clip(prompt, duration, aspect_ratio, images, name, model)
     async with httpx.AsyncClient() as c:
-        r = await _post(c, "/videos", body)
-        if r.status_code not in (200, 201, 202):
-            raise _error(r)
-        task = await _poll(c, f"{BASE}/videos/{r.json()['id']}", 30 * 60)
-        dest = _name(name, "video", "mp4")
-        await _download(c, task["url"], dest)
-    return _out({"path": str(dest.relative_to(Path.cwd())), "seconds": task.get("duration_seconds"),
-                 "size": task.get("aspect_ratio"), "cost": _cost(task)})
+        return _out(await _video(c, clip))
+
+
+@mcp.tool(structured_output=False)
+async def ai_videos(clips: list[dict[str, Any]]) -> str:
+    """Generate several AI video clips at the same time and save them into media/: up to 12 per call, 8
+    generating at once, so a batch takes about as long as its slowest clip instead of one after another (several
+    minutes; with more than 8, or other agents generating too, some wait their turn). clips: a list of
+    {"prompt", "duration" (2-10, default 5), "aspect_ratio" (default "9:16"), "images", "name"}, each the same as
+    in ai_video (read its notes on how the generator behaves). Costs ¥0.05 per second of every clip made; before
+    a big batch, check ai_balance and tell the user what it may cost. Every clip gets its own result (path,
+    seconds, cost, or its error); one failing doesn't stop the others. Make the starting frames first, then send
+    all the clips here."""
+    if not clips:
+        raise ToolError("No clips.")
+    if len(clips) > VIDEO_BATCH:
+        raise ToolError(f"At most {VIDEO_BATCH} clips per call; send the rest in another call.")
+    todo = []
+    for i, x in enumerate(clips, 1):
+        if not isinstance(x, dict):
+            raise ToolError(f"Clip {i} must be an object with a prompt.")
+        try:
+            todo.append(_clip(x.get("prompt"), x.get("duration", 5), x.get("aspect_ratio", "9:16"),
+                              x.get("images"), x.get("name"), x.get("model", "muse-video")))
+        except ToolError as e:
+            raise ToolError(f"Clip {i}: {e}") from None
+    slots = asyncio.Semaphore(VIDEO_AT_ONCE)
+    taken: set = set()
+
+    async def one(c: httpx.AsyncClient, i: int, clip: dict) -> dict:
+        async with slots:
+            try:
+                return {"clip": i, **await _video(c, clip, taken)}
+            except Exception as e:  # noqa: BLE001  one clip's trouble mustn't lose the others
+                return {"clip": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
+
+    async with httpx.AsyncClient() as c:
+        results = await asyncio.gather(*(one(c, i, clip) for i, clip in enumerate(todo, 1)))
+    total = sum(float(r["cost"].lstrip("¥")) for r in results if r.get("cost"))
+    made = sum(1 for r in results if "path" in r)
+    return _out({"made": made, "failed": len(results) - made, "cost": f"¥{total:.2f}" if total else None,
+                 "clips": results})
 
 
 def _chunks(text: str) -> list[str]:

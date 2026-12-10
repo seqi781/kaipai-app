@@ -16,6 +16,7 @@
       "tools": [
         { "name": "ai_image", "side_effect": "write" },
         { "name": "ai_video", "side_effect": "write" },
+        { "name": "ai_videos", "side_effect": "write" },
         { "name": "ai_voice", "side_effect": "write" },
         { "name": "ai_balance", "side_effect": "read" }
       ],

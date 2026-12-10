@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-10T15:32",
+    "date": "2026-12-10",
+    "zh": [
+      "AI 视频可以一次同时生成好几条了（一次最多 12 条），一批的时间差不多就是最慢那一条的时间，不用再一条一条等。",
+      "每条生成完会检查有没有声音，偶尔没声音时会告诉智能体。智能体也知道了这个视频模型的脾气：一条里动作太多会被合并、多镜头分开生成再剪更稳、要人物前后一致先出首帧，做出来更靠谱。"
+    ],
+    "en": [
+      "AI video clips can now be made several at once (up to 12 per call), so a batch takes about as long as its slowest clip instead of one after another.",
+      "Every clip is checked for sound, and the agent is told when one came without it. The agent also knows the generator's habits now: too many actions in one clip get merged, several shots come out steadier made one by one and joined in the cut, and a starting frame keeps people consistent."
+    ]
+  },
+  {
     "id": "2026-12-10T14:13",
     "date": "2026-12-10",
     "zh": [
