@@ -36,6 +36,7 @@ sources: [digitalsamba/agent-video-toolkit]
 ## 在开拍里
 - `ai_voice(text, voice, name)`：48 种声音（含方言、英文），每 1 万字 ¥3，WAV；**不能调语速**，靠标点和拆句控制节奏。文本没过安全检查就别重试，告诉用户。
 - `kokoro_speak(text, voice, speed, name)`：本地免费，速度约等于时长；`voice` 3~57 中文女声、58~102 中文男声、0~2 英文女声；`speed` 0.5~2.0。中文每个逗号会停约 0.3 秒，做快节奏的科普时：`speed` 1.3，再用 ffmpeg 的 `silencedetect` 找出停顿，每处剪到约 0.16 秒，节奏才接近爆款（实测：37 秒 → 34 秒）。或者 `piper_speak(text, "zh" | "en", speed)`：很快，每种语言一个声音，中文声音读不了英文词。本地语音插件装了哪个就用哪个。
+- ElevenLabs 配音插件（在插件市场里装，工具是 `text_to_speech`）：念中文用 `eleven_v3` 模型，多语言 v2 模型错字多（2026-12-10 实测：语音识别错 23%，v3 不到 2%）。免费版生成的配音不能商用，公开发布要注明 elevenlabs.io；声音库里的中文母语声音，免费版也调不了。
 - 放进剪辑单：每句一条 `sounds`，`{"src": "media/vo-03.wav", "start": 6.2, "volume": 1.0}`，不写 `dur` 就放完整个文件；下一句的 `start` = 这句的 `start` + 它的时长 + 停顿。工具会返回时长，也可以用 `ffprobe -v error -show_entries format=duration -of csv=p=0 media/vo-03.wav` 查。
 - 字幕：`transcribe(file, hint=原文)`，再 `transcript_fix(file, script=原文)` 让字幕每个字都来自原文，然后剪辑单写 `captions: "auto"`。
 - 有配乐就开 `duck: true`（见 [[ducking]]）。
@@ -73,6 +74,7 @@ Voice-over production means choosing the voice, generating (or recording) the na
 ## In 开拍
 - `ai_voice(text, voice, name)`: 48 voices (Chinese dialects and English included), ¥3 per 10,000 characters, WAV; **speed can't be changed**, so control pace with punctuation and by splitting lines. If the text fails the safety check, don't retry: tell the user.
 - `kokoro_speak(text, voice, speed, name)`: local and free, taking about as long as the audio; `voice` 3–57 Chinese female, 58–102 Chinese male, 0–2 English female; `speed` 0.5–2.0. In Chinese it pauses about 0.3 s at every comma; for a brisk explainer, use `speed` 1.3, then find the pauses with ffmpeg's `silencedetect` and cut each to about 0.16 s, which brings the pace close to viral explainers (measured: 37 s → 34 s). Or `piper_speak(text, "zh" | "en", speed)`: very fast, one voice per language, and the Chinese voice can't read English words. Use whichever local voice plugin is installed.
+- The ElevenLabs voice plugin (from the plugin market; the tool is `text_to_speech`): for Chinese use the `eleven_v3` model; the multilingual v2 model misreads a lot (a 2026-12-10 test: 23% of characters misrecognised, under 2% with v3). Audio from the free plan can't be used commercially and must credit elevenlabs.io when published, and the library's native Chinese voices aren't available on it.
 - Into the cut: one `sounds` entry per line, `{"src": "media/vo-03.wav", "start": 6.2, "volume": 1.0}`, leaving out `dur` to play the whole file; the next line's `start` = this line's `start` + its length + the pause. The tools return the length; or check it with `ffprobe -v error -show_entries format=duration -of csv=p=0 media/vo-03.wav`.
 - Captions: `transcribe(file, hint=the text)`, then `transcript_fix(file, script=the text)` so every word of the captions comes from your script, then `captions: "auto"` in the cut.
 - With music, turn on `duck: true` (see [[ducking]]).
