@@ -1,5 +1,15 @@
 [
   {
+    "id": "2026-12-10T18:23",
+    "date": "2026-12-10",
+    "zh": [
+      "卡点更准了：爆款拆解和测歌的节拍，以前每一拍都算早了约 0.065 秒，鼓点之间有密集镲片的歌还可能把反拍当成正拍，有的歌速度也测错（一首 150 BPM 的歌测成 100）。现在拍子的位置和鼓点相差不到 0.01 秒，照着剪，剪辑点就落在鼓点上；「卡在拍子上的剪辑点」这个数也准了。"
+    ],
+    "en": [
+      "Beat-matching is more accurate: viral breakdowns and song beat-finding used to put every beat about 0.065 s early, could take the off-beat for the beat in songs with busy hi-hats, and misread some tempos (a 150 BPM song came out as 100). Beats now land within 0.01 s of the drum hits, so cuts placed on them land on the hits, and the share of cuts on the beat is measured correctly."
+    ]
+  },
+  {
     "id": "2026-12-10T17:41",
     "date": "2026-12-10",
     "zh": [

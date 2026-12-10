@@ -453,8 +453,14 @@ def _beats(path: Path) -> dict:
         raise ToolError("Too short to find a beat.")
     beats = tb["beats"]
     fr = A.SR / A.HOP
+
+    def at(t: float) -> float:  # how much new sound starts at a beat (the most within two hops of it)
+        k = int(round((t - A.ENV_T0) * fr))
+        near = env[max(0, k - 2):max(0, min(len(env), k + 3))]
+        return float(near.max()) if len(near) else 0.0
+
     # bar starts: the one of four beat phases with the most new sound on it
-    strength = [float(sum(env[min(len(env) - 1, int(b * fr))] for b in beats[k::4])) for k in range(min(4, len(beats)))]
+    strength = [sum(at(b) for b in beats[k::4]) for k in range(min(4, len(beats)))]
     bars = beats[int(max(range(len(strength)), key=strength.__getitem__)):][::4] if strength else []
     db = []
     for i in range(int(len(y) / A.SR)):

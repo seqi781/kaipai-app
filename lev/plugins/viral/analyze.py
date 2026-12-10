@@ -31,7 +31,10 @@ CUT_SCORE = 0.3  # ffmpeg's scene score from which a frame starts a new shot
 MIN_SHOT = 0.2  # a "shot" shorter than this is a flash: it stays part of the shot before
 MAX_FRAMES = 120  # shot frames at most (beyond, the shortest neighbouring shots share one)
 COLS, ROWS = 6, 5  # a contact sheet
-SR, HOP, NFFT = 11025, 256, 1024  # audio analysis: sample rate, hop and window (samples)
+# audio analysis: sample rate, hop and window (samples). The window is short (23 ms) so a beat's time is where the
+# hit is (a 93 ms window put beats ~65 ms early); ENV_T0 is the time of the onset envelope's first value.
+SR, HOP, NFFT = 11025, 64, 256
+ENV_T0 = (NFFT - HOP) / 2 / SR  # a value is the change between two windows: their centres' midpoint
 ON_BEAT = 0.07  # a cut this close to a beat (seconds) is on the beat
 MAX_AUDIO_S = 900
 
@@ -341,32 +344,44 @@ def decode(path: Path, max_s: float = MAX_AUDIO_S) -> np.ndarray | None:
 
 
 def onset_envelope(y: np.ndarray) -> np.ndarray:
-    """How much new sound starts in each hop (spectral flux of the log spectrum), 0..1."""
+    """How much new sound starts in each hop, 0..1: the spectral flux of the log spectrum in ~40 bands spaced like
+    pitch (30 Hz up), so a kick's few low bins count as much as a hi-hat's hundreds of high ones (summed bin by bin,
+    hats on the off-beats won the beat). Value k is at k * HOP / SR + ENV_T0 seconds."""
     n = 1 + (len(y) - NFFT) // HOP
     if n < 8:
         return np.zeros(0, dtype=np.float32)
     win = np.hanning(NFFT).astype(np.float32)
+    bins = NFFT // 2 + 1
+    freqs = np.fft.rfftfreq(NFFT, 1 / SR)
+    edges = np.unique(np.clip(np.searchsorted(freqs, np.geomspace(30.0, SR / 2, 41)), 1, bins - 1))
+    widths = np.diff(np.append(edges, bins)).astype(np.float32)
     env = np.zeros(n, dtype=np.float32)
     prev = None
-    for a in range(0, n, 2048):
-        idx = np.arange(NFFT)[None, :] + HOP * np.arange(a, min(n, a + 2048))[:, None]
-        mag = np.log1p(10 * np.abs(np.fft.rfft(y[idx] * win, axis=1)))
-        stack = mag if prev is None else np.vstack([prev[None, :], mag])
+    for a in range(0, n, 4096):
+        idx = np.arange(NFFT)[None, :] + HOP * np.arange(a, min(n, a + 4096))[:, None]
+        mag = np.abs(np.fft.rfft(y[idx] * win, axis=1))
+        band = np.log1p(100 * (np.add.reduceat(mag, edges, axis=1) / widths))  # mean level per band, log
+        stack = band if prev is None else np.vstack([prev[None, :], band])
         flux = np.maximum(0, np.diff(stack, axis=0)).sum(axis=1)
         env[a + (1 if prev is None else 0):a + (1 if prev is None else 0) + len(flux)] = flux
-        prev = mag[-1]
-    env -= np.convolve(env, np.ones(16) / 16, mode="same")  # take out the slow swell
+        prev = band[-1]
+    k = max(1, round(0.37 * SR / HOP))
+    env -= np.convolve(env, np.ones(k) / k, mode="same")  # take out the slow swell
     env = np.maximum(env, 0)
     top = float(env.max()) or 1.0
     return env / top
 
 
 def tempo_beats(env: np.ndarray) -> dict:
-    """The steady pulse in the onset envelope: {bpm, strength (0..1: how clearly it repeats), beats [s]}."""
+    """The steady pulse in the onset envelope: {bpm, strength (0..1: how clearly it repeats), beats [s]}. The tempo
+    and where the beats fall come from the envelope smoothed over ~30 ms; each beat's time is the strongest hit
+    near it in the envelope itself."""
     fr = SR / HOP
     if len(env) < fr * 4:
         return {}
-    e = env - env.mean()
+    taps = np.hanning(7)[1:-1]
+    smooth = np.convolve(env, taps / taps.sum(), mode="same")
+    e = smooth - smooth.mean()
     spec = np.fft.rfft(e, 2 * len(e))
     ac = np.fft.irfft(spec * np.conj(spec))[:len(e)]
     ac /= ac[0] or 1.0
@@ -384,13 +399,13 @@ def tempo_beats(env: np.ndarray) -> dict:
             lag += 0.5 * (y0 - y2) / d
     strength = float(max(0.0, ac[lags[i]]))
     phases = np.arange(int(lag))
-    sums = [env[np.round(np.arange(p, len(env), lag)).astype(int).clip(0, len(env) - 1)].sum() for p in phases]
+    sums = [smooth[np.round(np.arange(p, len(env), lag)).astype(int).clip(0, len(env) - 1)].sum() for p in phases]
     p0 = float(phases[int(np.argmax(sums))]) if len(phases) else 0.0
     beats, w = [], max(1, int(lag * 0.12))
     for b in np.arange(p0, len(env), lag):
         k = int(round(b))
         lo, hi = max(0, k - w), min(len(env), k + w + 1)
-        beats.append(round(float((lo + int(np.argmax(env[lo:hi]))) / fr), 3))
+        beats.append(round(float((lo + int(np.argmax(env[lo:hi]))) / fr + ENV_T0), 3))
     return {"bpm": round(float(60 * fr / lag), 1), "strength": round(strength, 2), "beats": beats}
 
 
