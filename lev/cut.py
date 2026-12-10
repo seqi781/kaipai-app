@@ -28,7 +28,7 @@
 
 第 2 版（lev.cut@2）在第 1 版上加了几样，全是可选的；用到了才存成 @2，没用到仍存成 @1（旧版开拍照样能出片）：
 
-    段上   "look": 这一段的调色（盖过整条片子的）
+    段上   "look": 这一段的调色（盖过整条片子的；"none" = 这一段不调色）
            "focus": cover 裁掉边时保留哪里，{"x": 0-1, "y": 0-1}（0 = 左 / 上），或者随时间移动的
                     [{"t": 段里的秒数, "x", "y"}, …]（让人脸一直在竖屏中间）
     整条   "look": "none" | "warm" | "cool" | "vivid" | "film" | "bw" | "vintage" | "media/<查色表>.cube"
@@ -678,6 +678,8 @@ def check(cut, workdir) -> tuple[dict, list[str], list[str]]:
         look = _look(s.get("look"), workdir, sid, errors, warns)  # 第 2 版：只在用到时才写进去
         if look:
             seg["look"] = look
+        elif str(s.get("look") or "").strip().lower() == "none":
+            seg["look"] = "none"  # 这一段不调色，整条片子有 look 也不跟
         focus = _focus(s.get("focus"), seg["dur"], sid, warns)
         if focus:
             seg["focus"] = focus
@@ -1630,6 +1632,8 @@ def render(workdir, version: str | None = None, quality: str = "preview") -> dic
     for s in segs:
         rel, src = media(s, str(s.get("id")))
         look = s.get("look") or cut.get("look") or ""  # 段上的调色盖过整条片子的
+        if look == "none":  # 段上写明不调色
+            look = ""
         lut = media({"look": look}, str(s.get("id")), "look")[1] if look and look not in _LOOK else None
         items.append((s, src, _source(workdir, rel, src, infos), look, lut))
     music = media(cut["music"], "music")[1] if cut.get("music") else None

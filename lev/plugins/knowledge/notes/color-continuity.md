@@ -37,7 +37,7 @@ sources: [dacnay816y62-hub/cinema-dna-21x9x3, Alisa0808/vox-director, sarpstar/c
 ## 在开拍里
 - 整条片子一个 look：剪辑单顶层写 `"look": "film"` 或 `"look": "media/luts/<文件>.cube"`。
 - 剪辑单没有单段的曝光、白平衡调节。偏了的镜头两种修法：用 `ai_image` 或 `ai_video` 以主镜头为参考重新生成（`ai_video` 的 `images` 第一张是起始画面）；或者用 Bash 里的 ffmpeg（`eq=brightness=0.03:saturation=0.95`、`colortemperature=temperature=5500`）修好另存进 `media/`。
-- 段上的 `look` 是给有意的变化用的（回忆、梦境），不是用来修差异的；而且段上写 `none` 取消不了整条的 look。
+- 段上的 `look` 是给有意的变化用的（回忆、梦境），不是用来修差异的；段上写 `none` 就是这一段不调色。
 - 整条的 look 也会给动效片段调色，动效和画面一起变色；不想要就把 look 写在素材段上。动效之间的统一靠同一个主题（见 [[remotion-templates-and-themes]]）。
 
 <!-- en -->
@@ -72,5 +72,5 @@ Every generation decides its own light, colour temperature and contrast; switchi
 ## In 开拍
 - One look for the whole video: `"look": "film"` or `"look": "media/luts/<file>.cube"` at the top level of the cut.
 - The cut has no per-segment exposure or white balance. Two ways to fix an outlier: regenerate it with `ai_image` or `ai_video` using the hero shot as reference (the first of `ai_video`'s `images` is the starting frame); or correct it with ffmpeg through Bash (`eq=brightness=0.03:saturation=0.95`, `colortemperature=temperature=5500`) and save the result in `media/`.
-- A segment `look` is for deliberate changes (flashbacks, dreams), not for fixing mismatches; and `none` on a segment can't cancel the cut's look.
+- A segment `look` is for deliberate changes (flashbacks, dreams), not for fixing mismatches; `none` on a segment leaves it ungraded.
 - A cut-wide look also grades motion segments, so graphics shift with the footage; if you don't want that, put the look on the footage segments. Motion stays consistent through one theme (see [[remotion-templates-and-themes]]).

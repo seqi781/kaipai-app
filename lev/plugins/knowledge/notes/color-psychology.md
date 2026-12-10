@@ -55,7 +55,7 @@ sources: [LottieFiles/motion-design-skill, dacnay816y62-hub/cinema-dna-21x9x3]
 
 ## 在开拍里
 - look 和情绪：`warm` 亲近、有食欲；`cool` 冷静、科技、孤独；`vivid` 热闹；`film` 克制、有叙事感；`bw` 严肃、回忆；`vintage` 怀旧。
-- 一条片子里换情绪：在段上写不同的 `look`（例如回忆段用 `bw`）。整条也写了 look 时，段上的盖过整条的，但段上写 `none` 取消不了整条的；要有段落完全不调色，就只在段上写。
+- 一条片子里换情绪：在段上写不同的 `look`（例如回忆段用 `bw`）。整条也写了 look 时，段上的盖过整条的；段上写 `none`，这一段就完全不调色。
 - 动效里的情绪主要靠主题和强调色 `color`；数据的涨跌色按观众的习惯定。
 - 生成画面时把冷暖、饱和度、明暗直接写进提示词（「低饱和的冷蓝色调，只有她的红围巾是亮的」）。
 
@@ -109,6 +109,6 @@ How the light source itself (tungsten, golden hour, overcast, screen glow) carri
 
 ## In 开拍
 - Looks and mood: `warm` intimate and appetising; `cool` calm, techy, lonely; `vivid` lively; `film` restrained and story-like; `bw` serious or remembered; `vintage` nostalgic.
-- Changing mood within a video: put a different `look` on segments (e.g. `bw` for a flashback). With a cut-wide look as well, the segment's look wins, but `none` on a segment can't cancel the cut's; to leave some segments ungraded, set looks on segments only.
+- Changing mood within a video: put a different `look` on segments (e.g. `bw` for a flashback). With a cut-wide look as well, the segment's look wins; `none` on a segment leaves it ungraded.
 - In motion graphics, mood comes mainly from the theme and the accent `color`; colour data gains and losses the way the audience expects.
 - When generating pictures, write temperature, saturation and brightness straight into the prompt ("desaturated cold blue tones, only her red scarf is vivid").

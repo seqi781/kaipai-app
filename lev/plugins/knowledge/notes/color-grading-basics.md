@@ -45,7 +45,7 @@ sources: [sarpstar/cinecode, Moh4696/cinematic-skill, dacnay816y62-hub/cinema-dn
 ## 在开拍里
 - 整条片子统一：剪辑单顶层写 `"look": "film"`。只改某一段：在那一段写 `"look"`，它盖过整条的。
 - 注意三点：
-  1. 段上写 `"look": "none"` 不能取消整条的 look，会退回整条片子的 look。想让某几段不调色，就别写整条的，只写在要调的那些段上。
+  1. 段上写 `"look": "none"`，这一段就不调色，整条片子的 look 管不到它。
   2. 整条的 look 也会给动效片段（片头卡、数据卡）调色；叠加层和文字不受影响。想让动效保持主题原色，就把 look 写在素材段上。
   3. look 在段上文字之前作用，所以文字颜色不会被改。
 - 剪辑单没有曝光、白平衡滑杆。个别素材太暗、偏色，用 Bash 里的 ffmpeg（`eq`、`colorbalance`、`colortemperature` 滤镜）先修好另存进 `media/`，再进剪辑单。
@@ -91,7 +91,7 @@ Getting the light right when shooting or generating saves far more effort than f
 ## In 开拍
 - One look for the whole video: put `"look": "film"` at the top level of the cut. One segment only: put `"look"` on that segment; it overrides the cut's.
 - Three things to know:
-  1. `"look": "none"` on a segment doesn't cancel the cut's look; that segment falls back to the cut's look. To leave some segments ungraded, skip the cut-wide look and put it only on the segments you want graded.
+  1. `"look": "none"` on a segment leaves that segment ungraded, whatever the cut's look is.
   2. A cut-wide look also grades motion segments (title cards, data cards); overlays and text are untouched. To keep motion in its theme colours, put the look on the footage segments.
   3. The look is applied before a segment's text, so text colours are never changed.
 - The cut has no exposure or white-balance sliders. For a clip that's too dark or off-colour, fix it first with ffmpeg through Bash (the `eq`, `colorbalance` or `colortemperature` filters), save the result in `media/`, then use it in the cut.
