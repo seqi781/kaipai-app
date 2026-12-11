@@ -19,6 +19,7 @@ import { fileKind, fileUrl, fmtWhen, thumbUrl, type T } from "./common";
 import type { Key } from "./i18n";
 import Markdown from "./Markdown";
 import { Badge, MultiCam, NowLine, PublishCopy, nowOf, partOwner, statusKey, type Agent, type Cam, type Crew } from "./Crew";
+import { WorksShelf, useWorks } from "./Works";
 
 export type Seg = {
   id: string;
@@ -478,6 +479,8 @@ export function Monitor({
   onExport,
   crew,
   working,
+  lang = "zh",
+  outputKey = "",
 }: {
   desk: Desk;
   t: T;
@@ -487,8 +490,14 @@ export function Monitor({
   onExport: (version: string) => void;
   crew?: Crew;
   working?: boolean;
+  lang?: string;
+  outputKey?: string; // changes when output/ does: the finished videos are asked for again
 }) {
   const { versions, cut, source, pending } = desk;
+  // the monitor shows the cut versions (drafts) or this project's finished videos (Works.tsx)
+  const finished = useWorks(project, outputKey);
+  const [onWorks, setOnWorks] = useState(false);
+  const showWorks = onWorks && finished.works.length > 0;
   const sel = cut ? versions?.find((v) => v.id === cut.id) : undefined;
   const rows = versionRows(versions ?? [], crew);
   const multi = rows.length > 1;
@@ -523,7 +532,7 @@ export function Monitor({
       },
     });
   }
-  const showWall = wall && cams.length >= 2 && !source;
+  const showWall = wall && cams.length >= 2 && !source && !onWorks;
   const parts = agents.flatMap((a) => a.task.files.map((f) => ({ ...f, agent: a })));
 
   const onCanPlay = (e: SyntheticEvent<HTMLVideoElement>) => {
@@ -585,8 +594,44 @@ export function Monitor({
           )}
         </div>
       )}
-      <div className={"mon-screen" + (pending && !source && !showWall ? " is-cutting" : "") + (showWall ? " is-wall" : "")}>
-        {showWall ? (
+      {finished.works.length > 0 && (
+        <div className="mon-modes" role="group" aria-label={t("wk_label")}>
+          <button type="button" aria-pressed={!showWorks} onClick={() => setOnWorks(false)}>
+            {t("wk_tabCuts")}
+          </button>
+          <button
+            type="button"
+            aria-pressed={showWorks}
+            onClick={() => {
+              setOnWorks(true);
+              setWall(false);
+            }}
+          >
+            {t("wk_tabWorks", { n: finished.works.length })}
+          </button>
+        </div>
+      )}
+      <div
+        className={
+          "mon-screen" +
+          (pending && !source && !showWall && !showWorks ? " is-cutting" : "") +
+          (showWall ? " is-wall" : "") +
+          (showWorks ? " is-works" : "")
+        }
+      >
+        {showWorks ? (
+          <WorksShelf
+            project={project}
+            works={finished.works}
+            t={t}
+            lang={lang}
+            onChanged={finished.reload}
+            onOpen={(w) => {
+              setOnWorks(false);
+              desk.preview({ folder: "output", name: w.file.replace(/^output\//, "") });
+            }}
+          />
+        ) : showWall ? (
           <MultiCam cams={cams} t={t} />
         ) : source ? (
           <SourceView
@@ -741,7 +786,7 @@ export function Monitor({
         </div>
       )}
 
-      {source?.folder === "output" && fileKind(source.name) === "video" && (
+      {!showWorks && source?.folder === "output" && fileKind(source.name) === "video" && (
         <PublishCopy project={project} video={`output/${source.name}`} t={t} />
       )}
       {cut && (

@@ -1,5 +1,6 @@
-// Home first screen: a screening room of finished videos (one per project, newest first), like the
-// 开拍 v1 works page (2026-12-08, the user's screenshot). The start box is below it, then the projects.
+// Home first screen: a screening room of every finished video (lev/works.py via /api/works, newest first; a
+// project's group — episodes, versions for other platforms — sits together), like the 开拍 v1 works page
+// (2026-12-08, the user's screenshot). The start box is below it, then the projects.
 // - plays one after another, muted, at most CAP seconds each; two <video>s take turns so the new one
 //   slides in while the old one slides out; the picture keeps its shape, a blurred poster fills the sides
 // - caption bottom-left (number, title, meta, progress, buttons); a strip of posters drifts along the bottom
@@ -13,11 +14,21 @@ export type Work = {
   project: string;
   project_name: string;
   category?: string | null;
+  id: string;
   title: string;
-  path: string;
-  versions: number;
-  at: string;
+  file: string; // output/…mp4
+  aspect?: string | null;
+  duration?: number | null;
+  cover?: number | null; // the second whose frame is its cover
+  group?: string | null;
+  idea?: string | null;
+  copy?: string | null; // its publishing copy (.md)
+  created?: string;
 };
+
+/** A finished video's cover frame. */
+export const coverUrl = (w: { project: string; file: string; cover?: number | null }) =>
+  thumbUrl(w.project, w.file, "", w.cover ?? undefined);
 
 const CAP = 20; // seconds per video at most
 const PIECE = 140; // strip item width (16:9 at the strip height) + gap, to work out how many copies fill the screen
@@ -76,8 +87,8 @@ export default function Stage({ works: loaded, t, onNew }: { works: Work[] | nul
     // put the new one at its entry side instantly, then let it slide in; the old one leaves the other way
     v.classList.add("is-prep");
     v.classList.remove("is-on", "is-off");
-    v.poster = thumbUrl(w.project, w.path);
-    v.src = fileUrl(w.project, w.path);
+    v.poster = coverUrl(w);
+    v.src = fileUrl(w.project, w.file);
     v.muted = mutedRef.current;
     void v.offsetWidth;
     v.classList.remove("is-prep");
@@ -93,7 +104,7 @@ export default function Stage({ works: loaded, t, onNew }: { works: Work[] | nul
         }
       }, 1200);
     }
-    b.style.backgroundImage = `url("${thumbUrl(w.project, w.path)}")`;
+    b.style.backgroundImage = `url("${coverUrl(w)}")`;
     b.classList.add("is-on");
     backs[1 - slot.current].current?.classList.remove("is-on");
     if (prog.current) prog.current.style.transform = "scaleX(0)";
@@ -166,7 +177,7 @@ export default function Stage({ works: loaded, t, onNew }: { works: Work[] | nul
   const onMeta = (k: number) => {
     const v = vids[k].current;
     const w = works[iRef.current];
-    if (v && w && k === slot.current && isFinite(v.duration)) setSecs((s) => ({ ...s, [w.project]: Math.round(v.duration) }));
+    if (v && w && k === slot.current && isFinite(v.duration)) setSecs((s) => ({ ...s, [`${w.project}/${w.file}`]: Math.round(v.duration) }));
   };
 
   // the strip: repeat until wider than the screen, then double it so drifting by half loops seamlessly
@@ -182,11 +193,13 @@ export default function Stage({ works: loaded, t, onNew }: { works: Work[] | nul
   if (!n) return null;
 
   const w = works[Math.max(0, i)];
+  const sec = w.duration ? Math.round(w.duration) : secs[`${w.project}/${w.file}`];
   const meta = [
+    w.title !== w.project_name && w.project_name,
+    w.group,
     catLabel(t, w.category),
-    w.versions > 1 && t("reelVersion", { n: w.versions }),
-    secs[w.project] && t("reelSec", { n: secs[w.project] }),
-    w.at.slice(0, 10),
+    sec && t("reelSec", { n: sec }),
+    (w.created ?? "").slice(0, 10),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -291,7 +304,7 @@ export default function Stage({ works: loaded, t, onNew }: { works: Work[] | nul
                   show(k, k > i ? 1 : -1);
                 }}
               >
-                <img src={thumbUrl(x.project, x.path)} alt="" loading="lazy" decoding="async" />
+                <img src={coverUrl(x)} alt="" loading="lazy" decoding="async" />
               </button>
             ))}
           </div>

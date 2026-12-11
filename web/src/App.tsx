@@ -1001,6 +1001,8 @@ export default function App() {
             onExport={exportVersion}
             crew={crew}
             working={working}
+            lang={lang}
+            outputKey={output.map((f) => `${f.name}@${f.mtime ?? 0}`).join("|")}
           />
           <Timeline desk={desk} t={t} project={pid} media={media} crew={crew} />
 

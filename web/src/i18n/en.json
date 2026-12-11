@@ -529,5 +529,17 @@
   "kb_fetched": "Downloaded to this computer: search finds its text.",
   "kb_notFetched": "Not downloaded yet: run lev knowledge fetch.",
   "kb_citedBy": "Notes drawing on it",
-  "kb_open": "Open"
+  "kb_open": "Open",
+  "wk_label": "This project's finished videos",
+  "wk_tabCuts": "Cut versions",
+  "wk_tabWorks": "Finished · {n}",
+  "wk_ungrouped": "Other",
+  "wk_more": "More",
+  "wk_hasCopy": "copy",
+  "wk_sampleOf": "Example of “{idea}”",
+  "wk_setSample": "Show as an idea's example",
+  "wk_pickIdea": "Pick an idea…",
+  "wk_unsample": "Stop showing as example",
+  "wk_notFinal": "Not a finished video",
+  "wk_failed": "Couldn't change it: {e}"
 }

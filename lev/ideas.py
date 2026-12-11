@@ -142,6 +142,11 @@ def text(idea: dict, lang: str, key: str) -> str:
     return str((i18n.get(lang) or i18n.get("en") or {}).get(key) or "")
 
 
+def samples() -> dict:
+    """{玩法 id: {"project", "file"}}：设成示例的成片。"""
+    return {k: v for k, v in _load()["samples"].items() if isinstance(v, dict)}
+
+
 # ---------- 改 ----------
 
 def set_sample(idea_id: str, project: str | None, file: str | None = None) -> dict:

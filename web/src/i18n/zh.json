@@ -529,5 +529,17 @@
   "kb_fetched": "已下载到本机，搜索能搜到里面的文字。",
   "kb_notFetched": "还没下载：运行 lev knowledge fetch。",
   "kb_citedBy": "引用它的笔记",
-  "kb_open": "打开"
+  "kb_open": "打开",
+  "wk_label": "这个项目的成片",
+  "wk_tabCuts": "剪辑版本",
+  "wk_tabWorks": "成片 · {n}",
+  "wk_ungrouped": "其他",
+  "wk_more": "更多",
+  "wk_hasCopy": "有文案",
+  "wk_sampleOf": "「{idea}」的示例",
+  "wk_setSample": "设为玩法示例",
+  "wk_pickIdea": "选一个玩法…",
+  "wk_unsample": "不再作为示例",
+  "wk_notFinal": "不算成片",
+  "wk_failed": "没改成：{e}"
 }

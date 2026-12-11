@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-11T11:40",
+    "date": "2026-12-11",
+    "zh": [
+      "项目里多了「成片」：监视器上方可以在「剪辑版本」和「成片」之间切换，导出过的片子按分组（比如第几集、横屏版）排成封面墙，点开就播放，下面带发布文案，还能下载、设为玩法示例，或者标成不算成片。",
+      "首页放映厅现在会放所有成片，不再是每个项目只放一条；同一组的几条挨着放。"
+    ],
+    "en": [
+      "Projects now have \"Finished\" videos: above the monitor you can switch between the cut versions and the finished videos, shown as covers in their groups (episodes, a 16:9 version …). Click one to play it with its publishing copy; you can also download it, show it as an idea's example, or mark it as not a finished video.",
+      "The home page's screening room now plays every finished video instead of one per project, with a group's videos side by side."
+    ]
+  },
+  {
     "id": "2026-12-10T23:20",
     "date": "2026-12-10",
     "zh": [

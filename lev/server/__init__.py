@@ -22,6 +22,10 @@
                                    (media/, output/ and the cut previews in .lev/cache/previews/)
     GET  /api/thumb?project=ID&path=media/a.mp4[&t=2.5]    480px JPEG frame (at t seconds; also cut previews), in
                                    .lev/cache/thumbs/<path>/
+    GET  /api/works[?project=ID&all=1]   finished videos (lev/works.py): one project's (all: also those marked not
+                                   final), or every project's for the home page's screening room (a group together)
+    PUT  /api/works?project=ID     {video, title?, group?, cover?, idea?, final?, sample?: idea id | false}
+    GET  /api/ideas                the kinds of video 开拍 can make (lev/ideas.py), with what each lacks here
     GET  /api/cuts?project=ID      versions of the cut (lev/cut.py): id, parent, by, created, title, note,
                                    segs, duration, preview (made yet?), rendering (being made), oldest first
     GET  /api/cut?project=ID&v=v3  one version of the cut (the latest without v)
@@ -71,8 +75,8 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import starlette.websockets
 
-from .. import (cut, guide, machine, media_index, plugins, projects, schedules, system, sessions, tasks, telemetry,
-                tutorial, workflows)
+from .. import (cut, guide, ideas, machine, media_index, plugins, projects, schedules, system, sessions, tasks,
+                telemetry, tutorial, workflows, works)
 from ..naming import AutoNamer, name_from_output
 from . import update
 from ..core import create_agent, providers
@@ -569,6 +573,21 @@ def _make_preview(src: Path, folder: Path, key: str, seg: int, fmt: str, out: Pa
     raise HTTPException(404, "No video in this file")
 
 
+def _reel() -> list[dict]:
+    """The home page's screening room: every finished video of every project (lev/works.py), newest first; the
+    videos of one project's group (episodes, versions for other platforms) sit together, where the newest of
+    them is. Each also has its project's category."""
+    cats = {p["id"]: p.get("category") for p in projects.list_projects()}
+    out, at = [], {}
+    for w in works.all_works():
+        key = (w["project"], w.get("group") or f"#{w['id']}")
+        if key not in at:
+            at[key] = len(out)
+            out.append([])
+        out[at[key]].append({**w, "category": cats.get(w["project"])})
+    return [w for grp in out for w in grp]
+
+
 def _wall_videos() -> list[dict]:
     """Every playable finished video (newest first); if there are few, footage from media/ too."""
     def collect(folder: str) -> list[dict]:
@@ -938,8 +957,35 @@ def create_app() -> FastAPI:
         return {"projects": projects.list_projects()}
 
     @app.get("/api/works")
-    def works():
-        return {"works": projects.list_works()}
+    def works_list(project: str | None = None, all: bool = False):
+        if project:
+            shown = {(s.get("project"), s.get("file")): i for i, s in ideas.samples().items()}
+            return {"works": [{**w, "sample_of": shown.get((project, w["file"]))}
+                              for w in works.list_works(_project_path(project), all)]}
+        return {"works": _reel()}
+
+    @app.put("/api/works")
+    async def works_update(project: str, request: Request):
+        body = await request.json()
+        path = _project_path(project)
+        fields = {k: body[k] for k in ("title", "group", "cover", "idea", "final") if k in body}
+
+        def run():
+            w = works.update(path, str(body.get("video") or ""), **fields)
+            if body.get("sample"):  # show it as the example of an idea (the home page plays it)
+                ideas.set_sample(str(body.get("sample")), project, w["file"])
+            elif body.get("sample") is False and w.get("idea"):  # no longer the example (only if it is it)
+                if ideas.find(w["idea"]).get("sample") == {"project": project, "file": w["file"]}:
+                    ideas.set_sample(w["idea"], None)
+            return w
+        try:
+            return await run_in_threadpool(run)
+        except (works.WorksError, ideas.IdeaError, ValueError) as e:
+            raise HTTPException(400, str(e))
+
+    @app.get("/api/ideas")
+    def ideas_list():
+        return {"ideas": ideas.list_ideas()}
 
     @app.post("/api/projects")
     def project_new(draft: bool = False):
