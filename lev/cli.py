@@ -429,7 +429,8 @@ class Session:
         if self.busy:
             self.noted = recs
             self.agent.say(text, note=True)
-            self.spinner.say(f"{DIM}  Background tasks ended: passed on after the current step{RESET}")
+            self.spinner.say(f"{DIM}  Background tasks: " + ("a question" if any(r.get("asking") for r in recs) else "ended")
+                             + f", passed on after the current step{RESET}")
             return
         if self._idle():
             self.told = (text, recs)
@@ -446,9 +447,11 @@ class Session:
         if not self.told:
             return
         (text, recs), self.told = self.told, None
-        print(f"{DIM}Background tasks you started have ended:{RESET}")
+        print(f"{DIM}From background tasks you started:{RESET}")
         for r in recs:
             print(f"{DIM}  {tasks.line(r)[:160]}{RESET}")
+            for a in r.get("asking") or []:
+                print(f"{DIM}    asks: {a['q'][:200]}{RESET}")
         await self.handle(text, note=True)
 
     def show_tool(self, name: str, args: dict, result: str, is_error) -> None:
@@ -1169,8 +1172,10 @@ USAGE = """Usage:
   lev schedule [add|remove|tick]   run a workflow by itself every day at set times (no argument: list them)
   lev workflow export NAME [FILE]  pack a workflow into one file to share: its steps and files (.kaipai-workflow.zip)
   lev workflow import FILE|URL     add a workflow someone shared (--name NEW: under another name; --replace)
-  lev task "WHAT TO DO" [FILE …]   hand a job to a background agent in a new project (--budget DOLLARS, default 2)
+  lev task "WHAT TO DO" [FILE …]   hand a job to a background agent in a new project (--budget DOLLARS, default 2;
+                                   --accept "WHAT IT MUST MEET", once per criterion: it checks each before delivering)
   lev task [ID] [--stop]           list the background tasks, show one, or stop one
+  lev task ID --ok | --redo "WHY"  accept what a task delivered, or send it back to work with what to fix
   lev tutorial [ID]                install a tutorial: a ready-made project to replay and try (list: lev tutorial list)
   lev tutorial export PROJECT OUT  pack a project as a tutorial (.zip or folder; --link FILE=URL, --no-output)
   lev works [PROJECT]              the finished videos of every project (or one), apart from the cut drafts
@@ -1375,18 +1380,10 @@ def task_main(args: list[str]) -> None:
                 print("  " + tasks.line(r))
             if not recs:
                 print(f"{DIM}None yet.{RESET}")
-            print(f'{DIM}Start one: lev task "what to do" [FILE …] [--budget DOLLARS] · see one: lev task ID · '
-                  f"stop one: lev task ID --stop{RESET}")
+            print(f'{DIM}Start one: lev task "what to do" [FILE …] [--budget DOLLARS] [--accept "what it must meet" …] '
+                  f'· see one: lev task ID · stop one: lev task ID --stop · its result: lev task ID --ok, or '
+                  f'lev task ID --redo "what to fix"{RESET}')
             return
-        if tasks.is_task(args[0]):
-            if len(args) == 1:
-                print(tasks.detail(tasks.get(args[0])))
-                return
-            if args[1:] == ["--stop"]:
-                rec = tasks.stop(args[0])
-                print(f"Task {rec['id']}: {rec['status']}.")
-                return
-            raise tasks.TaskError(f"Usage: lev task {args[0]} [--stop]")
         rest, budget = list(args), None
         if "--budget" in rest:
             i = rest.index("--budget")
@@ -1395,16 +1392,44 @@ def task_main(args: list[str]) -> None:
             except (IndexError, ValueError):
                 raise tasks.TaskError("--budget DOLLARS, e.g. --budget 3") from None
             del rest[i:i + 2]
+        if tasks.is_task(rest[0] if rest else ""):
+            tid, act = rest[0], rest[1:]
+            if not act:
+                print(tasks.detail(tasks.get(tid)))
+                return
+            if act == ["--stop"]:
+                rec = tasks.stop(tid)
+                print(f"Task {rec['id']}: {rec['status']}.")
+                return
+            if act[0] == "--ok" and len(act) <= 2:
+                rec = tasks.accept_result(tid, act[1] if len(act) == 2 else "", by="human")
+                print("Accepted: " + tasks.line(rec))
+                return
+            if act[0] == "--redo" and len(act) == 2:
+                rec = tasks.start(tasks.send_back(tid, act[1], budget, by="human"))
+                print(f"Sent back: task {rec['id']} starts round {len(rec['returns']) + 1} (at most "
+                      f"${rec['max_cost_usd']:g} more). See it: lev task {rec['id']}")
+                return
+            raise tasks.TaskError(f'Usage: lev task {tid} [--stop | --ok [NOTE] | --redo "WHAT TO FIX" '
+                                  "[--budget DOLLARS]]")
+        accept = []
+        while "--accept" in rest:
+            i = rest.index("--accept")
+            if i + 1 >= len(rest):
+                raise tasks.TaskError('--accept "what the result must meet" (one per --accept)')
+            accept.append(rest[i + 1])
+            del rest[i:i + 2]
         if not rest:
             raise tasks.TaskError('Say what to do: lev task "what to do" [FILE …]')
-        recs = tasks.queue([{"brief": rest[0], "files": rest[1:], "max_cost_usd": budget, "where": "new"}],
-                           {"kind": "human"}, Path.cwd())
+        recs = tasks.queue([{"brief": rest[0], "files": rest[1:], "max_cost_usd": budget, "where": "new",
+                             "accept": accept}], {"kind": "human"}, Path.cwd())
         rec = tasks.start(recs[0])
     except tasks.TaskError as e:
         print(f"{RED}{e}{RESET}", file=sys.stderr)
         sys.exit(2)
-    print(f"Task {rec['id']} started in the background (at most ${rec['max_cost_usd']:g}), "
-          f"in a new project: {rec['project']['name']}")
+    print(f"Task {rec['id']} started in the background (at most ${rec['max_cost_usd']:g}"
+          + (f", {len(rec['accept'])} acceptance criteria" if rec.get("accept") else "")
+          + f"), in a new project: {rec['project']['name']}")
     print(f"{DIM}This computer runs {machine.max_agents()} tasks and workflow runs at a time; past that it waits. "
           f"See it: lev task {rec['id']} · "
           f"all tasks: lev task{RESET}")

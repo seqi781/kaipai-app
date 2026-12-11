@@ -1,5 +1,6 @@
 """Workflows plugin (MCP server): the agent makes, changes and runs workflows (lev/workflows.py), and hands jobs
-to background agents (lev/tasks.py: task_start / task_status / task_stop).
+to background agents (lev/tasks.py: task_start / task_status / task_stop), with the rules of handing out work:
+acceptance criteria, task_review (accept or send back), task_ask / task_answer (a helper asks mid-task).
 
 A built-in general plugin: workflows and tasks work the same for every kind of video. The project folder is the
 working directory (开拍 starts the agent there); in a workflow run or a background task, .lev/run.json is there too.
@@ -9,6 +10,7 @@ import asyncio
 import json
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any
 
@@ -326,14 +328,20 @@ async def task_start(tasks: list[dict[str, Any]]) -> str:
        Afterwards you write the publishing copy for each finished video.
     3. Unrelated jobs, each in a new project (where "new").
     Each item: {"brief": what to do, for an agent that has never seen this conversation (the goal, which files,
-    length, aspect, look, captions, music, what to deliver), "where": "here" (default) or "new", "deliver": "video"
-    (default) or "part", "files": [files to use: in this project or full paths], "title": a few words,
-    "max_cost_usd": spending limit (default 2, at most 20)}. At most 10 at once. How many work at the same time
-    depends on this computer (the result says; the others wait). This returns right away. When they have all ended
-    (or one failed), 开拍 tells you in this conversation with how each ended, even if your turn is over by then (if
-    nobody has the project open, as soon as it is opened again). So after starting them, tell the user how many
-    started and what each may cost at most, then go on with other work or end your turn; use task_wait only for
-    results you can't go on without. A background task can't start other tasks."""
+    length, aspect, look, captions, music, what to deliver), "accept": [acceptance criteria: what the result must
+    meet, each one short and checkable, e.g. "3 seconds or shorter", "transparent background", "the label on the can
+    is readable", "matches 小林 in the bible"], "where": "here" (default) or "new", "deliver": "video" (default) or
+    "part", "files": [files to use: in this project or full paths], "title": a few words, "max_cost_usd": spending
+    limit (default 2, at most 20)}. At most 10 at once. How many work at the same time depends on this computer (the
+    result says; the others wait). This returns right away. When they have all ended (or one failed), 开拍 tells you
+    in this conversation with how each ended, even if your turn is over by then (if nobody has the project open, as
+    soon as it is opened again). So after starting them, tell the user how many started and what each may cost at
+    most, then go on with other work or end your turn; use task_wait only for results you can't go on without. A
+    background task can't start other tasks.
+    The rules of handing out work: give acceptance criteria for whatever has to meet a standard (the helper checks
+    each before delivering, and so do you when it's back); send back what falls short with task_review instead of
+    redoing it yourself. A helper stuck on something only you can decide asks you mid-task (开拍 passes the question
+    on to you): answer it right away with task_answer."""
     _not_in_run("starting background tasks")
     try:
         recs = T.queue(tasks, {"kind": "agent", "project": Path.cwd().name, "tell": True}, Path.cwd())
@@ -344,6 +352,7 @@ async def task_start(tasks: list[dict[str, Any]]) -> str:
     return (f"Started {len(recs)} background task(s) (this computer runs {n} at a time"
             + ("" if len(recs) <= n else ", the others wait") + "):\n"
             + "\n".join(f"{r['id']} · {r['title']} · {r['deliver']} · at most ${r['max_cost_usd']:g}"
+                        + (f" · {len(r['accept'])} acceptance criteria" if r.get("accept") else "")
                         + (f" · files go in {r['parts_dir']}/" if r.get("parts_dir") else "")
                         + ("" if r["where"] == "here" else f" · new project {r['project']['name']}")
                         for r in recs))
@@ -367,14 +376,25 @@ async def task_wait(tasks: list[str] | None = None, max_wait_s: int = 240) -> st
     except T.TaskError as e:
         raise ToolError(str(e)) from None
     T.mark_told(recs, Path.cwd().name)  # seen here: 开拍 won't tell the conversation again
+    qs = {r["id"]: T.open_asks(r) for r in recs}
+    for tid, q in qs.items():
+        T.mark_asked(tid, q)
     left = sum(r.get("status") in ("queued", "running") for r in recs)
     head = f"{left} still waiting or running; call task_wait again." if left else "All ended."
+    if any(qs.values()):
+        head = (f"A task is waiting for your answer: answer it with task_answer now (it waits up to "
+                f"{T.ASK_WAIT // 60} minutes, then decides itself), then call task_wait again. " + head)
+    if any(r.get("status") == "done" and r.get("accept") and not r.get("accepted") for r in recs):
+        head += (" Check each result yourself against its acceptance criteria before using it (look, listen, "
+                 "measure); send back one that falls short with task_review (accept=false, feedback), record one "
+                 "that's good with task_review (accept=true).")
     if not left and any(r.get("status") == "done" and r.get("deliver", "video") == "video" for r in recs):
-        head += (" For each finished video, write its publishing copy in the user's language (a title, a short "
-                 "description, a few tags) into output/ as a .md file with the same name as the video, then tell "
-                 "the user briefly.")
-    return head + "\n" + "\n".join(T.line(r) + (f"\n  notes: {r['notes'][:600]}" if r.get("notes") else "")
-                                    for r in recs)
+        head += (" For each finished video you accept, write its publishing copy in the user's language (a title, a "
+                 "short description, a few tags) into output/ as a .md file with the same name as the video, then "
+                 "tell the user briefly.")
+    return head + "\n" + "\n".join(
+        "\n".join([T.line(r) + (f"\n  notes: {r['notes'][:600]}" if r.get("notes") else ""), *T.accept_lines(r),
+                   *(f"  asks: {a['q']}" for a in qs[r["id"]])]) for r in recs)
 
 
 @mcp.tool(structured_output=False)
@@ -408,15 +428,89 @@ async def task_stop(task: str) -> str:
     return f"Task {rec['id']}: {rec['status']}."
 
 
+def _started_here(task: str) -> dict:
+    rec = T.get(task)
+    if (rec.get("by") or {}).get("project") != Path.cwd().name:
+        raise T.TaskError(f"Task {task} wasn't started from this project.")
+    return rec
+
+
 @mcp.tool(structured_output=False)
-async def workflow_done(outputs: dict[str, Any], notes: str = "") -> str:
+async def task_review(task: str, accept: bool, feedback: str = "", max_cost_usd: float | None = None) -> str:
+    """Your verdict on what a background task you started delivered, once you've checked it yourself against its
+    acceptance criteria (open what it made: look at the frames, listen, measure; its own check isn't enough).
+    - accept=true: you take it; recorded with the task (feedback: anything worth noting, optional).
+    - accept=false: send it back to work, in the same place with its files, with feedback: what's wrong and what it
+      should be, specifically (which criterion it misses and by how much, what to change, what to keep). Its agent
+      is told what it delivered before and why it came back; you're told when it delivers again. Do this rather than
+      redoing it yourself, unless the fix is one quick step. At most 3 times a task; each round may spend up to
+      max_cost_usd again (default: the task's limit). Also for a task that failed, once the cause is dealt with
+      (feedback: what changed, e.g. the file it needed is now in media/)."""
+    _not_in_run("reviewing tasks")
+    try:
+        _started_here(task)
+        if accept:
+            return "Accepted: " + T.line(T.accept_result(task, feedback))
+        rec = T.start(T.send_back(task, feedback, max_cost_usd))
+    except T.TaskError as e:
+        raise ToolError(str(e)) from None
+    return (f"Sent back: {rec['id']} · {rec['title']} starts round {len(rec['returns']) + 1}, at most "
+            f"${rec['max_cost_usd']:g} more (${rec.get('cost_usd') or 0:.2f} so far). You're told when it delivers "
+            "again; tell the user briefly what you sent back and why.")
+
+
+@mcp.tool(structured_output=False)
+async def task_answer(task: str, answer: str) -> str:
+    """Answer the question a background task you started is waiting on (开拍 passes its questions to you). Answer
+    right away and plainly: what it should do. It waits a few minutes at most, then decides itself. If only the
+    user can say, ask them in your reply and pass on what they say."""
+    _not_in_run("answering tasks")
+    try:
+        _started_here(task)
+        a = T.answer(task, answer)
+    except T.TaskError as e:
+        raise ToolError(str(e)) from None
+    return f"Passed on to {task} (its question: {a['q'][:200]})."
+
+
+@mcp.tool(structured_output=False)
+async def task_ask(question: str) -> str:
+    """Only in a background task started from a conversation: ask the agent that gave you the job about something
+    you can't decide yourself and that stops you (the brief contradicts itself, a file it names is missing or
+    unusable, two readings of it would give very different results). Say what you need to know and the options you
+    see, in a few lines. It waits up to 5 minutes for the answer; without one, decide yourself and say so in the
+    notes. Don't ask about what you can decide (a word, a color, where to cut)."""
+    tid = os.environ.get("LEV_TASK_ID")
+    if not tid:
+        raise ToolError("Only in a background task started from a conversation. Here, ask the user in your reply.")
+    try:
+        n = T.ask(tid, question)
+        end = time.monotonic() + T.ASK_WAIT
+        a = None
+        while not a and time.monotonic() < end:
+            await asyncio.sleep(3)
+            a = T.answer_to(tid, n)
+        a = a or T.stop_waiting(tid, n)
+    except T.TaskError as e:
+        raise ToolError(str(e)) from None
+    if a:
+        return f"Answer: {a}\nGo on with it."
+    return (f"No answer in {T.ASK_WAIT // 60} minutes. Decide yourself, go on, and say in the notes what you chose "
+            "and why.")
+
+
+@mcp.tool(structured_output=False)
+async def workflow_done(outputs: dict[str, Any], notes: str = "", checks: list[dict[str, Any]] | None = None) -> str:
     """Only in a workflow run or a background task: deliver the outputs and end it. outputs maps each output name
     (of the workflow; for a task: "result") to its files (in output/; a task making a part: in its media/parts/
     folder) or the text for text outputs.
-    notes: what the user should know, e.g. where the steps didn't cover something and what you chose."""
+    notes: what the user should know, e.g. where the steps didn't cover something and what you chose.
+    checks: in a task with acceptance criteria, your own check of the result against each one, in order:
+    [{"ok": true or false, "how": how you checked it and what you found}]. Be honest: whoever asked checks too,
+    and sends back what falls short."""
     try:
         if os.environ.get("LEV_TASK_ID"):  # a background task
-            T.finish(os.environ["LEV_TASK_ID"], outputs, notes)
+            T.finish(os.environ["LEV_TASK_ID"], outputs, notes, checks)
         else:
             W.finish(Path.cwd(), outputs, notes)
     except (W.WorkflowError, T.TaskError) as e:
