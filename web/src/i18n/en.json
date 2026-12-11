@@ -541,5 +541,17 @@
   "wk_pickIdea": "Pick an idea…",
   "wk_unsample": "Stop showing as example",
   "wk_notFinal": "Not a finished video",
-  "wk_failed": "Couldn't change it: {e}"
+  "wk_failed": "Couldn't change it: {e}",
+  "nav_ideas": "Ideas",
+  "nav_tools": "Toolbox",
+  "id_title": "Ideas",
+  "id_lead": "Kinds of video 开拍 can make. Pick one and its request goes into the box above.",
+  "id_needs": "You bring: {x}",
+  "id_missing": "Plugins this computer still needs: {x}",
+  "id_getPlugins": "Get them",
+  "id_same": "Make one like this",
+  "id_run": "Run the workflow",
+  "id_workflow": "Workflow",
+  "id_chosen": "Idea: {name}",
+  "id_clear": "Drop this idea"
 }

@@ -7,6 +7,7 @@ import type { T } from "./common";
 import { ThemePicker, useTheme } from "./Theme";
 import Welcome from "./Welcome";
 import Guide from "./Guide";
+import ToolBox from "./ToolBox";
 import { readGuide, startGuide } from "./guideState";
 
 type ChangeEntry = { id: string; date: string; zh: string[]; en: string[] };
@@ -232,18 +233,12 @@ export default function Shell({
             <NavIcon d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" />
             <span className="nav-t">{t("projects")}</span>
           </a>
-          <a className="nav-wf" href="/?page=workflows" aria-current={onWorkflows ? "page" : undefined} title={t("workflows")}>
-            <NavIcon d="M3.5 3.5h7v7h-7zM13.5 13.5h7v7h-7zM10.5 7h3a4 4 0 0 1 4 4v2.5" />
-            <span className="nav-t">{t("workflows")}</span>
+          <a className="nav-ideas" href="/#ideas" title={t("nav_ideas")}>
+            <NavIcon d="M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.4L12 15.5l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" />
+            <span className="nav-t">{t("nav_ideas")}</span>
           </a>
-          <a className="nav-kb" href="/?page=knowledge" aria-current={onKnowledge ? "page" : undefined} title={t("kb_title")}>
-            <NavIcon d="M8 6.6l8.1 1.3M7 8.3l4 7.8M17.2 10.1l-4.2 6.1M6 4.2a2.2 2.2 0 1 1 0 4.4a2.2 2.2 0 1 1 0-4.4zM18 6a2.2 2.2 0 1 1 0 4.4A2.2 2.2 0 1 1 18 6zM12 15.6a2.2 2.2 0 1 1 0 4.4a2.2 2.2 0 1 1 0-4.4z" />
-            <span className="nav-t">{t("kb_nav")}</span>
-          </a>
-          <a href="/?page=plugins" aria-current={onPlugins ? "page" : undefined} title={t("plugins")}>
-            <NavIcon d="M10 4.5a2 2 0 1 1 4 0V6h3.5a1 1 0 0 1 1 1v3.5H17a2 2 0 1 0 0 4h1.5V18a1 1 0 0 1-1 1H14v-1.5a2 2 0 1 0-4 0V19H6.5a1 1 0 0 1-1-1v-3.5H7a2 2 0 1 0 0-4H5.5V7a1 1 0 0 1 1-1H10z" />
-            <span className="nav-t">{t("plugins")}</span>
-          </a>
+          {/* the parts (workflows, knowledge, plugins) are in the toolbox: the bar is about what you make */}
+          <ToolBox t={t} current={onWorkflows ? "workflows" : onKnowledge ? "knowledge" : onPlugins ? "plugins" : null} />
           <button className="nav-btn nav-tut" data-guide="nav-env" onClick={() => setWelcome(true)} title={t("tutorial")}>
             <NavIcon d="M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4" />
             <span className="nav-t">{t("tutorial")}</span>

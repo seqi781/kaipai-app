@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-11T11:58",
+    "date": "2026-12-11",
+    "zh": [
+      "首页多了「玩法」：开拍能做的几种视频，每种写着能做什么、你要准备什么、这台电脑还缺什么插件。点「做同款」，请求会填进开始框，做出来的成片自动归到这个玩法；在项目的成片墙上把满意的片子设为示例，首页的玩法卡就会放它。",
+      "顶栏更清爽了：工作流、知识库、插件收进了「工具箱」菜单，顶栏多了一个「玩法」。"
+    ],
+    "en": [
+      "The home page now has Ideas: the kinds of video 开拍 can make, each saying what it makes, what you bring and which plugins this computer still lacks. \"Make one like this\" puts the request in the start box, and the videos it makes are filed under that idea; set a finished video you like as an idea's example and the home page plays it on that card.",
+      "A tidier top bar: Workflows, Knowledge and Plugins are now in a Toolbox menu, next to a new Ideas link."
+    ]
+  },
+  {
     "id": "2026-12-11T11:40",
     "date": "2026-12-11",
     "zh": [

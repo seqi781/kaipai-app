@@ -126,6 +126,23 @@ button.link { border: none; background: none; padding: 0; font-size: 13px; text-
 @media (max-width: 1280px) { .page-work .nav-t { display: none; } .page-work .nav-ic { display: block; } }
 @media (max-width: 960px) { .page-work .bar-wf-save { display: none; } }
 @media (max-width: 480px) { .page-work .nav-wf, .page-work .nav-tut, .page-work .nav-kb { display: none; } }
+/* the toolbox menu (ToolBox.tsx): workflows, knowledge, plugins */
+.tb { position: relative; display: flex; }
+.nav-btn.tb-btn { cursor: pointer; }
+.tb-btn.is-current { color: #fff; border-bottom-color: #fff; }
+.tb-caret { font-size: 11px; opacity: .7; }
+.tb-menu {
+  position: absolute; right: 0; top: calc(100% - 4px); z-index: 60; min-width: 180px; padding: 6px;
+  display: flex; flex-direction: column; border-radius: 10px; border: 1px solid var(--night-line);
+  background: var(--night-2); box-shadow: 0 12px 32px rgb(0 0 0 / .28);
+}
+.nav .tb-menu a {
+  padding: 9px 12px; border: none; border-radius: 6px; color: var(--ink); font-size: 14px; gap: 10px;
+}
+.nav .tb-menu a:hover, .nav .tb-menu a:focus-visible { background: var(--night-3); color: var(--ink); }
+.nav .tb-menu a[aria-current="page"] { background: var(--night-3); font-weight: 700; }
+.tb-ic { flex: none; }
+@media (max-width: 480px) { .page-work .nav-ideas { display: none; } }
 /* six links on the other pages: words become icons a little sooner than 760px */
 @media (max-width: 920px) { .nav-t { display: none; } .nav-ic { display: block; } }
 

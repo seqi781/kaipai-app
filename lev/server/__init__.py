@@ -26,6 +26,7 @@
                                    final), or every project's for the home page's screening room (a group together)
     PUT  /api/works?project=ID     {video, title?, group?, cover?, idea?, final?, sample?: idea id | false}
     GET  /api/ideas                the kinds of video 开拍 can make (lev/ideas.py), with what each lacks here
+    POST /api/ideas/use?project=ID {id} the project makes this idea (the home page's "Make one like this")
     GET  /api/cuts?project=ID      versions of the cut (lev/cut.py): id, parent, by, created, title, note,
                                    segs, duration, preview (made yet?), rendering (being made), oldest first
     GET  /api/cut?project=ID&v=v3  one version of the cut (the latest without v)
@@ -986,6 +987,15 @@ def create_app() -> FastAPI:
     @app.get("/api/ideas")
     def ideas_list():
         return {"ideas": ideas.list_ideas()}
+
+    @app.post("/api/ideas/use")
+    async def ideas_use(project: str, request: Request):
+        body = await request.json()
+        _project_path(project)
+        try:
+            return await run_in_threadpool(ideas.attach, project, str(body.get("id") or ""))
+        except (ideas.IdeaError, projects.ProjectError) as e:
+            raise HTTPException(400, str(e))
 
     @app.post("/api/projects")
     def project_new(draft: bool = False):

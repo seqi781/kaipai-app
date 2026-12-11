@@ -1,6 +1,6 @@
 // Home page (/), in the 开拍 v1 look: first a screening room of finished videos (Stage.tsx), below it the
 // start box ("what are we cutting today?", a suggestion shown as "Tab → …" that Tab fills in, example
-// requests), then every project as a card.
+// requests), then the ideas (Ideas.tsx: kinds of video, "Make one like this" fills the box), then every project.
 // Files upload as soon as they're added (into a draft project made with the first file), while the request
 // is typed; analysing them starts on the server right away too. Start = wait for the rest of the uploads,
 // then open the workspace (/?p=<id>), which sends the typed request as the first message. A draft that never
@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import Shell from "./Shell";
 import Stage, { type Work } from "./Stage";
+import { IdeaCards, ideaText, useIdeas, type Idea } from "./Ideas";
 import Wall from "./Wall";
 import { initialLang, translator, type Lang } from "./i18n";
 import { CATEGORIES, PENDING_KEY, catLabel, fmtSize, fmtWhen, thumbUrl, uploadFile, type Project } from "./common";
@@ -45,6 +46,12 @@ export default function Home({ wall = false }: { wall?: boolean }) {
   const [list, setList] = useState<Project[] | null>(null);
   const [works, setWorks] = useState<Work[] | null>(null);
   const [filter, setFilter] = useState<string>("all");
+  const ideas = useIdeas();
+  const [chosen, setChosen] = useState<Idea | null>(null); // "Make one like this": the project remembers the idea
+  // the top bar's "Ideas" link (/#ideas): the cards come after the page has loaded, so scroll once they are there
+  useEffect(() => {
+    if (ideas?.length && location.hash === "#ideas") document.getElementById("ideas")?.scrollIntoView();
+  }, [ideas]);
   const dragDepth = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
   // uploads: the list (state mirrors it for drawing), the draft project they go into, one upload at a time
@@ -191,6 +198,12 @@ export default function Home({ wall = false }: { wall?: boolean }) {
         return;
       }
       const pid = draft.current ? await draftProject() : await newProject(false);
+      if (chosen)
+        await fetch(`/api/ideas/use?project=${encodeURIComponent(pid)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: chosen.id }),
+        }).catch(() => {});
       if (request) sessionStorage.setItem(PENDING_KEY, JSON.stringify({ project: pid, text: request }));
       location.href = `/?p=${encodeURIComponent(pid)}`;
     } catch {
@@ -293,6 +306,14 @@ export default function Home({ wall = false }: { wall?: boolean }) {
                   {sampling ? t("g_samplesWait", { n: sampleWait }) : t("g_samplesBtn")}
                 </button>
               )}
+              {chosen && (
+                <span className="chip-btn ask-idea">
+                  {t("id_chosen", { name: ideaText(chosen, lang).name })}
+                  <button type="button" className="x" aria-label={t("id_clear")} title={t("id_clear")} onClick={() => setChosen(null)} disabled={busy}>
+                    ×
+                  </button>
+                </span>
+              )}
               <button type="button" className="chip-btn" data-guide="add-media" onClick={() => fileInput.current?.click()} disabled={busy}>
                 + {t("addMedia")}
               </button>
@@ -349,6 +370,16 @@ export default function Home({ wall = false }: { wall?: boolean }) {
 
         <div className="home">
         {!wall && askBox}
+        <IdeaCards
+          ideas={ideas}
+          t={t}
+          lang={lang}
+          onPick={(i) => {
+            setChosen(i);
+            setText(ideaText(i, lang).request);
+            toNew();
+          }}
+        />
         <section className="hm-projects" aria-labelledby="hm-projects-h">          <div className="sec-h">
             <h2 id="hm-projects-h" className="display">
               {t("projects")}

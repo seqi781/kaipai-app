@@ -541,5 +541,17 @@
   "wk_pickIdea": "选一个玩法…",
   "wk_unsample": "不再作为示例",
   "wk_notFinal": "不算成片",
-  "wk_failed": "没改成：{e}"
+  "wk_failed": "没改成：{e}",
+  "nav_ideas": "玩法",
+  "nav_tools": "工具箱",
+  "id_title": "玩法",
+  "id_lead": "开拍能做的几种视频，挑一个点「做同款」，请求会填进上面的框里。",
+  "id_needs": "你准备：{x}",
+  "id_missing": "这台电脑还缺插件：{x}",
+  "id_getPlugins": "去装",
+  "id_same": "做同款",
+  "id_run": "去运行工作流",
+  "id_workflow": "工作流",
+  "id_chosen": "玩法：{name}",
+  "id_clear": "不用这个玩法"
 }

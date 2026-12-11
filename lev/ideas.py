@@ -186,6 +186,22 @@ def mark_workflow(name: str, on: bool = True) -> list[str]:
     return data["workflows"]
 
 
+def attach(project: str, idea_id: str) -> dict:
+    """这个项目在做哪个玩法（.lev/project.json 的 idea）：之后导出的成片自动标上它。网页的「做同款」用。"""
+    from . import projects
+
+    idea = find(idea_id)
+    path = Path(projects.find_project(project)["path"])
+    meta_file = path / ".lev" / "project.json"
+    try:
+        meta = json.loads(meta_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        meta = {"id": path.name}
+    meta["idea"] = idea["id"]
+    meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return idea
+
+
 def start(idea_id: str, files: list[str] | None = None) -> tuple[dict, dict]:
     """开始做一个玩法（不是工作流的）：新项目，记下玩法，素材拷进 media/。返回 (项目, 玩法)。"""
     from . import projects
@@ -198,13 +214,7 @@ def start(idea_id: str, files: list[str] | None = None) -> tuple[dict, dict]:
             raise IdeaError(f"No such file: {f}")
     project = projects.new_project()
     path = Path(project["path"])
-    meta_file = path / ".lev" / "project.json"
-    try:
-        meta = json.loads(meta_file.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        meta = {"id": path.name}
-    meta["idea"] = idea["id"]
-    meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    attach(project["id"], idea["id"])
     for f in files or []:
         src = Path(f)
         dst, n = path / "media" / src.name, 2
