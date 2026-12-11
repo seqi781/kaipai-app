@@ -9,7 +9,7 @@
             "refs": ["media/bible/小林.png"]       定妆照：项目里的图片，第一张是主图，最多 MAX_REFS 张,
             "notes": "给智能体看的（性格、说话的样子、用哪个配音），不进提示词",
             "created", "updated", "by": "agent" | "task:<编号>" | "user"}
-- 智能体用设定集插件（lev/plugins/bible/）的 bible_list / bible_set / bible_remove 建和改；
+- 智能体用制片档案插件（lev/plugins/production/）的 bible_list / bible_set / bible_remove 建和改；
   人用 `lev bible`、会话里的 /bible 看和改。
 - 生成插件（usehooo 生图生视频、Codex 生图）每次生成前调 for_prompt()：提示词里提到的条目，加上所有画风条目，
   把样子和不能变的地方接在提示词后面，把定妆照加进参考图（画风条目的图只在点名时才加，免得把画面内容也带过去；
@@ -309,11 +309,12 @@ def _same(work: Path, a: str) -> str:
 
 
 def for_prompt(work: Path, prompt: str, names: list[str] | None = None, room: int = 0,
-               have: list[str] | None = None) -> dict:
+               have: list[str] | None = None, soft: list[str] | None = None) -> dict:
     """What the bible adds to one generation (called by the image and video plugins).
     names: entries the agent named (None or a list) on top of the automatic ones (named in the prompt, and every style
     entry); [] = don't use the bible this time. room: how many reference pictures may still be added (0: words only).
     have: the pictures already in the request (not added twice; the new ones are numbered after them).
+    soft: more names, skipped when the bible has no such entry (a shot's cast on the shot list, lev/shots.py).
     -> {"prompt": the prompt with the entries' look added, "refs": [project paths to add], "used": [entry names]}"""
     prompt = str(prompt or "")
     room = max(0, int(room or 0))
@@ -332,6 +333,11 @@ def for_prompt(work: Path, prompt: str, names: list[str] | None = None, room: in
             known = ", ".join(x["name"] for x in everything) or "nothing yet"
             raise BibleError(f"No entry {n!r} in the bible (it has: {known}). bible_list shows it all.")
         if e.get("kind") != "voice" and e["id"] not in chosen:
+            picked.append(e)
+            chosen.add(e["id"])
+    for n in soft or []:
+        e = _find(es, str(n))
+        if e and e["id"] not in chosen:
             picked.append(e)
             chosen.add(e["id"])
     for e in es:

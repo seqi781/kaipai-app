@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-11T12:34",
+    "date": "2026-12-11",
+    "zh": [
+      "新增「分镜表」：开拍做需要生成很多镜头的片子时，会先列出每个镜头拍什么、多长、谁出场、配什么旁白，然后一个个做。每张图、每段视频、每句配音生成出来，都自动记在对应的镜头下面；选了哪一条、哪个镜头返工了、为什么返工，都记得清清楚楚。",
+      "几个智能体分着做镜头时，看得到谁在做哪个，不会两个人做同一个镜头。生成时，这个镜头的出场人物会自动照着设定集来。",
+      "设定集和分镜表放进了同一个插件「制片档案」。命令行用 `lev shots` 看进度（`--all` 看每一条），对话里输入 /shots；网页上暂时没有分镜表页面，可以直接让开拍「看看分镜表」。"
+    ],
+    "en": [
+      "New: the shot list. When a video needs many generated shots, 开拍 first lists every shot (what it shows, how long, who is in it, its line), then makes them one by one. Every picture, clip and voice-over lands on its shot by itself, along with which take was chosen and why a shot was redone.",
+      "When several agents share the shots, each can see who is making which, so no shot gets made twice. A shot's cast follows the bible by itself.",
+      "The bible and the shot list now live in one plugin, Production records. In the terminal, `lev shots` shows the progress (`--all` for every take), and /shots does the same in a session. The web app has no shot list page yet: ask 开拍 to show you the shot list."
+    ]
+  },
+  {
     "id": "2026-12-11T12:12",
     "date": "2026-12-11",
     "zh": [

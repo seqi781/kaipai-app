@@ -56,6 +56,7 @@ COMMANDS = {
     "/media": "List source videos in media/",
     "/output": "List finished videos in output/",
     "/bible": "The project's bible: people, products, places and look that stay the same in every shot",
+    "/shots": "The shot list: every shot, who is making it, its takes, the one chosen · /shots all",
     "/sessions": "Conversations saved in this project · /sessions ID shows one",
     "/plugins": "List plugins · market · install|remove|on|off NAME · key NAME VAR",
     "/setup": "What this computer has (hardware, tools, logins, keys) · /setup apply [ID…] uses what it found",
@@ -474,6 +475,8 @@ class Session:
             list_videos(self.workdir / "output")
         elif cmd == "/bible":
             show_bible(self.workdir)
+        elif cmd == "/shots":
+            show_shots(self.workdir, line.split()[1:2] == ["all"])
         elif cmd == "/sessions":
             show_sessions(self.workdir, line.split()[1] if len(line.split()) > 1 else "")
         elif cmd == "/new":
@@ -795,6 +798,30 @@ def show_bible(work: Path) -> None:
         for line in rest:
             print(line)
     if bible.newer(work):
+        print(f"{YELLOW}Written by a newer 开拍: update to change it.{RESET}")
+
+
+def show_shots(work: Path, everything: bool = False) -> None:
+    """A project's shot list (lev/shots.py): shot by shot, then the totals."""
+    from . import shots
+
+    b = shots.board(work)
+    if not b["shots"]:
+        print(f"{DIM}No shot list yet. 开拍 writes one before generating the shots of a video, and records every "
+              f"picture, clip and voice-over it makes on its shot.{RESET}")
+        return
+    marks = {"todo": f"{DIM}○{RESET}", "doing": f"{YELLOW}●{RESET}", "done": f"{CYAN}✓{RESET}",
+             "redo": f"{RED}↻{RESET}", "dropped": f"{DIM}×{RESET}"}
+    live = [s for s in b["shots"] if s.get("status") != "dropped"]
+    pos = {s["id"]: i for i, s in enumerate(live, 1)}  # place in the video
+    for s in b["shots"] if everything else live:
+        head, *rest = shots.describe(s, 1000 if everything else 3, pos.get(s["id"])).split("\n")
+        print(f"{marks.get(s.get('status'), '?')} {BOLD}{head}{RESET}")
+        for line in rest:
+            print(f"  {line}")
+    print(f"{DIM}{shots.summary(b)}" + ("" if everything else " · every take and the dropped shots: --all / /shots all")
+          + RESET)
+    if b.get("newer"):
         print(f"{YELLOW}Written by a newer 开拍: update to change it.{RESET}")
 
 
@@ -1149,6 +1176,7 @@ USAGE = """Usage:
   lev works [PROJECT]              the finished videos of every project (or one), apart from the cut drafts
   lev bible [PROJECT]              a project's bible: people, products, places and look that stay the same in every
                                    shot (default: the last project; change it: lev bible PROJECT set|rm …)
+  lev shots [PROJECT] [--all]      a project's shot list: every shot, who is making it, its takes, the one chosen
   lev ideas                        the kinds of video 开拍 can make (start one: lev ideas start ID …)
   lev telemetry [show|on|off|send] usage data: show what is sent once a day, turn it on or off, send now
   lev knowledge [search|show|sources|fetch|index]  the video craft knowledge base: notes and downloaded sources
@@ -1501,6 +1529,33 @@ KIND: character, product, place, prop, style, voice or other. The image and vide
 themselves when a prompt names an entry."""
 
 
+def _project_or_last(key: str | None) -> dict:
+    """A project by name / id / number, or the last one opened (without opening it: only looking)."""
+    if key:
+        return projects.find_project(key)
+    last = projects._load_state().get("last_project")  # noqa: SLF001
+    if last and projects.exists(last):
+        return projects._info(projects.project_dir(last))  # noqa: SLF001
+    raise projects.ProjectError("No project yet.")
+
+
+def shots_main(args: list[str]) -> None:
+    """lev shots [PROJECT] [--all]: a project's shot list (lev/shots.py)."""
+    everything = "--all" in args
+    args = [a for a in args if a != "--all"]
+    if len(args) > 1 or (args and args[0] in ("-h", "--help")):
+        print("Usage: lev shots [PROJECT] [--all]   (default: the last project; --all: every take, dropped shots)",
+              file=sys.stderr)
+        sys.exit(2)
+    try:
+        p = _project_or_last(args[0] if args else None)
+    except projects.ProjectError as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(1)
+    print(f"{BOLD}{p['name']}{RESET} {DIM}({p['path']}){RESET}")
+    show_shots(Path(p["path"]), everything)
+
+
 def bible_main(args: list[str]) -> None:
     """lev bible …: a project's bible (lev/bible.py)."""
     import argparse
@@ -1509,11 +1564,7 @@ def bible_main(args: list[str]) -> None:
 
     try:
         if len(args) <= 1 and not (args and args[0] in ("-h", "--help")):
-            last = projects._load_state().get("last_project")  # noqa: SLF001  not last_project(): that opens it
-            p = projects.find_project(args[0]) if args else (
-                projects._info(projects.project_dir(last)) if last and projects.exists(last) else None)  # noqa: SLF001
-            if not p:
-                raise projects.ProjectError("No project yet.")
+            p = _project_or_last(args[0] if args else None)
             print(f"{BOLD}{p['name']}{RESET} {DIM}({p['path']}){RESET}")
             show_bible(Path(p["path"]))
             return
@@ -1719,6 +1770,9 @@ def main() -> None:
         return
     if args[:1] == ["bible"]:  # a request that starts with "bible" needs quotes
         bible_main(args[1:])
+        return
+    if args[:1] == ["shots"]:  # a request that starts with "shots" needs quotes
+        shots_main(args[1:])
         return
     if args[:1] in (["knowledge"], ["kb"]):  # a request that starts with "knowledge" needs quotes
         knowledge_main(args[1:])

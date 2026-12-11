@@ -1,0 +1,29 @@
+{
+  "name": "production",
+  "version": "0.2.0",
+  "description": "Production records every agent in a project shares: the bible (the people, products, places, props, look and voices that must stay the same in every shot, with reference pictures and the things that never change) and the shot list (every shot, who is making it, its takes, the one chosen, why a shot was redone). The image, video and voice tools follow the bible and record their files on the shot list by themselves.",
+  "mcpServers": {
+    "production": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.production.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "bible_list", "side_effect": "read" },
+        { "name": "bible_set", "side_effect": "write" },
+        { "name": "bible_remove", "side_effect": "write" },
+        { "name": "shots_list", "side_effect": "read" },
+        { "name": "shots_plan", "side_effect": "write" },
+        { "name": "shot_update", "side_effect": "write" }
+      ],
+      "i18n": {
+        "en": { "name": "Production records", "description": "What every agent working on a project shares. The bible: the people, products, places, props, look and voices that must stay the same in every shot, each with reference pictures and the things that never change, so a character doesn't change age halfway through and a can keeps its label. The shot list: every shot of the video, who is making it, how many takes, which one was chosen and why a shot was redone. AI images, videos and voice-overs follow the bible and land on the shot list by themselves." },
+        "zh": { "name": "制片档案", "description": "项目里所有智能体共用的档案。设定集：每个镜头都要保持一样的人物、产品、地点、道具、画风、声音，每条有定妆照和不能变的地方，人物不会做到一半变了年龄，罐子上的字也不会变。分镜表：片子的每个镜头、谁在做、生成了几条、选了哪条、为什么返工。AI 生图、生视频、配音时自动照着设定集来，生成的文件自动记到分镜表上。" }
+      }
+    }
+  }
+}

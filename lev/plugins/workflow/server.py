@@ -317,6 +317,9 @@ async def task_start(tasks: list[dict[str, Any]]) -> str:
          some files; it returns a .md list of good moments with times;
        - a part that takes several tries: a title animation, music, generated shots, a cover image. Anything one
          tool call makes (one image, one voice-over), make yourself.
+       - generated shots split among helpers: write the shot list first (shots_plan), then name each helper's shots
+         in its brief ("make shots s4-s6 on the shot list"); it marks them doing, records its takes on them and
+         picks one, so no shot is made twice and you see where each stands (shots_list).
        Once they have ended, use their files (in media/parts/…) in your cut, export, write the publishing copy.
     2. Several videos from this project's material at once (where "here", deliver "video"): versions, lengths,
        formats, one per clip. Each agent makes one and exports it into output/; its cut versions are its own.
