@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-11T04:43",
+    "date": "2026-12-11",
+    "zh": [
+      "插件市场新增「整片模板 精酿」：接入开源的精酿 BrewReel，给内容就能出一整条视频。可以做竖版产品宣传片（卡片信息流、答题互动、角色漫游三种，跟着镜头卡点配乐，带广告法检查）、画风短片（剪纸、印象派、壁画等）和横版讲解课。",
+      "首页多了「竖版产品宣传片」「画风短片」「横版讲解课」三种玩法，前两种带一条用它做的示例。在插件页装好后，点「做同款」就能开始；这台电脑上 30 秒的片子大约要渲染 5～15 分钟。",
+      "暂时还不能配音：片子有字幕和配乐，没有旁白。"
+    ],
+    "en": [
+      "New in the plugin market: \"Whole videos: BrewReel\", built on the open-source BrewReel. Give it your content and it makes a whole video: a vertical product promo (info cards, a quiz or a character's journey, with music cut to the shots and advertising-law checks), a styled short (cut paper, impressionist, mural …) or a wide lesson.",
+      "The home page has three new ideas, Vertical product promo, Styled short and Wide lesson; the first two come with an example made with it. Install the plugin on the Plugins page, then click \"Make one like this\"; a 30 s video takes about 5-15 minutes to render on this computer.",
+      "No voice-over yet: the videos have captions and music but no narration."
+    ]
+  },
+  {
     "id": "2026-12-11T12:34",
     "date": "2026-12-11",
     "zh": [

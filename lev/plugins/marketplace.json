@@ -415,6 +415,147 @@
           }
         }
       }
+    },
+    {
+      "name": "brewreel",
+      "version": "0.1.0",
+      "description": "Whole videos from 精酿 BrewReel (Apache-2.0): a product brief filled into a storyboard of ready-made shots becomes a vertical promo (cards, quiz or journey recipes, 6 industries, advertising-law checks); a scene file becomes a short in a look such as cut paper or impressionist; a lesson file becomes a 16:9 lesson. Rendered on this computer with its own Remotion.",
+      "category": "video",
+      "homepage": "https://github.com/Finderchangchang/brewreel",
+      "mcpServers": {
+        "brewreel": {
+          "type": "stdio",
+          "command": "${LEV_PYTHON}",
+          "args": [
+            "${LEV_PYTHON}",
+            "${LEV_PLUGINS}/market/brewreel/server.py",
+            "--root",
+            "${CLAUDE_PLUGIN_ROOT}"
+          ],
+          "timeout": 3600000
+        }
+      },
+      "metadata": {
+        "lev": {
+          "type": "capability",
+          "tools": [
+            {
+              "name": "brewreel_guide",
+              "side_effect": "read"
+            },
+            {
+              "name": "brewreel_make",
+              "side_effect": "write"
+            }
+          ],
+          "requires": [
+            "git",
+            "node",
+            "npm",
+            "python3"
+          ],
+          "machine": {
+            "os": [
+              "linux",
+              "macos"
+            ],
+            "ram_mb": 2048,
+            "disk_mb": 1300
+          },
+          "setup": [
+            [
+              "${LEV_PYTHON}",
+              "${LEV_PLUGINS}/market/brewreel/server.py",
+              "--root",
+              "${CLAUDE_PLUGIN_ROOT}",
+              "--setup",
+              "fetch"
+            ],
+            [
+              "${LEV_PYTHON}",
+              "${LEV_PLUGINS}/market/brewreel/server.py",
+              "--root",
+              "${CLAUDE_PLUGIN_ROOT}",
+              "--setup",
+              "node"
+            ],
+            [
+              "${LEV_PYTHON}",
+              "${LEV_PLUGINS}/market/brewreel/server.py",
+              "--root",
+              "${CLAUDE_PLUGIN_ROOT}",
+              "--setup",
+              "python"
+            ]
+          ],
+          "ideas": [
+            {
+              "id": "brewreel-promo",
+              "i18n": {
+                "zh": {
+                  "name": "竖版产品宣传片",
+                  "about": "一份产品简报变成 20～40 秒的竖版宣传片：卡片信息流、答题互动或角色漫游，跟着镜头卡点配乐，自带广告法和行业规则检查。",
+                  "needs": "产品名、它解决什么问题、三个左右卖点、能说出处的数字；有的话再给产品截图和 Logo",
+                  "request": "用精酿给下面的产品做一条竖版宣传片（9:16，30 秒左右）：先按它的简报模板问清楚缺的信息，再写分镜，出片后给我看。"
+                },
+                "en": {
+                  "name": "Vertical product promo",
+                  "about": "A product brief becomes a 20-40 s vertical promo: info cards, a quiz or a character's journey, music cut to the shots, with advertising-law and industry checks.",
+                  "needs": "The product's name, the problem it solves, about three selling points, numbers with a source; product screenshots and a logo if you have them",
+                  "request": "Make a vertical promo (9:16, about 30 s) for the product below with BrewReel: first ask for what its brief template still needs, then write the storyboard and show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "brewreel-scene",
+              "i18n": {
+                "zh": {
+                  "name": "画风短片",
+                  "about": "写下每一屏要说的话，引擎按剪纸拼贴、印象派、壁画、杂志等画风把它画成一条短片，竖版横版都行。",
+                  "needs": "想讲的一件事或一个产品，七八句短话；想要的画风",
+                  "request": "用精酿的场景写法把下面的内容做成一条画风短片（9:16），画风你挑一个合适的，出片后给我看。"
+                },
+                "en": {
+                  "name": "Styled short",
+                  "about": "Write what each screen says and the engine draws it as a short in a look such as cut-paper collage, impressionist, mural or editorial, vertical or wide.",
+                  "needs": "One thing or product to tell about in seven or eight short lines; the look you'd like",
+                  "request": "Make a styled short (9:16) from what I describe below with BrewReel's scene files; pick a fitting look and show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "brewreel-lesson",
+              "i18n": {
+                "zh": {
+                  "name": "横版讲解课",
+                  "about": "一份讲稿变成 16:9 的讲解课：法条卡、对比、流程、大数字等 20 种版式，可以带卡通讲解员。",
+                  "needs": "讲稿或提纲（几页要点），想讲给谁听",
+                  "request": "用精酿把下面的讲稿做成一节横版讲解课（16:9），出片后给我看。"
+                },
+                "en": {
+                  "name": "Wide lesson",
+                  "about": "A script becomes a 16:9 lesson in 20 layouts (law cards, comparisons, steps, big numbers …), with a cartoon presenter if you like.",
+                  "needs": "The script or an outline (a few pages of points) and who it is for",
+                  "request": "Make a wide lesson (16:9) from the script below with BrewReel and show me the film."
+                }
+              },
+              "plugins": []
+            }
+          ],
+          "i18n": {
+            "en": {
+              "name": "Whole videos: BrewReel",
+              "description": "Whole videos from 精酿 BrewReel (open source, Apache-2.0, by Liu Weijie): vertical product promos (info cards, quiz or a character's journey; software, food, e-commerce, training, beauty and travel, with advertising-law checks), styled shorts (cut paper, impressionist, mural …) and wide lessons. The agent fills in its form, BrewReel checks it, adds music cut to the shots and renders on this computer: a 30 s promo takes about 10-15 minutes on a server without a graphics card. Needs Node.js, Python and git; downloads about 900 MB (the engine at a fixed version, its Remotion and headless browser). Remotion License: free for individuals and companies of up to 3 people."
+            },
+            "zh": {
+              "name": "整片模板 精酿",
+              "description": "用开源的精酿 BrewReel（Apache-2.0，作者柳伟杰）做整条视频：竖版产品宣传片（卡片信息流、答题互动、角色漫游；软件、餐饮、电商实物、职业培训、生活美容、文旅住宿六个行业，带广告法检查）、画风短片（剪纸、印象派、壁画……）和横版讲解课。智能体填它的分镜表，精酿检查、按镜头卡点配乐，在这台电脑上渲染：没有显卡的服务器上，30 秒的宣传片大约要 10～15 分钟。需要 Node.js、Python 和 git；安装要下载约 900 MB（固定版本的精酿引擎、它的 Remotion 和无头浏览器）。Remotion 的许可：个人和 3 人以内的公司免费。"
+            }
+          }
+        }
+      }
     }
   ]
 }
