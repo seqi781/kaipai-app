@@ -556,6 +556,209 @@
           }
         }
       }
+    },
+    {
+      "name": "kits",
+      "version": "0.1.0",
+      "description": "Whole-video templates from open-source Remotion projects (MIT): Chinese character breakdowns, stick-figure story shorts, animations in 39 styles, English launch films, tech explainers from an article, cinematic launch films. The agent reads each template's own instructions, writes the video in a working copy and renders it on this computer.",
+      "category": "video",
+      "homepage": "https://github.com/seqi781/kaipai-app",
+      "mcpServers": {
+        "kits": {
+          "type": "stdio",
+          "command": "${LEV_PYTHON}",
+          "args": [
+            "${LEV_PYTHON}",
+            "${LEV_PLUGINS}/market/kits/server.py",
+            "--root",
+            "${CLAUDE_PLUGIN_ROOT}"
+          ],
+          "timeout": 3600000
+        }
+      },
+      "metadata": {
+        "lev": {
+          "type": "capability",
+          "tools": [
+            {
+              "name": "kit_guide",
+              "side_effect": "read"
+            },
+            {
+              "name": "kit_start",
+              "side_effect": "write"
+            },
+            {
+              "name": "kit_still",
+              "side_effect": "write"
+            },
+            {
+              "name": "kit_render",
+              "side_effect": "write"
+            },
+            {
+              "name": "kit_run",
+              "side_effect": "write"
+            },
+            {
+              "name": "kit_deliver",
+              "side_effect": "write"
+            }
+          ],
+          "requires": [
+            "git",
+            "node",
+            "npm",
+            "python3"
+          ],
+          "machine": {
+            "os": [
+              "linux",
+              "macos"
+            ],
+            "ram_mb": 2048,
+            "disk_mb": 800
+          },
+          "setup": [
+            [
+              "${LEV_PYTHON}",
+              "${LEV_PLUGINS}/market/kits/server.py",
+              "--root",
+              "${CLAUDE_PLUGIN_ROOT}",
+              "--setup",
+              "browser"
+            ],
+            [
+              "${LEV_PYTHON}",
+              "${LEV_PLUGINS}/market/kits/server.py",
+              "--root",
+              "${CLAUDE_PLUGIN_ROOT}",
+              "--setup",
+              "python"
+            ]
+          ],
+          "ideas": [
+            {
+              "id": "kits-hanzi",
+              "i18n": {
+                "zh": {
+                  "name": "汉字拆字",
+                  "about": "竖版黑板风：上面一笔一笔写出这个字，下面把它拆开，每一半再变成一个字（懒 → 心 + 赖），配旁白和一行字幕。",
+                  "needs": "一个字，想讲的一句话（比如「懒，是心里住进了一个赖」）",
+                  "request": "用整片模板库的汉字拆字，给下面这个字做一条竖版短视频：配上旁白和字幕，出片后给我看。"
+                },
+                "en": {
+                  "name": "Chinese character breakdown",
+                  "about": "Vertical, on a chalkboard: the character is written stroke by stroke above, while below it splits and each half becomes a character of its own (懒 → 心 + 赖), with a voice-over and one-line captions.",
+                  "needs": "A character and the line you want to say about it",
+                  "request": "Make a vertical character-breakdown short for the character below with the whole-video templates: add a voice-over and captions, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-stickman",
+              "i18n": {
+                "zh": {
+                  "name": "火柴人选择故事",
+                  "about": "竖版火柴人动画故事，第二人称讲「你」遇到的事，结尾抛出 A/B 两个选择让观众投票，下一集按多数人选的接着讲；也能照着一条示例视频做别的扁平动画格式。",
+                  "needs": "故事的点子（一句话就行），或者一条想照着做的示例视频",
+                  "request": "用整片模板库的火柴人模板，按下面的点子做一集「你来选」的竖版故事短片，出片后给我看。"
+                },
+                "en": {
+                  "name": "Stick-figure \"you decide\" story",
+                  "about": "A vertical stick-figure story told to \"you\", ending on an A/B choice the audience votes on; the next part follows the winning path. It can also rebuild other flat-2D formats from an example video.",
+                  "needs": "The story idea (one line is enough), or an example video to follow",
+                  "request": "Make one \"you decide\" stick-figure story short from the idea below with the whole-video templates, and show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-animation-styles",
+              "i18n": {
+                "zh": {
+                  "name": "39 种画风动画短片",
+                  "about": "不用 AI 生图，全用代码画出来的几秒钟无声小动画：白板、粉笔、水彩、蜡笔、剪纸、皮影、木刻、浮世绘、像素、黏土……同一个点子可以换画风再做一遍。",
+                  "needs": "一个小场景（谁、做了什么），想要的画风",
+                  "request": "用整片模板库的画风动画，把下面的小场景做成一条几秒钟的动画短片，画风你挑一个合适的，出片后给我看。"
+                },
+                "en": {
+                  "name": "Animated short in 39 styles",
+                  "about": "A few seconds of silent animation drawn entirely in code, no AI pictures: whiteboard, chalk, watercolour, crayon, papercut, shadow puppet, woodcut, ukiyo-e, pixel art, claymation … and the same idea again in another style.",
+                  "needs": "A small scene (who does what) and the look you'd like",
+                  "request": "Make a short animation of the scene below with the whole-video templates' animation styles; pick a fitting style and show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-remocn",
+              "i18n": {
+                "zh": {
+                  "name": "英文产品发布片",
+                  "about": "五套精致的英文横版发布片：产品展示、版本预告、品牌片、AI 控制台演示、交易功能片。换成你的产品名、配色、每一屏的文案、Logo 和截图就能出片。",
+                  "needs": "产品名、一句口号、几条卖点（英文），有的话给 Logo 和产品截图",
+                  "request": "用整片模板库的 remocn 发布片模板，给下面的产品做一条英文发布片，挑一套最合适的，出片后给我看。"
+                },
+                "en": {
+                  "name": "English launch film",
+                  "about": "Five polished 16:9 launch films: product showcase, release teaser, brand film, AI console walkthrough, trading feature. Swap in your product name, colours, every scene's text, logo and screenshots.",
+                  "needs": "The product's name, a tagline and a few selling points; a logo and screenshots if you have them",
+                  "request": "Make an English launch film for the product below with the whole-video templates' remocn launch films: pick the best fit and show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-chao",
+              "i18n": {
+                "zh": {
+                  "name": "技术知识讲解片",
+                  "about": "把一篇中文技术文章做成横版讲解视频：暖米色纸面，顶部章节导航、底部一行字幕和进度条，每一章用动画把原理演出来，而不是把字堆在屏幕上。",
+                  "needs": "一篇写好的 Markdown 技术文章（讲原理、架构或概念）",
+                  "request": "用整片模板库的知识讲解模板，把下面这篇文章做成一条横版讲解视频，先做第一章给我看。"
+                },
+                "en": {
+                  "name": "Tech explainer from an article",
+                  "about": "A Chinese technical article becomes a 16:9 explainer on warm paper: chapter navigation on top, one-line captions and a progress bar below, each chapter animating the mechanism instead of piling text on screen.",
+                  "needs": "A finished Markdown article about how something works",
+                  "request": "Turn the article below into a wide explainer video with the whole-video templates' knowledge-video template; show me the first chapter first."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-cinetic",
+              "i18n": {
+                "zh": {
+                  "name": "电影感发布片",
+                  "about": "按顶级发布会片子的标准做产品发布片、功能更新片、预告和界面演示：有故事、镜头一直在动、转场接得住，配音效和音乐。",
+                  "needs": "产品是什么、给谁用、解决什么问题；有的话给界面截图和 Logo",
+                  "request": "用整片模板库的 cinetic，给下面的产品做一条电影感的发布片，出片后给我看。"
+                },
+                "en": {
+                  "name": "Cinematic launch film",
+                  "about": "Launch films held to a frontier-lab standard: product launches, feature updates, teasers and UI walkthroughs with a story, a camera that never stops and joins that carry the eye, with sound and music.",
+                  "needs": "What the product is, who it is for and what it solves; UI screenshots and a logo if you have them",
+                  "request": "Make a cinematic launch film for the product below with the whole-video templates' cinetic, and show me the film."
+                }
+              },
+              "plugins": []
+            }
+          ],
+          "i18n": {
+            "en": {
+              "name": "Whole-video templates",
+              "description": "Whole videos made with open-source Remotion templates (MIT, credited in each): Chinese character breakdowns, stick-figure \"you decide\" stories (Syed Bahjat), animations in 39 code-drawn styles (Deenu Khan), English launch films (remocn), tech explainers from an article (itwanger), cinematic launch films (cinetic). Each template is downloaded at a fixed version the first time it is used (a few minutes, 300-600 MB each) and renders on this computer: a 30 s video takes 5-15 minutes on a server without a graphics card. Installing downloads a headless browser and Python tools (about 500 MB). Needs Node.js, Python and git. Remotion License: free for individuals and companies of up to 3 people."
+            },
+            "zh": {
+              "name": "整片模板库",
+              "description": "用开源的 Remotion 模板（MIT 许可，各自署名）做整条视频：汉字拆字、火柴人「你来选」故事（Syed Bahjat）、39 种代码画风的动画短片（Deenu Khan）、英文产品发布片（remocn）、技术文章讲解片（沉默王二）、电影感发布片（cinetic）。每个模板第一次用时下载固定版本（几分钟，各 300～600 MB），在这台电脑上渲染：没有显卡的服务器上，30 秒的片子大约要 5～15 分钟。安装时下载一个无头浏览器和 Python 工具（约 500 MB）。需要 Node.js、Python 和 git。Remotion 的许可：个人和 3 人以内的公司免费。"
+            }
+          }
+        }
+      }
     }
   ]
 }

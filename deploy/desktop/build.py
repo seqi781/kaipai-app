@@ -40,7 +40,7 @@ FFMPEG = {
 }
 # what lev needs next to the compiled module (read at run time, not code)
 DATA = ["prompts/*.md", "plugins/*/.claude-plugin/plugin.json", "plugins/marketplace.json",
-        "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/*.json", "plugins/market/*/templates/*.tsx", "plugins/*/notes/*.md", "plugins/*/sources.json", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]
+        "plugins/market/*/*.py", "plugins/market/*/*.mjs", "plugins/market/*/*.json", "plugins/market/*/templates/*.tsx", "plugins/market/*/overlays/**/*", "plugins/*/notes/*.md", "plugins/*/sources.json", "changelog.json", "telemetry_cert.pem", "tutorial/tutorials.json", "tutorial/builtin/*/tutorial.json", "tutorial/builtin/*/media/*", "tutorial/builtin/*/lev/*/*.json"]
 
 README = """开拍 (Kaipai)
 
@@ -113,7 +113,9 @@ def install(py: Path, module: Path) -> None:
         shutil.rmtree(leftover)
     shutil.copy2(module, site / module.name)
     for pattern in DATA:
-        for f in glob.glob(str(REPO / "lev" / pattern)):
+        for f in glob.glob(str(REPO / "lev" / pattern), recursive=True):
+            if not Path(f).is_file():
+                continue
             dst = site / "lev" / Path(f).relative_to(REPO / "lev")
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(f, dst)

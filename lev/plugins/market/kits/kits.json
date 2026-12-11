@@ -1,0 +1,127 @@
+{
+  "kits": {
+    "stickman": {
+      "repo": "SyedBahjat/claude-stickman-shorts",
+      "commit": "2fb64aa5c3e8a1df59a7cdd1651126cdc9cc2d9e",
+      "license": "MIT",
+      "author": "Syed Bahjat",
+      "project": ".",
+      "entry": "src/index.ts",
+      "docs": [
+        "skills/stickman-shorts/SKILL.md"
+      ],
+      "doc_dirs": [
+        "skills/stickman-shorts/references"
+      ],
+      "about": "2D stick-figure story shorts (\"You Decide\": 9:16, the viewer votes A or B, the next part follows the winning path), and other flat-2D formats rebuilt from an example video (explainers, top-N lists, quizzes, chat stories); SVG characters, sets, captions, synthesized sound effects and music.",
+      "notes": "Its voices come from scripts/voiceover.mjs with a local TTS: here make each line with a voice tool you have and put the files in media/. Its sound effects and music are synthesized by its Python scripts (kit_run python scripts/audio/…).",
+      "sample": "FreshCo-P2B"
+    },
+    "hanzi": {
+      "repo": "Mr-funny/hbg-hanzi-chaizi-video",
+      "commit": "53e69d14aff1ea21ca8aa79fe9709f1c8707228c",
+      "license": "MIT",
+      "author": "Mr-funny",
+      "project": ".",
+      "entry": "src/index.ts",
+      "docs": [
+        "README.md",
+        "docs/article.md"
+      ],
+      "about": "Chinese character breakdown short (9:16, chalkboard): the character is written stroke by stroke on the top board while below it splits into its parts and each part turns into a character of its own (懒 → 心 + 赖), with a voice-over and one-line captions. 开拍 made it work for any character: composition Chaizi.",
+      "props": [
+        "Chaizi"
+      ],
+      "notes": "Fill composition Chaizi with props (kit_render kit=hanzi composition=Chaizi, no kit_start needed): char (the character), parts (the two characters its parts become, e.g. [\"心\",\"赖\"]), split (stroke numbers of the first part; default its radical's), narration (\"media/<file>\": the voice-over, the video is as long as it; make it with a voice tool), lines (the caption lines, spread over the length) or captions [{text,startMs,endMs}], highlights (words in yellow; default the character and parts), duration (seconds without a narration), bgm, bgmVolume. Look at a frame first: kit_still kit=hanzi composition=Chaizi frames=[60,150]. The splitting is a playful association, not etymology: say so if the user asks for the real origin. The original 懒 video (LanYunjianTransform) needs its own audio files and isn't for reuse.",
+      "sample": "Chaizi"
+    },
+    "remocn": {
+      "repo": "remocn/remocn",
+      "commit": "dcb684f238c6217c7e6e6e96195d1b25def9a998",
+      "license": "MIT",
+      "author": "Remocn",
+      "project": "kaipai",
+      "entry": "src/index.ts",
+      "docs": [
+        "registry/remocn-templates/launch-anything/content.ts",
+        "registry/remocn-templates/release-teaser/content.ts",
+        "registry/remocn-templates/brand-guidelines/content.ts",
+        "registry/remocn-templates/workflow-console/content.ts",
+        "registry/remocn-templates/fomo-limit-orders/content.ts"
+      ],
+      "about": "Five polished English launch films (16:9, 60 fps): launch-anything (a product showcase, 27 s), release-teaser (a cinematic version-release teaser, 16 s), brand-guidelines (a brand identity film, 18 s), workflow-console (an AI agent running a release in a console, 47 s), fomo-limit-orders (a trading-app feature film, 18 s). Filled with props: names, colours, the texts of every scene, your logo and screenshots.",
+      "props": [
+        "launch-anything",
+        "release-teaser",
+        "brand-guidelines",
+        "workflow-console",
+        "fomo-limit-orders"
+      ],
+      "notes": "No kit_start needed: kit_render kit=remocn composition=<id> props={…}. A template's props are in registry/remocn-templates/<id>/content.ts (the XxxProps type: e.g. brandName, accentColor, content: {every scene's text}, logoSrc, screenImages; images as \"media/<file>\"); its index.tsx has the defaults (kit_guide kit=remocn doc=registry/remocn-templates/<id>/index.tsx). Keep texts as short as the defaults: they are set large. English-first fonts (Inter, Manrope): Chinese renders in a fallback font.",
+      "sample": "launch-anything"
+    },
+    "chao": {
+      "repo": "itwanger/chao-remotion",
+      "commit": "a1e4f4a2f0331ae590d0590f816e2939206831ff",
+      "license": "MIT",
+      "author": "itwanger (沉默王二)",
+      "project": "skills/chao-knowledge-video/assets/starter",
+      "entry": "src/Root.tsx",
+      "copy": false,
+      "init": [
+        [
+          "python",
+          "{kit}/skills/chao-knowledge-video/scripts/init.py",
+          "{source}",
+          "{work}"
+        ]
+      ],
+      "docs": [
+        "skills/chao-knowledge-video/SKILL.md",
+        "skills/chao-knowledge-video/docs/style.md",
+        "skills/chao-knowledge-video/docs/audio.md"
+      ],
+      "doc_dirs": [
+        "skills/chao-knowledge-video/references"
+      ],
+      "about": "Chinese tech-knowledge explainer (16:9, 30 fps) from a Markdown article: warm paper ground, blue for the object in focus, rust for change and risk, chapter navigation on top, one-line captions and a progress bar below; every chapter animates the mechanism it explains (cards, chains, rings, figures).",
+      "notes": "Its step 1 (init.py) is kit_start with source = the article's Markdown file in the project (media/xxx.md). Voices: make one recording per beat with a voice tool you have (its Volcano TTS key isn't set up here), name them 001.wav, 002.wav … in media/<folder>/, then kit_run python audio.py --recordings public/media/<folder> (the working copy has audio.py). Its preview.py (a studio server) isn't for here: look at frames with kit_still composition Chapter<N> or Video. The film's composition is Video.",
+      "sample": "Video"
+    },
+    "cinetic": {
+      "repo": "Leonxlnx/cinetic",
+      "commit": "95252313ff821e8c450455e13bdf013acb557369",
+      "license": "MIT",
+      "author": "Leonxlnx",
+      "project": "skills/cinetic/kit",
+      "entry": "src/index.ts",
+      "docs": [
+        "skills/cinetic/SKILL.md"
+      ],
+      "doc_dirs": [
+        "skills/cinetic/references"
+      ],
+      "about": "Premium motion films from code, directed like a frontier-lab launch film: product launches, feature and update videos, teasers, UI walkthroughs, kinetic type, logo reveals; a kit of type, camera, product UI, transitions and sound, and a library of finished moves.",
+      "notes": "Its scripts are run with kit_run node scripts/frames.mjs … (sheet, still, render, check, final); hand over the final with kit_deliver (file out/<film>.mp4). It fetches sounds, music and logos from the internet when it needs them.",
+      "sample": "lumen-prism",
+      "env": {
+        "CINETIC_BROWSER": "{browser}"
+      }
+    },
+    "animation-styles": {
+      "repo": "deenukhan/animation-styles",
+      "commit": "7f7afbd4c5a216135e51be354cb245dcfabedb3a",
+      "license": "MIT",
+      "author": "Deenu Khan",
+      "project": ".",
+      "entry": "src/index.ts",
+      "docs": [
+        "SKILL.md",
+        "README.md"
+      ],
+      "about": "Short silent animated films in 39 styles drawn entirely in code (no AI pictures): whiteboard, chalkboard, blueprint, watercolour, crayon, cel anime, cut-out, red papercut, shadow puppet, woodcut, ukiyo-e, stained glass, low poly, claymation, pixel art, hologram … Every style redraws one six-beat story, so a new idea is made in any style and restyled on request.",
+      "notes": "Work in the working copy itself (it is already the project that new-project.mjs would make). Its render script: kit_run node scripts/render.mjs <id> --frames (six check frames) / --final, then kit_deliver out/<id>.mp4; or kit_render composition=<id>. `kit_run node scripts/render.mjs --list` lists the styles.",
+      "sample": "an-kb"
+    }
+  }
+}

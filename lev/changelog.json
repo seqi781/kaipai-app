@@ -1,5 +1,21 @@
 [
   {
+    "id": "2026-12-11T07:12",
+    "date": "2026-12-11",
+    "zh": [
+      "插件市场新增「整片模板库」：把开源的整片视频模板接进开拍，装一次就能用里面所有的模板。先有六个：汉字拆字、火柴人「你来选」故事、39 种画风的动画短片、英文产品发布片、技术文章讲解片、电影感发布片。",
+      "首页多了六张对应的玩法卡，每张都带一条用它做的示例；在插件页装好「整片模板库」，点「做同款」就能开始。每个模板第一次用时要下载几分钟。",
+      "汉字拆字现在任何一个字都能做：上面一笔一笔写出来，下面拆开、变成两个字，配旁白和字幕。",
+      "「整片模板 精酿」出片时会等别的导出做完再开始，做好的片子会出现在项目的成片里。"
+    ],
+    "en": [
+      "New in the plugin market: \"Whole-video templates\", open-source whole-video templates brought into 开拍; install once and use them all. Six to start: Chinese character breakdowns, stick-figure \"you decide\" stories, animated shorts in 39 styles, English launch films, tech explainers from an article and cinematic launch films.",
+      "The home page has six matching ideas, each with an example made with it; install \"Whole-video templates\" on the Plugins page and click \"Make one like this\". Each template downloads for a few minutes the first time it is used.",
+      "Character breakdowns work for any character: written stroke by stroke above, split into two characters below, with a voice-over and captions.",
+      "\"Whole videos: BrewReel\" now waits for other exports before it renders, and its videos show up among the project's films."
+    ]
+  },
+  {
     "id": "2026-12-11T13:54",
     "date": "2026-12-11",
     "zh": [

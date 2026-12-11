@@ -76,7 +76,17 @@ if "--setup" in args:
 from mcp.server.mcpserver import MCPServer  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
+from lev import locks, machine, works  # noqa: E402
+from lev.projects import LEV_HOME  # noqa: E402
+
 mcp = MCPServer("brewreel")
+
+
+def _seat():
+    """The machine-wide export queue shared with 开拍's own exports (lev/cut.py export)."""
+    LEV_HOME.mkdir(parents=True, exist_ok=True)
+    return locks.seat([LEV_HOME / ("render.lock" if i == 0 else f"render-{i}.lock")
+                       for i in range(machine.max_exports())])
 
 # what brewreel_guide can show: name -> (Chinese file, English file or None)
 DOCS = {
@@ -235,9 +245,16 @@ async def brewreel_make(kind: str, spec: dict, name: str, voice: str = "none",
         env["PATH"] = str(PY.parent) + os.pathsep + env.get("PATH", "")
     if shutil.which("ffmpeg"):
         env["FFMPEG"] = shutil.which("ffmpeg")
+    def render():
+        seat = _seat()  # one heavy render at a time with 开拍's own exports (a small machine runs out of memory)
+        try:
+            return subprocess.run(cmd, cwd=UP, env=env, capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+        finally:
+            seat.close()
+
     try:
-        r = await asyncio.to_thread(subprocess.run, cmd, cwd=UP, env=env, capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+        r = await asyncio.to_thread(render)
     except subprocess.TimeoutExpired:
         raise ToolError(f"BrewReel did not finish within {TIMEOUT // 60} minutes.") from None
     log = (r.stdout or "") + (r.stderr or "")
@@ -256,6 +273,10 @@ async def brewreel_make(kind: str, spec: dict, name: str, voice: str = "none",
     (project / "output").mkdir(exist_ok=True)
     dest = _unique(project / "output" / f"{slug}.mp4")
     shutil.copy2(film, dest)
+    try:  # onto the project's films (listing them would register it later anyway)
+        works.record(project, str(dest.relative_to(project)), title=name)
+    except Exception:  # noqa: BLE001
+        pass
     sheet = next((p for p in (out / "sheet.png", out / "sheet.jpg") if p.is_file()), None)
     return json.dumps({"video": str(dest.relative_to(project)),
                        "contact_sheet": str(sheet.relative_to(project)) if sheet else None,
