@@ -22,6 +22,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from lev import bible as project_bible
 from lev.system import which
 
 mcp = MCPServer("codex")
@@ -169,6 +170,7 @@ async def codex_image(
     reference_images: list[str] | None = None,
     name: str | None = None,
     transparent: bool = False,
+    bible: list[str] | None = None,
 ) -> str:
     """Make AI images with the Codex CLI on this computer (OpenAI's image model, through the ChatGPT plan Codex is
     logged in with: free here, no key). About 45-90 s per image; give up to 8 prompts in one call and 3 are made at
@@ -183,6 +185,9 @@ async def codex_image(
     prompt what to keep from them ("the same old woman as in the reference image").
     name: short file name without extension (numbered when there are several). transparent: true for a cut-out on
     a transparent background (PNG); otherwise JPEG.
+    The project's bible (bible_list) is followed by itself: the entries a prompt names, and every style entry, add
+    their look to that prompt and their reference pictures after yours (4 in all). bible: more entries by name, or
+    [] for none. A result's "bible" lists what was used.
     Returns the saved paths in media/ and, for any image that failed, why (a refusal: change the wording; Codex not
     logged in or its plan's limit reached: use another image tool if you have one). Never put real people into fake
     news-like scenes."""
@@ -196,6 +201,16 @@ async def codex_image(
     refs = [_ref(r) for r in (reference_images or [])]
     if len(refs) > 4:
         raise ToolError("At most 4 reference images.")
+    if bible is not None and not isinstance(bible, list):
+        raise ToolError("bible: a list of entry names ([] = don't use the bible for these).")
+    plans = []  # (prompt with the bible's look, its reference pictures, the entries used), one per image
+    for p in prompts:
+        try:
+            b = project_bible.for_prompt(Path.cwd(), p, bible, room=4 - len(refs),
+                                         have=[str(r) for r in reference_images or []])
+        except project_bible.BibleError as e:
+            raise ToolError(str(e)) from None
+        plans.append((b["prompt"], refs + [_ref(x) for x in b["refs"]], b["used"]))
     codex = which("codex")
     if not codex:
         raise ToolError("The Codex CLI is not installed on this computer (npm install -g @openai/codex, then "
@@ -205,15 +220,15 @@ async def codex_image(
     dests = [_dest(base if len(prompts) == 1 else f"{base}-{i + 1}", ext) for i in range(len(prompts))]
     for d in dests:  # reserve the names now: the images finish in any order
         d.touch()
-    jobs = [_one(codex, p, aspect_ratio, refs, transparent, d) for p, d in zip(prompts, dests)]
+    jobs = [_one(codex, p, aspect_ratio, r, transparent, d) for (p, r, _), d in zip(plans, dests)]
     results = await asyncio.gather(*jobs, return_exceptions=True)
     out = []
-    for p, d, r in zip(prompts, dests, results):
+    for p, (_, _, used), d, r in zip(prompts, plans, dests, results):
         if isinstance(r, BaseException):
             d.unlink(missing_ok=True)
             out.append({"prompt": p[:80], "error": str(r)})
         else:
-            out.append(r)
+            out.append({**r, "bible": used} if used else r)
     if all("error" in r for r in out):
         raise ToolError(_out(out))
     return _out(out)

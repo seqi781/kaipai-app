@@ -25,6 +25,8 @@ import httpx
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
+from lev import bible as project_bible
+
 BASE = os.environ.get("USEHOOO_BASE_URL", "https://api.usehooo.com/v1").rstrip("/")
 RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "9:21", "2:1", "1:2"]
 TTS_MAX = 600  # characters per speech request
@@ -144,6 +146,19 @@ def _ratio(aspect_ratio: str | None) -> str | None:
     return aspect_ratio
 
 
+def _bible(prompt: str, names: Any, have: list[str], most: int) -> tuple[str, list[str], list[str]]:
+    """The project's bible (lev/bible.py): the look of the entries the prompt names (and of every style entry) is
+    added to the prompt, their reference pictures to the request while there is room (most: how many it takes in
+    all; 0 = words only). -> (prompt, every reference picture, the entries used)."""
+    if names is not None and not isinstance(names, list):
+        raise ToolError("bible: a list of entry names ([] = don't use the bible for this one).")
+    try:
+        b = project_bible.for_prompt(Path.cwd(), prompt, names, room=max(0, most - len(have)), have=have)
+    except project_bible.BibleError as e:
+        raise ToolError(str(e)) from None
+    return b["prompt"], [*have, *b["refs"]], b["used"]
+
+
 async def _download(c: httpx.AsyncClient, url: str, dest: Path) -> None:
     """Right after a task finishes the file sometimes answers 503 for several minutes (a 7 s clip was still 503
     after 2 min): retry for about 8 min. The task is paid for by then, so it is worth the wait."""
@@ -204,6 +219,7 @@ async def ai_image(
     reference_images: list[str] | None = None,
     name: str | None = None,
     model: str = "muse-image",
+    bible: list[str] | None = None,
 ) -> str:
     """Generate one AI image and save it into media/ (takes 30 s to 2 min; costs money, ¥0.03 per image with
     muse-image). Use it for shots the user has no footage for: illustrations, backgrounds, covers, scenes.
@@ -217,27 +233,33 @@ async def ai_image(
     A product whose packaging carries words (a brand name on a can): muse-image keeps pictures free of text of its
     own accord and may refuse (upstream_rejected, not charged) a prompt that asks for printed words; say they are
     already on the reference's packaging and stay unchanged ("keep the words printed on the reference can exactly
-    as they are"), which usually goes through; it can still be refused now and then: try once more."""
-    body = _image_body(prompt, aspect_ratio, reference_images, model)
+    as they are"), which usually goes through; it can still be refused now and then: try once more.
+    The project's bible (bible_list) is followed by itself: the entries the prompt names, and every style entry,
+    add their look and their reference pictures (after yours). bible: more entries to add by name, or [] for none
+    (a shot where someone must look different on purpose). The result's "bible" lists what was used."""
+    body, used = _image_body(prompt, aspect_ratio, reference_images, model, bible)
     async with httpx.AsyncClient() as c:
-        return _out(await _image(c, body, name))
+        return _out(await _image(c, body, name, used=used))
 
 
-def _image_body(prompt: Any, aspect_ratio: Any = "9:16", reference_images: Any = None, model: Any = "muse-image") -> dict:
-    """One image's request, checked before anything is generated (or paid for)."""
+def _image_body(prompt: Any, aspect_ratio: Any = "9:16", reference_images: Any = None, model: Any = "muse-image",
+                bible: Any = None) -> tuple[dict, list[str]]:
+    """One image's request, checked before anything is generated (or paid for), and the bible entries it uses."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ToolError("Each image needs a prompt.")
+    if reference_images and (not isinstance(reference_images, list) or len(reference_images) > 10):
+        raise ToolError("reference_images: a list of at most 10.")
+    prompt, refs, used = _bible(prompt, bible, [str(x) for x in reference_images or []], 10)
     body: dict[str, Any] = {"model": model or "muse-image", "prompt": prompt, "async": True}
     if r := _ratio(aspect_ratio):
         body["aspect_ratio"] = r
-    if reference_images:
-        if not isinstance(reference_images, list) or len(reference_images) > 10:
-            raise ToolError("reference_images: a list of at most 10.")
-        body["images"] = [_image_ref(str(x)) for x in reference_images]
-    return body
+    if refs:
+        body["images"] = [_image_ref(x) for x in refs]
+    return body, used
 
 
-async def _image(c: httpx.AsyncClient, body: dict, name: str | None, taken: set | None = None) -> dict:
+async def _image(c: httpx.AsyncClient, body: dict, name: str | None, taken: set | None = None,
+                 used: list[str] | None = None) -> dict:
     """Generate one image and save it into media/. While usehooo's queue or the account is full (429
     capacity_full / too_many_tasks: other images of a batch, other agents), it waits its turn (up to 10 min)."""
     start = time.monotonic()
@@ -255,7 +277,10 @@ async def _image(c: httpx.AsyncClient, body: dict, name: str | None, taken: set 
     ext = Path(url.split("?")[0]).suffix.lstrip(".") or "png"
     dest = _name(name, "image", ext, taken)
     await _download(c, url, dest)
-    return {"path": str(dest.relative_to(Path.cwd())), "model": task.get("model"), "cost": _cost(task)}
+    out = {"path": str(dest.relative_to(Path.cwd())), "model": task.get("model"), "cost": _cost(task)}
+    if used:
+        out["bible"] = used
+    return out
 
 
 @mcp.tool(structured_output=False)
@@ -263,7 +288,7 @@ async def ai_images(images: list[dict[str, Any]]) -> str:
     """Generate several AI images at the same time and save them into media/: up to 12 per call (8 generating at
     once; past the account's limit an image waits its turn), so a set (the starting frames of a video's clips,
     covers to choose from) takes about as long as its slowest images instead of a minute each, one after another. images: a list of {"prompt", "aspect_ratio" (default "9:16"),
-    "reference_images", "name", "model"}, each the same as in ai_image (¥0.03 per image with muse-image). Every
+    "reference_images", "name", "model", "bible"}, each the same as in ai_image (the project's bible is followed too) (¥0.03 per image with muse-image). Every
     image gets its own result (path, cost, or its error); one failing doesn't stop the others. An image that
     needs another as its reference (a product shot made first, then the scenes with it) has to exist first:
     make that one with ai_image, then the rest here."""
@@ -276,23 +301,24 @@ async def ai_images(images: list[dict[str, Any]]) -> str:
         if not isinstance(x, dict):
             raise ToolError(f"Image {i} must be an object with a prompt.")
         try:
-            todo.append((_image_body(x.get("prompt"), x.get("aspect_ratio", "9:16"), x.get("reference_images"),
-                                     x.get("model", "muse-image")), x.get("name") if isinstance(x.get("name"), str) else None))
+            body, used = _image_body(x.get("prompt"), x.get("aspect_ratio", "9:16"), x.get("reference_images"),
+                                     x.get("model", "muse-image"), x.get("bible"))
+            todo.append((body, x.get("name") if isinstance(x.get("name"), str) else None, used))
         except ToolError as e:
             raise ToolError(f"Image {i}: {e}") from None
     taken: set = set()
 
     slots = asyncio.Semaphore(AT_ONCE)
 
-    async def one(c: httpx.AsyncClient, i: int, body: dict, name: str | None) -> dict:
+    async def one(c: httpx.AsyncClient, i: int, body: dict, name: str | None, used: list[str]) -> dict:
         async with slots:
             try:
-                return {"image": i, **await _image(c, body, name, taken)}
+                return {"image": i, **await _image(c, body, name, taken, used)}
             except Exception as e:  # noqa: BLE001  one image's trouble mustn't lose the others
                 return {"image": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
 
     async with httpx.AsyncClient() as c:
-        results = await asyncio.gather(*(one(c, i, body, name) for i, (body, name) in enumerate(todo, 1)))
+        results = await asyncio.gather(*(one(c, i, body, name, used) for i, (body, name, used) in enumerate(todo, 1)))
     total = sum(float(r["cost"].lstrip("¥")) for r in results if r.get("cost"))
     made = sum(1 for r in results if "path" in r)
     return _out({"made": made, "failed": len(results) - made, "cost": f"¥{total:.2f}" if total else None,
@@ -313,7 +339,7 @@ def _sound(p: Path) -> bool | None:
 
 
 def _clip(prompt: Any, duration: Any = 5, aspect_ratio: Any = "9:16", images: Any = None, name: Any = None,
-          model: Any = "muse-video") -> dict:
+          model: Any = "muse-video", bible: Any = None) -> dict:
     """One clip's settings, checked before anything is generated (or paid for)."""
     if not isinstance(prompt, str) or not prompt.strip():
         raise ToolError("Each clip needs a prompt.")
@@ -325,12 +351,14 @@ def _clip(prompt: Any, duration: Any = 5, aspect_ratio: Any = "9:16", images: An
         raise ToolError("duration must be 2 to 10 seconds.")
     if images and (not isinstance(images, list) or len(images) > 4):
         raise ToolError("images: a list of at most 4.")
+    # the bible's pictures go after a starting frame; without one the first picture would become the clip's start
+    prompt, images, used = _bible(prompt, bible, [str(x) for x in images or []], 4 if images else 0)
     body: dict[str, Any] = {"model": model or "muse-video", "prompt": prompt, "duration": duration}
     if r := _ratio(aspect_ratio):
         body["aspect_ratio"] = r
     if images:
         body["images"] = [_image_ref(str(x)) for x in images]
-    return {"body": body, "name": name if isinstance(name, str) else None}
+    return {"body": body, "name": name if isinstance(name, str) else None, "bible": used}
 
 
 async def _video(c: httpx.AsyncClient, clip: dict, taken: set | None = None) -> dict:
@@ -349,6 +377,8 @@ async def _video(c: httpx.AsyncClient, clip: dict, taken: set | None = None) -> 
     await _download(c, task["url"], dest)
     out = {"path": str(dest.relative_to(Path.cwd())), "seconds": task.get("duration_seconds"),
            "size": task.get("aspect_ratio"), "cost": _cost(task)}
+    if clip.get("bible"):
+        out["bible"] = clip["bible"]
     if await asyncio.to_thread(_sound, dest) is False:
         out["sound"] = False
         out["note"] = "This clip came without sound: add sound in the cut, or make it again if it needs its own."
@@ -363,6 +393,7 @@ async def ai_video(
     images: list[str] | None = None,
     name: str | None = None,
     model: str = "muse-video",
+    bible: list[str] | None = None,
 ) -> str:
     """Generate one AI video clip (720p MP4, 24 fps, usually with sound) and save it into media/. Takes about
     1 to 3 minutes; costs ¥0.05 per second. Several clips: ai_videos makes them at the same time.
@@ -382,8 +413,11 @@ async def ai_video(
     - It knows only what the prompt says: a shot taken from a longer script needs its setting (era, place, who),
       and a one-line idea gives a generic clip unless it is written out (who, where, action, camera, sound).
     - What happens to objects goes better spelled out in order (pick it up, tap it, cut it, then taste it).
-    - Now and then a clip comes without sound; the result then says "sound": false."""
-    clip = _clip(prompt, duration, aspect_ratio, images, name, model)
+    - Now and then a clip comes without sound; the result then says "sound": false.
+    The project's bible (bible_list) is followed by itself: the entries the prompt names, and every style entry, add
+    their look to the prompt and, when there is a starting frame, their reference pictures after it. bible: more
+    entries by name, or [] for none. The result's "bible" lists what was used."""
+    clip = _clip(prompt, duration, aspect_ratio, images, name, model, bible)
     async with httpx.AsyncClient() as c:
         return _out(await _video(c, clip))
 
@@ -393,8 +427,8 @@ async def ai_videos(clips: list[dict[str, Any]]) -> str:
     """Generate several AI video clips at the same time and save them into media/: up to 12 per call, 8
     generating at once, so a batch takes about as long as its slowest clip instead of one after another (several
     minutes; with more than 8, or other agents generating too, some wait their turn). clips: a list of
-    {"prompt", "duration" (2-10, default 5), "aspect_ratio" (default "9:16"), "images", "name"}, each the same as
-    in ai_video (read its notes on how the generator behaves). Costs ¥0.05 per second of every clip made; before
+    {"prompt", "duration" (2-10, default 5), "aspect_ratio" (default "9:16"), "images", "name", "bible"}, each the
+    same as in ai_video (read its notes on how the generator behaves; the project's bible is followed too). Costs ¥0.05 per second of every clip made; before
     a big batch, check ai_balance and tell the user what it may cost. Every clip gets its own result (path,
     seconds, cost, or its error); one failing doesn't stop the others. Make the starting frames first, then send
     all the clips here."""
@@ -408,7 +442,7 @@ async def ai_videos(clips: list[dict[str, Any]]) -> str:
             raise ToolError(f"Clip {i} must be an object with a prompt.")
         try:
             todo.append(_clip(x.get("prompt"), x.get("duration", 5), x.get("aspect_ratio", "9:16"),
-                              x.get("images"), x.get("name"), x.get("model", "muse-video")))
+                              x.get("images"), x.get("name"), x.get("model", "muse-video"), x.get("bible")))
         except ToolError as e:
             raise ToolError(f"Clip {i}: {e}") from None
     slots = asyncio.Semaphore(AT_ONCE)

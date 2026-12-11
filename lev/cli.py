@@ -55,6 +55,7 @@ COMMANDS = {
     "/resume": "List past projects · /resume N or NAME to open one",
     "/media": "List source videos in media/",
     "/output": "List finished videos in output/",
+    "/bible": "The project's bible: people, products, places and look that stay the same in every shot",
     "/sessions": "Conversations saved in this project · /sessions ID shows one",
     "/plugins": "List plugins · market · install|remove|on|off NAME · key NAME VAR",
     "/setup": "What this computer has (hardware, tools, logins, keys) · /setup apply [ID…] uses what it found",
@@ -471,6 +472,8 @@ class Session:
             list_videos(self.workdir / "media")
         elif cmd == "/output":
             list_videos(self.workdir / "output")
+        elif cmd == "/bible":
+            show_bible(self.workdir)
         elif cmd == "/sessions":
             show_sessions(self.workdir, line.split()[1] if len(line.split()) > 1 else "")
         elif cmd == "/new":
@@ -775,6 +778,24 @@ class Session:
             self.keys.start()
         self.spinner.resume()
         return answer.strip().lower() in ("y", "yes")
+
+
+def show_bible(work: Path) -> None:
+    """A project's bible (lev/bible.py), entry by entry."""
+    from . import bible
+
+    es = bible.entries(work)
+    if not es:
+        print(f"{DIM}The bible is empty. 开拍 fills it when people or things appear in several generated shots; "
+              f"you can also ask it (\"add Lin to the bible: …\") or use lev bible PROJECT set NAME …{RESET}")
+        return
+    for e in es:
+        head, *rest = bible.describe(e).split("\n")
+        print(f"{BOLD}{head}{RESET}")
+        for line in rest:
+            print(line)
+    if bible.newer(work):
+        print(f"{YELLOW}Written by a newer 开拍: update to change it.{RESET}")
 
 
 def list_videos(folder: Path) -> None:
@@ -1126,6 +1147,8 @@ USAGE = """Usage:
   lev tutorial [ID]                install a tutorial: a ready-made project to replay and try (list: lev tutorial list)
   lev tutorial export PROJECT OUT  pack a project as a tutorial (.zip or folder; --link FILE=URL, --no-output)
   lev works [PROJECT]              the finished videos of every project (or one), apart from the cut drafts
+  lev bible [PROJECT]              a project's bible: people, products, places and look that stay the same in every
+                                   shot (default: the last project; change it: lev bible PROJECT set|rm …)
   lev ideas                        the kinds of video 开拍 can make (start one: lev ideas start ID …)
   lev telemetry [show|on|off|send] usage data: show what is sent once a day, turn it on or off, send now
   lev knowledge [search|show|sources|fetch|index]  the video craft knowledge base: notes and downloaded sources
@@ -1467,6 +1490,63 @@ IDEAS_USAGE = """Usage:
   lev ideas workflow NAME [--off]    list a saved workflow as an idea (or stop listing it)"""
 
 
+BIBLE_USAGE = """Usage:
+  lev bible [PROJECT]                   show a project's bible (default: the last project)
+  lev bible PROJECT set NAME [--kind KIND] [--desc TEXT] [--keep TEXT …] [--ref PICTURE …] [--alias NAME …]
+                                        [--notes TEXT] [--rename NEW]
+                                        add an entry or change one (--keep, --ref, --alias: once per item; the
+                                        ones given replace the old list)
+  lev bible PROJECT rm NAME             take an entry out (its pictures stay in media/)
+KIND: character, product, place, prop, style, voice or other. The image and video tools follow the bible by
+themselves when a prompt names an entry."""
+
+
+def bible_main(args: list[str]) -> None:
+    """lev bible …: a project's bible (lev/bible.py)."""
+    import argparse
+
+    from . import bible
+
+    try:
+        if len(args) <= 1 and not (args and args[0] in ("-h", "--help")):
+            last = projects._load_state().get("last_project")  # noqa: SLF001  not last_project(): that opens it
+            p = projects.find_project(args[0]) if args else (
+                projects._info(projects.project_dir(last)) if last and projects.exists(last) else None)  # noqa: SLF001
+            if not p:
+                raise projects.ProjectError("No project yet.")
+            print(f"{BOLD}{p['name']}{RESET} {DIM}({p['path']}){RESET}")
+            show_bible(Path(p["path"]))
+            return
+        if len(args) >= 3 and args[1] == "set":
+            ap = argparse.ArgumentParser(prog="lev bible PROJECT set", add_help=False)
+            ap.add_argument("name")
+            ap.add_argument("--kind", choices=bible.KINDS)
+            ap.add_argument("--desc")
+            ap.add_argument("--keep", action="append")
+            ap.add_argument("--ref", action="append")
+            ap.add_argument("--alias", action="append")
+            ap.add_argument("--notes")
+            ap.add_argument("--rename")
+            o = ap.parse_args(args[2:])
+            p = projects.find_project(args[0])
+            refs = None if o.ref is None else [str(Path(r).resolve()) if Path(r).is_file() else r for r in o.ref]
+            e, new = bible.set_entry(Path(p["path"]), o.name, kind=o.kind, desc=o.desc, keep=o.keep, refs=refs,
+                                     aliases=o.alias, notes=o.notes, rename=o.rename, by="user")
+            e = next((x for x in bible.entries(Path(p["path"])) if x["id"] == e["id"]), e)
+            print(f"{'Added' if new else 'Changed'}: {bible.describe(e)}")
+            return
+        if len(args) == 3 and args[1] in ("rm", "remove"):
+            p = projects.find_project(args[0])
+            e = bible.remove(Path(p["path"]), args[2])
+            print(f"Removed {e['id']} {e['name']} (its pictures stay in media/).")
+            return
+    except (bible.BibleError, projects.ProjectError) as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(1)
+    print(BIBLE_USAGE, file=sys.stderr)
+    sys.exit(2)
+
+
 def ideas_main(args: list[str]) -> None:
     from . import ideas
 
@@ -1636,6 +1716,9 @@ def main() -> None:
         return
     if args[:1] == ["ideas"]:  # a request that starts with "ideas" needs quotes
         ideas_main(args[1:])
+        return
+    if args[:1] == ["bible"]:  # a request that starts with "bible" needs quotes
+        bible_main(args[1:])
         return
     if args[:1] in (["knowledge"], ["kb"]):  # a request that starts with "knowledge" needs quotes
         knowledge_main(args[1:])

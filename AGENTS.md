@@ -15,10 +15,10 @@
     - `providers.py` 管用哪个服务商、哪个模型。系统提示词在 `lev/prompts/`，中英各一份（`system.zh.md`、`system.md`）。
   - `lev/cut.py`：剪辑单。AI 和人改的都是它；读、写、检查、出片（ffmpeg）只在这里写一份。
   - `lev/media_index.py`：素材理解，给每个素材写一份索引；`lev/transcript.py`：本地转写（faster-whisper）。
-  - `lev/motion.py`：动效片段；`lev/workflows.py`、`lev/tasks.py`：工作流和后台任务；`lev/recipes.py`：网页配方；`lev/works.py`：项目的成片（和剪辑版本分开）；`lev/ideas.py`：玩法（能做哪几种视频，插件在清单 `metadata.lev.ideas` 里声明）；`lev/knowledge.py`：做片知识库（插件带的笔记，清单 `metadata.lev.knowledge`；`lev knowledge fetch` 下载的开源资料；全文索引）。
+  - `lev/motion.py`：动效片段；`lev/workflows.py`、`lev/tasks.py`：工作流和后台任务；`lev/recipes.py`：网页配方；`lev/works.py`：项目的成片（和剪辑版本分开）；`lev/bible.py`：设定集（项目里每个镜头都要保持一样的人物、产品、地点、画风、声音，生图生视频的插件自动照着来）；`lev/ideas.py`：玩法（能做哪几种视频，插件在清单 `metadata.lev.ideas` 里声明）；`lev/knowledge.py`：做片知识库（插件带的笔记，清单 `metadata.lev.knowledge`；`lev knowledge fetch` 下载的开源资料；全文索引）。
   - `lev/projects.py`、`lev/sessions.py`：项目和对话记录；`lev/machine.py`、`lev/system.py`：适配这台电脑。
   - `lev/cli.py`：命令行 `lev`；`lev/server/`：网页后端（FastAPI，命令 `lev-web`）。
-  - `lev/plugins/`：插件，每个是一个 MCP 服务器（`<名字>/.claude-plugin/plugin.json` 加 `server.py`）。内置的有剪辑（`cut`）、口播（`talk`）、转写（`speech`）、网页资料（`web`）、网页配方（`recipe`）、工作流（`workflow`）、做片知识库（`knowledge`，笔记在 `knowledge/notes/`，Obsidian 能直接打开）、爆款拆解（`viral`）等；插件市场的在 `market/` 和 `marketplace.json`。
+  - `lev/plugins/`：插件，每个是一个 MCP 服务器（`<名字>/.claude-plugin/plugin.json` 加 `server.py`）。内置的有剪辑（`cut`）、口播（`talk`）、转写（`speech`）、网页资料（`web`）、网页配方（`recipe`）、工作流（`workflow`）、做片知识库（`knowledge`，笔记在 `knowledge/notes/`，Obsidian 能直接打开）、设定集（`bible`）、爆款拆解（`viral`）等；插件市场的在 `market/` 和 `marketplace.json`。
   - `lev/changelog.json`：给用户看的更新日志，中英两份。
 - `web/`：网页前端（React + Vite）。界面文字在 `web/src/i18n/zh.json` 和 `en.json`。
 - `deploy/`：npm 包（`deploy/npm/`）、桌面版、更新脚本。
@@ -75,10 +75,10 @@ You are in Kaipai's source repository. Kaipai is an AI video-editing agent: the 
     - `providers.py` decides which provider and model are used. The system prompts are in `lev/prompts/`, one in Chinese and one in English (`system.zh.md`, `system.md`).
   - `lev/cut.py`: the cut list. AI and people edit the same thing; reading, writing, checking and rendering it (ffmpeg) live only here.
   - `lev/media_index.py`: media understanding, one index per file; `lev/transcript.py`: local transcription (faster-whisper).
-  - `lev/motion.py`: motion clips; `lev/workflows.py`, `lev/tasks.py`: workflows and background tasks; `lev/recipes.py`: web recipes; `lev/works.py`: a project's finished videos (apart from the cut drafts); `lev/ideas.py`: ideas, the kinds of video 开拍 can make (plugins declare theirs in `metadata.lev.ideas`); `lev/knowledge.py`: the video craft knowledge base (notes plugins bring, `metadata.lev.knowledge`; open-source sources downloaded by `lev knowledge fetch`; full-text search).
+  - `lev/motion.py`: motion clips; `lev/workflows.py`, `lev/tasks.py`: workflows and background tasks; `lev/recipes.py`: web recipes; `lev/works.py`: a project's finished videos (apart from the cut drafts); `lev/bible.py`: the bible (the people, products, places, look and voices that stay the same in every shot of a project; the image and video plugins follow it by themselves); `lev/ideas.py`: ideas, the kinds of video 开拍 can make (plugins declare theirs in `metadata.lev.ideas`); `lev/knowledge.py`: the video craft knowledge base (notes plugins bring, `metadata.lev.knowledge`; open-source sources downloaded by `lev knowledge fetch`; full-text search).
   - `lev/projects.py`, `lev/sessions.py`: projects and conversation logs; `lev/machine.py`, `lev/system.py`: fitting in with this computer.
   - `lev/cli.py`: the `lev` command line; `lev/server/`: the web backend (FastAPI, command `lev-web`).
-  - `lev/plugins/`: plugins, each one an MCP server (`<name>/.claude-plugin/plugin.json` plus `server.py`). Built in: cutting (`cut`), talking-head edits (`talk`), transcription (`speech`), web sources (`web`), web recipes (`recipe`), workflows (`workflow`), the video craft knowledge base (`knowledge`, notes in `knowledge/notes/`, an Obsidian vault as is), viral breakdowns (`viral`) and more; the plugin market's are in `market/` and `marketplace.json`.
+  - `lev/plugins/`: plugins, each one an MCP server (`<name>/.claude-plugin/plugin.json` plus `server.py`). Built in: cutting (`cut`), talking-head edits (`talk`), transcription (`speech`), web sources (`web`), web recipes (`recipe`), workflows (`workflow`), the video craft knowledge base (`knowledge`, notes in `knowledge/notes/`, an Obsidian vault as is), the bible (`bible`), viral breakdowns (`viral`) and more; the plugin market's are in `market/` and `marketplace.json`.
   - `lev/changelog.json`: the changelog users see, in Chinese and English.
 - `web/`: the web front end (React + Vite). Interface text is in `web/src/i18n/zh.json` and `en.json`.
 - `deploy/`: the npm package (`deploy/npm/`), the desktop build, update scripts.

@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-11T12:12",
+    "date": "2026-12-11",
+    "zh": [
+      "新增「设定集」：一条视频里要前后保持一样的人物、产品、地点、画风、声音，开拍会先记下来，每条带定妆照和「不能变的地方」。之后 AI 生图、生视频时自动照着来，人物不会做到一半变了年龄，罐子上的字也不会变；几个智能体一起做，用的也是同一份。",
+      "你说「她三十岁，不是小孩」「logo 在正面」这类话，开拍会马上记进设定集，后面的镜头都照着来。",
+      "命令行里用 `lev bible` 查看和修改，对话里输入 /bible 查看；网页上暂时没有设定集页面，可以直接让开拍「看看设定集」。"
+    ],
+    "en": [
+      "New: the Bible. The people, products, places, look and voices that must stay the same through a video are written down first, each with a reference picture and the things that never change. AI images and videos then follow it by themselves, so a character doesn't change age halfway and a can keeps its label; agents working side by side share the same one.",
+      "Tell 开拍 \"she's thirty, not a kid\" or \"the logo is on the front\" and it goes into the bible at once, so every later shot keeps it.",
+      "In the terminal, `lev bible` shows and changes it, and /bible shows it in a session. The web app has no bible page yet: ask 开拍 to show you the bible."
+    ]
+  },
+  {
     "id": "2026-12-11T11:58",
     "date": "2026-12-11",
     "zh": [
