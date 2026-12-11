@@ -20,13 +20,15 @@ minutes, a few hundred MB each); all of them share one headless browser, downloa
 
     <plugin>/src/<kit>/            the template at its commit (+ overlays/<kit>/ from here), node_modules inside
     <plugin>/browser/              the shared headless browser
-    <plugin>/.venv/                Python for the templates' helper scripts (numpy, scipy, edge-tts)
+    <plugin>/.venv/                Python for the templates' helper scripts (numpy, scipy, Pillow, fonttools, edge-tts …)
     <project>/.lev/kits/<name>/    a working copy (node_modules linked to the template's, public/media → media/)
 """
 
 import argparse
 import asyncio
 import base64
+import contextlib
+import http.server
 import json
 import mimetypes
 import os
@@ -34,7 +36,9 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import time
+import urllib.parse
 from datetime import datetime
 from pathlib import Path
 
@@ -47,7 +51,7 @@ ROOT = Path(ARGS.root).resolve()
 SRC, BROWSER, VENV = ROOT / "src", ROOT / "browser", ROOT / ".venv"
 PY = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 REMOTION = "4.0.549"  # only for the browser download; every template renders with its own Remotion
-PY_PACKAGES = ["numpy", "scipy", "edge-tts"]
+PY_PACKAGES = ["numpy", "scipy", "edge-tts", "Pillow", "fonttools", "brotli", "soundfile"]
 KITS: dict = json.loads((HERE / "kits.json").read_text(encoding="utf-8"))["kits"]
 NPM = shutil.which("npm") or "npm"
 SKIP = {"node_modules", ".git", "out", "renders", "output", "dist", "build", ".remotion", ".next", ".cache",
@@ -62,6 +66,7 @@ def _run(cmd: list, cwd: Path, timeout: int = 1800, env: dict | None = None) -> 
         noise = re.compile(r"^(Rendered|Rendering|Bundling|Bundled|Encoded|Encoding|Stitch|Getting|Downloading)\b|━")
         said = "\n".join(x for x in ((p.stderr or "") + "\n" + (p.stdout or "")).splitlines()
                          if x.strip() and not noise.search(x.strip()))
+        said = re.sub(r"[A-Za-z0-9+/%=]{200,}", "…", said)  # a data: URL quoted in an error
         raise RuntimeError(f"`{' '.join(map(str, cmd[:4]))}` failed (exit {p.returncode}):\n{said[-3000:]}")
     return p.stdout
 
@@ -178,9 +183,16 @@ def _project(kit: str) -> Path:
     return proj
 
 
+def _pdir(w: Path, kit: str) -> Path:
+    """The Remotion project in a working copy: the copy itself, or its kits.json "subdir" (e.g. an episode folder
+    whose papercut/ holds the project)."""
+    return w / KITS[kit]["subdir"] if KITS[kit].get("subdir") else w
+
+
 def _sub(v: str, kit: str, work: Path, source: Path | None = None) -> str:
     return (v.replace("{kit}", str((SRC / kit).resolve())).replace("{work}", str(work))
-            .replace("{source}", str(source or "")).replace("{browser}", _browser() or ""))
+            .replace("{project}", str(_pdir(work, kit))).replace("{source}", str(source or ""))
+            .replace("{browser}", _browser() or ""))
 
 
 def _cmd(cmd: list, kit: str, work: Path, source: Path | None = None) -> list[str]:
@@ -193,7 +205,8 @@ def _cmd(cmd: list, kit: str, work: Path, source: Path | None = None) -> list[st
 def _env(kit: str, work: Path) -> dict:
     """The template's environment (kits.json "env"), its packages' programs and the plugin's Python first."""
     env = {**os.environ, **{k: _sub(v, kit, work) for k, v in (KITS[kit].get("env") or {}).items()}}
-    env["PATH"] = os.pathsep.join([str(work / "node_modules" / ".bin"), str(PY.parent), env.get("PATH", "")])
+    env["PATH"] = os.pathsep.join([str(_pdir(work, kit) / "node_modules" / ".bin"), str(PY.parent),
+                                   env.get("PATH", "")])
     env["PYTHON"] = str(PY if PY.exists() else sys.executable)
     return env
 
@@ -202,16 +215,18 @@ def _work(name: str) -> Path:
     return Path.cwd() / ".lev" / "kits" / _slug(name)
 
 
-def _copy(src: Path, dst: Path) -> None:
+def _copy(src: Path, dst: Path, skip: tuple = (), rel: str = "") -> None:
     """A working copy: real copies (Remotion won't serve linked files, and a script writing through a link would
-    change the template itself); only the packages are linked."""
+    change the template itself); only the packages are linked. skip: the template's paths a video doesn't need
+    (kits.json "skip", e.g. its website)."""
     for p in src.iterdir():
-        if p.name in SKIP or p.name.startswith(".kaipai"):
+        r = f"{rel}{p.name}"
+        if p.name in SKIP or p.name.startswith(".kaipai") or r in skip:
             continue
         q = dst / p.name
         if p.is_dir() and not p.is_symlink():
             q.mkdir(exist_ok=True)
-            _copy(p, q)
+            _copy(p, q, skip, r + "/")
         elif p.is_file():
             shutil.copy2(p, q)
 
@@ -239,7 +254,12 @@ def _sync_media(w: Path) -> None:
             shutil.copy2(f, q)
 
 
-def _entry(where: Path, kit: str) -> list[str]:
+def _entry(where: Path, kit: str, entry: str = "") -> list[str]:
+    if entry:  # a template with an entry file per video (kit_guide says)
+        f = (where / entry).resolve()
+        if not f.is_file() or not f.is_relative_to(where.resolve()):
+            raise ToolError(f"No entry file {entry!r} in {where.name}.")
+        return [entry]
     e = KITS[kit].get("entry")
     if e:
         return [e]
@@ -266,8 +286,16 @@ def _flags() -> list[str]:
         raise ToolError("The plugin's headless browser is missing: reinstall the plugin (kits).")
     total, _ = machine.memory()
     conc = max(1, min(4, (total or 0) // 4000))  # every extra browser tab costs ~1 GB
-    return [f"--browser-executable={exe}", f"--concurrency={conc}", "--timeout=120000", "--log=warn"] + (
+    return [f"--browser-executable={exe}", f"--concurrency={conc}", "--timeout=300000", "--log=warn"] + (
         ["--gl=swangle"] if sys.platform.startswith("linux") else [])
+
+
+def _scale(scale: float) -> list[str]:
+    """scale: 0.5 renders at half the size (a quick look at a slow template, e.g. 3D on a computer without a
+    graphics card); 1 is the composition's own size."""
+    if not 0.1 <= scale <= 1:
+        raise ToolError("scale is between 0.1 and 1.")
+    return [] if scale == 1 else [f"--scale={scale}"]
 
 
 def _seat():
@@ -277,21 +305,60 @@ def _seat():
                        for i in range(machine.max_exports())])
 
 
-def _media_props(props: dict) -> dict:
+@contextlib.contextmanager
+def _media_props(props: dict, pf: Path, convert: bool):
     """Without a working copy the template can't see the project: props naming a file in the project's media/ or
-    output/ reach it as data: URLs."""
+    output/ reach it as data: URLs, and videos over http from this computer while the command runs (Remotion's
+    video loader can't take a long data: URL). Writes the props to pf (as they are when not convert)."""
+    files: dict[str, Path] = {}
+
+    class Serve(http.server.BaseHTTPRequestHandler):
+        def do_GET(self, body=True):
+            f = files.get(self.path.lstrip("/"))
+            if not f:
+                return self.send_error(404)
+            self.send_response(200)
+            self.send_header("Content-Type", mimetypes.guess_type(f.name)[0] or "application/octet-stream")
+            self.send_header("Content-Length", str(f.stat().st_size))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.end_headers()
+            if body:
+                with f.open("rb") as fh:
+                    shutil.copyfileobj(fh, self.wfile)
+
+        def do_HEAD(self):
+            self.do_GET(body=False)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Serve)
+    root = Path.cwd().resolve()
+
     def conv(v):
         if isinstance(v, dict):
             return {k: conv(x) for k, x in v.items()}
         if isinstance(v, list):
             return [conv(x) for x in v]
         if isinstance(v, str) and re.match(r"^(media|output)/", v):
-            f = (Path.cwd() / v).resolve()
-            if f.is_file() and f.is_relative_to(Path.cwd().resolve()) and f.stat().st_size <= 40 * 1024 * 1024:
+            f = (root / v).resolve()
+            if f.is_file() and f.is_relative_to(root):
                 mime = mimetypes.guess_type(f.name)[0] or "application/octet-stream"
-                return f"data:{mime};base64,{base64.b64encode(f.read_bytes()).decode()}"
+                if mime.startswith("video/"):
+                    key = f"{len(files)}/{urllib.parse.quote(f.name)}"
+                    files[key] = f
+                    return f"http://127.0.0.1:{srv.server_address[1]}/{key}"
+                if f.stat().st_size <= 40 * 1024 * 1024:
+                    return f"data:{mime};base64,{base64.b64encode(f.read_bytes()).decode()}"
         return v
-    return conv(props)
+
+    pf.write_text(json.dumps(conv(props) if convert else props, ensure_ascii=False), encoding="utf-8")
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        yield
+    finally:
+        srv.shutdown()
+        srv.server_close()
 
 
 def _where(name: str, kit: str) -> tuple[Path, str]:
@@ -300,12 +367,19 @@ def _where(name: str, kit: str) -> tuple[Path, str]:
         w = _work(name)
         meta = w / ".kaipai-kit.json"
         if meta.exists():
-            return w, json.loads(meta.read_text(encoding="utf-8"))["kit"]
+            k = json.loads(meta.read_text(encoding="utf-8"))["kit"]
+            if KITS.get(k, {}).get("remotion") is False:
+                raise ToolError(f"{k} isn't a Remotion template: its own scripts draw and render it (kit_run), "
+                                "then kit_deliver hands the film over.")
+            return _pdir(w, k), k
         if not kit:
             raise ToolError(f"No working copy {name!r} in this project: kit_start it first, or give kit to render "
                             "the template with props only.")
     if not kit:
         raise ToolError("Say which working copy (name) or which template (kit).")
+    if _kit(kit).get("remotion") is False:
+        raise ToolError(f"{kit} isn't a Remotion template: its own scripts draw and render it (kit_run), then "
+                        "kit_deliver hands the film over.")
     if not _kit(kit).get("props"):
         raise ToolError(f"{kit} has no ready-made compositions to fill with props: kit_start it and write the video.")
     return _project(kit), kit
@@ -353,7 +427,9 @@ async def kit_guide(kit: str = "", doc: str = "", section: str = "", offset: int
         refs = sorted(str(p.relative_to(base)) for d in info.get("doc_dirs", [])
                       for p in (base / d).rglob("*.md") if p.is_file())
         return (f"{kit}: {info['about']}\nFrom https://github.com/{info['repo']} ({info['license']}, by "
-                f"{info['author']}), commit {info['commit'][:7]}. Remotion project: {info.get('project', '.')}.\n"
+                f"{info['author']}), commit {info['commit'][:7]}. "
+                + ("Not Remotion: its own scripts render it (kit_run).\n" if info.get("remotion") is False
+                   else f"Remotion project: {info.get('project', '.')}.\n")
                 + (f"Notes for here: {info['notes']}\n" if info.get("notes") else "")
                 + (f"Fill with props (kit_render kit={kit} composition=…): {json.dumps(info['props'], ensure_ascii=False)}\n"
                    if info.get("props") else "")
@@ -412,89 +488,109 @@ async def kit_start(kit: str, name: str, source: str = "", fresh: bool = False) 
         if w.exists():
             shutil.rmtree(w)
         w.parent.mkdir(parents=True, exist_ok=True)
+        pd = _pdir(w, kit)
         if info.get("copy", True):
-            w.mkdir()
-            await asyncio.to_thread(_copy, proj, w)
+            pd.mkdir(parents=True)
+            await asyncio.to_thread(_copy, proj, pd, tuple(info.get("skip") or ()))
+        # the rest of the template's repo its project imports (kits.json "extras": repo path -> path in the copy),
+        # laid out so its relative imports still land; packages imported from there find the linked node_modules
+        for repo_path, dest in (info.get("extras") or {}).items():
+            s, d = _fetch(kit) / repo_path, w / dest
+            d.parent.mkdir(parents=True, exist_ok=True)
+            if s.is_dir():
+                d.mkdir(exist_ok=True)
+                await asyncio.to_thread(_copy, s, d)
+            elif s.is_file():
+                shutil.copy2(s, d)
+        if info.get("extras") and pd != w and not os.path.lexists(w / "node_modules"):
+            (w / "node_modules").symlink_to(proj.resolve() / "node_modules")
         for cmd in init:  # the template's own set-up steps (kits.json "init"), e.g. its scaffold script
             try:
-                await asyncio.to_thread(_run, _cmd(cmd, kit, w, src_file), w if w.exists() else Path.cwd(), 600,
+                await asyncio.to_thread(_run, _cmd(cmd, kit, w, src_file), pd if pd.exists() else Path.cwd(), 600,
                                         _env(kit, w))
             except (RuntimeError, subprocess.TimeoutExpired) as e:
                 shutil.rmtree(w, ignore_errors=True)
                 raise ToolError(f"Starting {kit} failed: {e}") from None
-        if os.path.lexists(w / "node_modules"):
-            if (w / "node_modules").is_symlink():
-                (w / "node_modules").unlink()
+        if os.path.lexists(pd / "node_modules"):
+            if (pd / "node_modules").is_symlink():
+                (pd / "node_modules").unlink()
             else:
-                shutil.rmtree(w / "node_modules")
-        (w / "node_modules").symlink_to(proj.resolve() / "node_modules")
+                shutil.rmtree(pd / "node_modules")
+        (pd / "node_modules").symlink_to(proj.resolve() / "node_modules")
         (Path.cwd() / "media").mkdir(exist_ok=True)
-        await asyncio.to_thread(_sync_media, w)
+        await asyncio.to_thread(_sync_media, pd)
         (w / ".kaipai-kit.json").write_text(json.dumps({"kit": kit, "commit": KITS[kit]["commit"],
                                                         "started": datetime.now().isoformat(timespec="seconds")}),
                                             encoding="utf-8")
-    try:
-        comps = await asyncio.to_thread(_compositions, w, kit)
-    except (RuntimeError, subprocess.TimeoutExpired) as e:
-        comps = f"(couldn't list them: {e})"
-    return (f"Working copy of {kit}: {w}\nEdit its files there (write them with your file tools). Instructions: "
-            f"kit_guide kit={kit}.\nCompositions:\n{comps}")
+    if info.get("remotion") is False:
+        comps = ("(not a Remotion template: make the video with its own scripts, kit_run, as its instructions say; "
+                 "hand the film over with kit_deliver)")
+    else:
+        try:
+            comps = await asyncio.to_thread(_compositions, _pdir(w, kit), kit)
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            comps = f"(couldn't list them: {e})"
+    sub = f" (its Remotion project: {_pdir(w, kit).relative_to(w)}/)" if info.get("subdir") else ""
+    return (f"Working copy of {kit}: {w}{sub}\nEdit its files there (write them with your file tools). "
+            f"Instructions: kit_guide kit={kit}.\nCompositions:\n{comps}")
 
 
 @mcp.tool(structured_output=False)
 async def kit_still(composition: str, frames: list[int], name: str = "", kit: str = "",
-                    props: dict | None = None) -> str:
+                    props: dict | None = None, entry: str = "", scale: float = 1) -> str:
     """Render a few frames of a composition to look at before the whole render (Read the PNGs it returns): in a
-    working copy (name), or a template filled with props (kit + props). frames: up to 8 frame numbers."""
+    working copy (name), or a template filled with props (kit + props). frames: up to 8 frame numbers. entry: the
+    entry file, for a template with one per video (kit_guide says). scale 0.5: half the size, faster."""
     where, k = await asyncio.to_thread(_where, name, kit)
     if name:
         await asyncio.to_thread(_sync_media, where)
     pf = where / ".kaipai-props.json" if name else ROOT / f".props-{os.getpid()}.json"
-    pf.write_text(json.dumps(_media_props(props or {}) if not name else (props or {}), ensure_ascii=False),
-                  encoding="utf-8")
     out_dir = Path.cwd() / ".lev" / "kits" / "stills"
     out_dir.mkdir(parents=True, exist_ok=True)
     shots = []
-    for n in frames[:8]:
-        out = out_dir / f"{_slug(name or k)}-{_slug(composition)}-{int(n)}.png"
-        try:
-            await asyncio.to_thread(_run, [_remotion(where), "still", *_entry(where, k), composition, out,
-                                           f"--frame={int(n)}", f"--props={pf}", *_flags()], where, 900)
-        except RuntimeError as e:
-            raise ToolError(str(e)) from None
-        shots.append(str(out.relative_to(Path.cwd())))
+    with _media_props(props or {}, pf, convert=not name):
+        for n in frames[:8]:
+            out = out_dir / f"{_slug(name or k)}-{_slug(composition)}-{int(n)}.png"
+            try:
+                await asyncio.to_thread(_run, [_remotion(where), "still", *_entry(where, k, entry), composition, out,
+                                               f"--frame={int(n)}", f"--props={pf}", *_scale(scale), *_flags()],
+                                        where, 900)
+            except (RuntimeError, subprocess.TimeoutExpired) as e:
+                raise ToolError(str(e)) from None
+            shots.append(str(out.relative_to(Path.cwd())))
     return "Frames: " + ", ".join(shots)
 
 
 @mcp.tool(structured_output=False)
 async def kit_render(composition: str, name: str = "", kit: str = "", props: dict | None = None,
-                     title: str = "", frames: str = "") -> str:
+                     title: str = "", frames: str = "", entry: str = "", scale: float = 1) -> str:
     """Render the whole video and hand it over: in a working copy (name), or a template filled with props
     (kit + props; files in media/ can be named as "media/<file>"). The film goes into output/ and onto the
-    project's films (title: its title). frames "0-899": only that part (a cut-down or a preview). Waits for other
-    exports on this computer to finish first; a 30-second video takes a few minutes, more on a small server."""
+    project's films (title: its title). frames "0-899": only that part (a cut-down or a preview). entry: the entry
+    file, for a template with one per video (kit_guide says). scale 0.5: half the size, about four times faster
+    (a slow 3D template on a computer without a graphics card). Waits for other exports on this computer to
+    finish first; a 30-second video takes a few minutes, more on a small server."""
     if frames and not re.fullmatch(r"\d+-\d+", frames):
         raise ToolError('frames is like "0-899".')
     where, k = await asyncio.to_thread(_where, name, kit)
     if name:
         await asyncio.to_thread(_sync_media, where)
     pf = where / ".kaipai-props.json" if name else ROOT / f".props-{os.getpid()}.json"
-    pf.write_text(json.dumps(_media_props(props or {}) if not name else (props or {}), ensure_ascii=False),
-                  encoding="utf-8")
     tmp = (where if name else ROOT) / "out" / f"kaipai-{int(time.time())}.mp4"
     tmp.parent.mkdir(exist_ok=True)
 
     def render():
         seat = _seat()
         try:
-            _run([_remotion(where), "render", *_entry(where, k), composition, tmp, f"--props={pf}", "--codec=h264",
-                  *([f"--frames={frames}"] if frames else []), *_flags()], where, timeout=3600)
+            _run([_remotion(where), "render", *_entry(where, k, entry), composition, tmp, f"--props={pf}", "--codec=h264",
+                  *([f"--frames={frames}"] if frames else []), *_scale(scale), *_flags()], where, timeout=7200)
         finally:
             seat.close()
 
     started = time.time()
     try:
-        await asyncio.to_thread(render)
+        with _media_props(props or {}, pf, convert=not name):
+            await asyncio.to_thread(render)
     except (RuntimeError, subprocess.TimeoutExpired) as e:
         raise ToolError(f"The render failed: {e}") from None
     rel = await asyncio.to_thread(_deliver, tmp, title, name or composition)
@@ -504,37 +600,42 @@ async def kit_render(composition: str, name: str = "", kit: str = "", props: dic
 
 
 @mcp.tool(structured_output=False)
-async def kit_run(name: str, program: str, args: list[str]) -> str:
+async def kit_run(name: str, program: str, args: list[str], cwd: str = "") -> str:
     """Run one of the template's helper scripts in a working copy, when its instructions need one and no tool
     here does the job (e.g. its own sound-effect or music synthesis): program "node", "python" or "bash" with a
     script of the working copy or of the template (its path in the template), run in the working copy; or "npm"
-    with ["run", "<script>"]. Python has numpy, scipy and edge-tts. Waits for other exports on this computer;
-    up to an hour. A video it renders is handed over with kit_deliver."""
+    with ["run", "<script>"]. It runs in the working copy's Remotion project; cwd: another folder of the working
+    copy (relative to it) when the instructions run it from there. Python has numpy, scipy, Pillow, fonttools,
+    soundfile and edge-tts. Waits for other exports on this computer; up to an hour. A video it renders is handed
+    over with kit_deliver."""
     w = _work(name)
     if not (w / ".kaipai-kit.json").exists():
         raise ToolError(f"No working copy {name!r}: kit_start it first.")
+    kit = json.loads((w / ".kaipai-kit.json").read_text(encoding="utf-8"))["kit"]
+    here = (w / cwd).resolve() if cwd else _pdir(w, kit)
+    if not here.is_relative_to(w.resolve()):
+        raise ToolError("cwd is a folder inside the working copy.")
+    here.mkdir(parents=True, exist_ok=True)
     if program == "npm":
         if len(args) < 2 or args[0] != "run":
             raise ToolError('npm only as ["run", "<script in package.json>"].')
         cmd = [NPM, *args]
     elif program in ("node", "python", "bash"):
-        meta = json.loads((w / ".kaipai-kit.json").read_text(encoding="utf-8"))
-        script = (w / (args[0] if args else "")).resolve()
-        if args and not script.is_file():  # or one of the template's own scripts, by its path in the template
-            script = (SRC / meta["kit"] / args[0]).resolve()
-        if not args or not script.is_file() or not (script.is_relative_to(w.resolve())
-                                                    or script.is_relative_to((SRC / meta["kit"]).resolve())):
+        # a script of the working copy (from where it runs, or its root), or of the template by its path there
+        script = next((p for p in ((here / args[0]).resolve(), (w / args[0]).resolve(), (SRC / kit / args[0]).resolve())
+                       if p.is_file()), None) if args else None
+        if not script or not (script.is_relative_to(w.resolve()) or script.is_relative_to((SRC / kit).resolve())):
             raise ToolError("Give a script of the working copy or of the template (its path there) first.")
-        cmd = _cmd([program, script, *args[1:]], meta["kit"], w)
+        cmd = _cmd([program, script, *args[1:]], kit, w)
     else:
         raise ToolError('program is "node", "python", "bash" or "npm".')
-    env = _env(json.loads((w / ".kaipai-kit.json").read_text(encoding="utf-8"))["kit"], w)
-    await asyncio.to_thread(_sync_media, w)
+    env = _env(kit, w)
+    await asyncio.to_thread(_sync_media, _pdir(w, kit))
 
     def run():
         seat = _seat()  # its scripts may render: one heavy job at a time, like the exports
         try:
-            return _run(cmd, w, 3600, env)
+            return _run(cmd, here, 3600, env)
         finally:
             seat.close()
 
@@ -564,10 +665,15 @@ def _deliver(src: Path, title: str, name: str) -> str:
 @mcp.tool(structured_output=False)
 async def kit_deliver(name: str, file: str, title: str = "") -> str:
     """Hand over a video a template's own script rendered (e.g. its "final" render with sound and loudness, run
-    with kit_run): file is its path in the working copy; it is copied into output/ and onto the project's films."""
+    with kit_run): file is its path in the working copy's Remotion project (or in the working copy); it is copied
+    into output/ and onto the project's films."""
     w = _work(name)
-    f = (w / file).resolve()
-    if not (w / ".kaipai-kit.json").exists() or not f.is_file() or not f.is_relative_to(w.resolve()):
+    meta = w / ".kaipai-kit.json"
+    kit = json.loads(meta.read_text(encoding="utf-8"))["kit"] if meta.exists() else ""
+    f = (_pdir(w, kit) / file).resolve() if kit else w / file
+    if kit and not f.is_file():
+        f = (w / file).resolve()
+    if not kit or not f.is_file() or not f.is_relative_to(w.resolve()):
         raise ToolError(f"No file {file!r} in the working copy {name!r}.")
     if f.suffix.lower() not in (".mp4", ".mov", ".webm", ".m4v"):
         raise ToolError("Only a video file (.mp4, .mov, .webm).")

@@ -560,7 +560,7 @@
     {
       "name": "kits",
       "version": "0.1.0",
-      "description": "Whole-video templates from open-source Remotion projects (MIT): Chinese character breakdowns, stick-figure story shorts, animations in 39 styles, English launch films, tech explainers from an article, cinematic launch films. The agent reads each template's own instructions, writes the video in a working copy and renders it on this computer.",
+      "description": "Whole-video templates from 23 open-source projects (MIT): character breakdowns, stick-figure stories, 39 animation styles, launch films, explainers in many styles (whiteboard, cut paper, code-drawn 3D, Chinese history), investigations, knowledge shorts, product promos, event announcements, cartoon stories, tutorials, and AI pipelines with your own keys. The agent reads each template's own instructions, writes the video in a working copy and renders it on this computer.",
       "category": "video",
       "homepage": "https://github.com/seqi781/kaipai-app",
       "mcpServers": {
@@ -745,16 +745,250 @@
                 }
               },
               "plugins": []
+            },
+            {
+              "id": "kits-weilanx",
+              "i18n": {
+                "zh": {
+                  "name": "中文科普讲解片",
+                  "about": "横屏讲解片，八种风格任选：灯火史话、黑金光影、战术屏、暖纸工作台、网点档案、暗金文献、Vox 时间轴、像素主持人；小人、道具、地图跟着旁白一段段演出来。",
+                  "needs": "一个想讲的知识点或一段历史，喜欢的风格（不选就挑最合适的）",
+                  "request": "用整片模板库的 weilanx 模板，把下面这个知识点做成一条横屏中文讲解片：挑一种合适的风格，配旁白和字幕，出片后给我看。"
+                },
+                "en": {
+                  "name": "Chinese explainer in eight styles",
+                  "about": "A wide explainer in one of eight house styles (lamplight history, black-gold glow, tactical HUD, warm-paper desk, halftone archive, gilded documents, Vox timeline, pixel host): figures, props and maps act out the voice-over beat by beat.",
+                  "needs": "A topic or a piece of history, and a style if you have one in mind",
+                  "request": "Make a wide Chinese explainer about the topic below with the weilanx whole-video template: pick a fitting style, add a voice-over and captions, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-papercut",
+              "i18n": {
+                "zh": {
+                  "name": "剪纸讲解短片",
+                  "about": "竖版剪纸风：彩纸道具一层层叠着投影，镜头慢推带定格抖动，每一段有胶带横幅标题，字幕一词一词撕纸蹦出，配音效和音乐，20～45 秒。",
+                  "needs": "一个想讲清楚的小知识（英文旁白效果最好）",
+                  "request": "用整片模板库的剪纸讲解模板，把下面这个知识点做成一条竖版剪纸风短片：配旁白、字幕、音效和音乐，出片后给我看。"
+                },
+                "en": {
+                  "name": "Cut-paper explainer reel",
+                  "about": "Vertical cut-paper style: layered construction-paper props with shadows, a slow push with stop-motion boil, a taped headline per beat, captions torn in word by word, sound effects and music; 20-45 s.",
+                  "needs": "One small idea you want explained",
+                  "request": "Make a vertical cut-paper explainer reel about the idea below with the papercut whole-video template: voice-over, captions, sound effects and music, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-whiteboard",
+              "i18n": {
+                "zh": {
+                  "name": "白板手绘讲解",
+                  "about": "横屏白板「边画边讲」：框、箭头、手写字跟着旁白一笔一笔画出来，配贴纸小人和真实 Logo，烧录字幕、品牌水印和片尾卡，2 分钟左右。",
+                  "needs": "一个想讲明白的道理或现象",
+                  "request": "用整片模板库的白板讲解模板，把下面这个话题做成一条横屏白板手绘讲解视频：配旁白和字幕，出片后给我看。"
+                },
+                "en": {
+                  "name": "Whiteboard explainer",
+                  "about": "A wide whiteboard explainer that draws while it talks: boxes, arrows and handwriting drawn stroke by stroke in time with the voice-over, sticker figures and real logos, burned-in captions, a watermark and an end card; about 2 minutes.",
+                  "needs": "An idea or phenomenon you want explained",
+                  "request": "Make a wide whiteboard explainer about the topic below with the whiteboard whole-video template: voice-over and captions, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-shorts",
+              "i18n": {
+                "zh": {
+                  "name": "英文知识短视频",
+                  "about": "竖版英文知识短视频：先查证事实再写稿，逐词字幕、动态大字、天空大海小人的插画世界、卫星地图和 3D 地球，按一个做到 12 万播放的频道的规矩来做。",
+                  "needs": "一个问题或话题（比如「天为什么是蓝的」）",
+                  "request": "用整片模板库的 shorts-kit，把下面这个话题做成一条竖版英文知识短视频：事实先查证，配旁白和逐词字幕，出片后给我看。"
+                },
+                "en": {
+                  "name": "Narrated knowledge short",
+                  "about": "A vertical English knowledge short made by the rules of a channel that reached 120k views: facts checked first, word-timed captions, kinetic type, an illustrated world of sky, sea and people, satellite maps and a 3D globe.",
+                  "needs": "A question or topic (e.g. why the sky is blue)",
+                  "request": "Make a vertical English knowledge short about the topic below with the shorts-kit whole-video template: check the facts first, add a voice-over and word-timed captions, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-explainer",
+              "i18n": {
+                "zh": {
+                  "name": "代码画的 3D 讲解片",
+                  "about": "100 种代码画风（3D 地球、实物比例对比、终端、数据片……），用 Three.js 和画布画出整条讲解片或发布片，横竖都行，带旁白、逐词字幕和音效。",
+                  "needs": "一个想讲的东西（比如「一百万和十亿到底差多少」）",
+                  "request": "用整片模板库的 explainer 模板，把下面这个话题做成一条代码画的讲解片：挑一种合适的画风，配旁白、字幕和音效，出片后给我看。"
+                },
+                "en": {
+                  "name": "Code-drawn 3D explainer",
+                  "about": "Explainers and launch films drawn entirely in code in 100 styles (3D globes, physical-scale comparisons, terminals, data films), wide or vertical, with a voice-over, word-timed captions and Foley.",
+                  "needs": "Something you want explained (e.g. how much bigger a billion is than a million)",
+                  "request": "Make a code-drawn explainer about the topic below with the explainer whole-video template: pick a fitting style, add a voice-over, captions and sound, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-investigation",
+              "i18n": {
+                "zh": {
+                  "name": "商业调查片",
+                  "about": "横屏不露脸调查片：真实素材剪成拼贴质感，证据卡片和动态图解释背后的机制，每个结论都有出处，配旁白、字幕和结尾引导。",
+                  "needs": "一个想调查的商业现象，相关的图片或视频素材（可选）",
+                  "request": "用整片模板库的调查叙事模板，把下面这个商业现象做成一条横屏调查片：结论要有出处，配旁白和字幕，出片后给我看。"
+                },
+                "en": {
+                  "name": "Business investigation",
+                  "about": "A wide faceless investigation: real footage cut into a collage look, evidence cards and motion graphics explaining the mechanism, every conclusion sourced, voice-over, captions and a call to action.",
+                  "needs": "A business phenomenon to look into, and pictures or clips if you have them",
+                  "request": "Make a wide investigation film about the business phenomenon below with the investigation whole-video template: source every conclusion, add a voice-over and captions, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-shortvid",
+              "i18n": {
+                "zh": {
+                  "name": "活动和分享预告",
+                  "about": "几秒到二十几秒的活动宣传小片：分享嘉宾和题目、分享回放、聚会预告（日期和报名）、赞助商感谢，方形或横屏，填信息就能出。",
+                  "needs": "活动或分享的标题、嘉宾名字和照片、日期",
+                  "request": "用整片模板库的 shortvid 模板，给下面这场分享做一条预告小片：嘉宾、题目都放上，出片后给我看。"
+                },
+                "en": {
+                  "name": "Talk and meetup announcement",
+                  "about": "Short announcement clips for meetups and talks: a talk with its speaker and title, a replay, a meetup with its date and sign-up, sponsor thank-yous; square or wide, filled in from the details.",
+                  "needs": "The talk or event title, the speaker's name and photo, the date",
+                  "request": "Make an announcement clip for the talk below with the shortvid whole-video template: speaker and title on it, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-howto",
+              "i18n": {
+                "zh": {
+                  "name": "工具教程片",
+                  "about": "横屏教程片：分章节，每章有标题卡，画面跟着旁白的词一步步出现（界面、费用、步骤），开场和结尾固定，每章还能剪出一条竖版短片。",
+                  "needs": "要教的工具和要点，截图（可选）",
+                  "request": "用整片模板库的教程模板，把下面这个工具的用法做成一条分章节的横屏教程片：配旁白和字幕，出片后给我看。"
+                },
+                "en": {
+                  "name": "Tool tutorial episode",
+                  "about": "A wide tutorial episode in chapters with title cards, each scene drawn on the words of its narration (screens, costs, steps), a fixed opening and close, and a vertical Short cut from every chapter.",
+                  "needs": "The tool and the points to teach, screenshots if you have them",
+                  "request": "Make a wide tutorial episode in chapters about the tool below with the how-to whole-video template: voice-over and captions, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-animated-shorts",
+              "i18n": {
+                "zh": {
+                  "name": "3D 卡通故事短片",
+                  "about": "竖版卡通故事：扁平的豆子头 2D 小人走在彩色 3D 小镇里，墨线描边、景深虚化、镜头滑行，合成的进行曲和音效，55～70 秒讲一个真实的离奇故事。",
+                  "needs": "一个有因有果、能画出来的真实离奇故事",
+                  "request": "用整片模板库的 3D 卡通短片模板，把下面这个故事做成一条竖版卡通短片：配旁白、音乐和音效，出片后给我看。"
+                },
+                "en": {
+                  "name": "3D cartoon story short",
+                  "about": "A vertical cartoon story: flat bean-head 2D characters in a colourful 3D town with ink outlines, lens blur and gliding cameras, a synthesized march and sound effects; a strange true story in 55-70 s.",
+                  "needs": "A strange true story with a visible cause and effect",
+                  "request": "Make a vertical cartoon short of the story below with the animated-shorts whole-video template: voice-over, music and sound effects, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-promo",
+              "i18n": {
+                "zh": {
+                  "name": "产品宣传片",
+                  "about": "横屏商业质感的产品宣传片：先调研产品，按产品定风格（电影预告、卡通、手绘、像素、发布会……），真实界面截图当主角，配乐卡点、AI 旁白和混音。",
+                  "needs": "产品名或链接，想打动谁，截图或录屏（可选）",
+                  "request": "用整片模板库的产品宣传片模板，给下面这个产品做一条横屏宣传片：先调研、定风格，真实截图当主角，配旁白和音乐，出片后给我看。"
+                },
+                "en": {
+                  "name": "Product promo film",
+                  "about": "A wide, commercial-grade product promo: the product researched first, a style chosen for it (trailer, cartoon, hand-drawn, pixel, keynote …), real screenshots as the heroes, music cut to the beat, an AI voice-over and a mix.",
+                  "needs": "The product's name or link, who it should win over, screenshots or recordings if you have them",
+                  "request": "Make a wide promo film for the product below with the promo whole-video template: research it, pick a style, make real screenshots the heroes, add a voice-over and music, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-footage-short",
+              "i18n": {
+                "zh": {
+                  "name": "素材配音字幕短片",
+                  "about": "竖屏或横屏的无人出镜短视频：每句旁白配一段素材画面，大号逐词高亮字幕，底下垫一首曲库里的背景音乐。",
+                  "needs": "文案或主题，素材视频（自己的，或让智能体找免费素材）",
+                  "request": "用整片模板库的素材配音字幕模板（short-video-maker），按下面的文案做一条竖屏短视频：每句配一段素材，配旁白、逐词字幕和背景音乐，出片后给我看。"
+                },
+                "en": {
+                  "name": "Footage short with voice and captions",
+                  "about": "A faceless short, vertical or wide: a clip for every line of the voice-over, big word-by-word captions, a background track from its music library.",
+                  "needs": "A script or a topic, clips (your own, or free stock footage the agent finds)",
+                  "request": "Make a vertical short from the script below with the footage-and-captions whole-video template (short-video-maker): a clip for every line, a voice-over, word-by-word captions and background music, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-openshorts",
+              "i18n": {
+                "zh": {
+                  "name": "纸片动画故事短片",
+                  "about": "开片 OpenShorts 的竖屏故事片：分层纸片动画讲一个故事，免费的 Edge 配音、烧进画面的字幕、配乐，出片前过一遍质检。",
+                  "needs": "一个故事或主题（神话、历史、寓言都行）",
+                  "request": "用整片模板库的开片 OpenShorts，把下面这个故事做成一条竖屏纸片动画短片：配旁白、字幕和音乐，过它的质检，出片后给我看。"
+                },
+                "en": {
+                  "name": "Paper-layer story short",
+                  "about": "An OpenShorts vertical story film: a tale told in layered paper animation, a free Edge voice, burned-in captions and music, checked by its quality gate before it's handed over.",
+                  "needs": "A story or a topic (a myth, a piece of history, a fable)",
+                  "request": "Turn the story below into a vertical paper-layer animated short with OpenShorts from the whole-video templates: voice-over, captions and music, through its quality check, then show me the film."
+                }
+              },
+              "plugins": []
+            },
+            {
+              "id": "kits-product-demo",
+              "i18n": {
+                "zh": {
+                  "name": "软件产品演示片",
+                  "about": "深色科技风的横屏产品演示：开场标题、要解决的问题、一个个功能场景（截图或录屏）、数据和行动号召，场景都写在一个配置文件里。",
+                  "needs": "产品名，几个卖点，界面截图或录屏",
+                  "request": "用整片模板库的产品演示片模板（agent-video-toolkit），给下面这个软件做一条横屏演示片：标题、问题、功能场景、数据、行动号召，配旁白，出片后给我看。"
+                },
+                "en": {
+                  "name": "Software product demo",
+                  "about": "A wide product demo with a dark tech look: a title, the problem, feature scenes with screenshots or recordings, stats and a call to action, all configured in one file.",
+                  "needs": "The product's name, its selling points, screenshots or screen recordings",
+                  "request": "Make a wide demo film for the software below with the product-demo whole-video template (agent-video-toolkit): title, problem, feature scenes, stats, a call to action and a voice-over, then show me the film."
+                }
+              },
+              "plugins": []
             }
           ],
           "i18n": {
             "en": {
               "name": "Whole-video templates",
-              "description": "Whole videos made with open-source Remotion templates (MIT, credited in each): Chinese character breakdowns, stick-figure \"you decide\" stories (Syed Bahjat), animations in 39 code-drawn styles (Deenu Khan), English launch films (remocn), tech explainers from an article (itwanger), cinematic launch films (cinetic). Each template is downloaded at a fixed version the first time it is used (a few minutes, 300-600 MB each) and renders on this computer: a 30 s video takes 5-15 minutes on a server without a graphics card. Installing downloads a headless browser and Python tools (about 500 MB). Needs Node.js, Python and git. Remotion License: free for individuals and companies of up to 3 people."
+              "description": "Whole videos made with 23 open-source video templates (MIT, credited in each): Chinese character breakdowns, stick-figure stories, animations in 39 styles, English launch films, tech explainers from an article, cinematic launch films, Chinese explainers in eight styles (weilanx), cut-paper explainers, whiteboard explainers (Simon), business investigations, English knowledge shorts (shorts-kit), code-drawn explainers in 100 styles, product promos (liyupi), meetup and talk announcements (LyonJS), 3D cartoon stories, tool tutorials, and, with your own keys or files, OpenReels, OpenShorts, short-video-maker, VOX animations, paper collages and Minecraft shorts. Each template is downloaded at a fixed version the first time it is used (a few minutes, 100 MB to 1 GB each) and renders on this computer: a 30 s video takes 5-15 minutes on a server without a graphics card, cut-paper and 3D ones longer. Installing downloads a headless browser and Python tools (about 500 MB). Needs Node.js, Python and git. Remotion License: free for individuals and companies of up to 3 people."
             },
             "zh": {
               "name": "整片模板库",
-              "description": "用开源的 Remotion 模板（MIT 许可，各自署名）做整条视频：汉字拆字、火柴人「你来选」故事（Syed Bahjat）、39 种代码画风的动画短片（Deenu Khan）、英文产品发布片（remocn）、技术文章讲解片（沉默王二）、电影感发布片（cinetic）。每个模板第一次用时下载固定版本（几分钟，各 300～600 MB），在这台电脑上渲染：没有显卡的服务器上，30 秒的片子大约要 5～15 分钟。安装时下载一个无头浏览器和 Python 工具（约 500 MB）。需要 Node.js、Python 和 git。Remotion 的许可：个人和 3 人以内的公司免费。"
+              "description": "用开源的视频模板（MIT 许可，各自署名）做整条视频，共 23 个：汉字拆字、火柴人故事、39 种画风动画、英文发布片、技术文章讲解、电影感发布片、中文科普讲解（weilanx）、剪纸讲解、白板手绘讲解（Simon）、商业调查片、英文知识短视频（shorts-kit）、100 种代码画的讲解片、产品宣传片（程序员鱼皮）、活动预告（LyonJS）、3D 卡通故事、工具教程，还有要自备 Key 或素材的 OpenReels、开片 OpenShorts、short-video-maker、VOX 动画、纸片拼贴、Minecraft 短片。每个模板第一次用时下载固定版本（几分钟，各 100 MB～1 GB），在这台电脑上渲染：没有显卡的服务器上，30 秒的片子大约要 5～15 分钟，剪纸、3D 类更久。安装时下载一个无头浏览器和 Python 工具（约 500 MB）。需要 Node.js、Python 和 git。Remotion 的许可：个人和 3 人以内的公司免费。"
             }
           }
         }

@@ -1,0 +1,24 @@
+{
+  "name": "kaipai-animated-shorts",
+  "private": true,
+  "description": "开拍: a Remotion project around the template's bridge short (templates/bridge is copied into src/videos/bridge when a video starts)",
+  "scripts": {
+    "studio": "remotion studio"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@react-three/postprocessing": "3.2.2",
+    "@remotion/cli": "4.0.549",
+    "@remotion/three": "4.0.549",
+    "postprocessing": "6.39.6",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "remotion": "4.0.549",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.2.2",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3"
+  }
+}

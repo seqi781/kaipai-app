@@ -1,0 +1,17 @@
+{
+  "name": "short-video-maker",
+  "private": true,
+  "description": "开拍: only what its Remotion compositions (src/components/) need, without the server, the local voice model and the web UI",
+  "license": "MIT",
+  "dependencies": {
+    "@remotion/cli": "4.0.541",
+    "@remotion/google-fonts": "4.0.541",
+    "@remotion/zod-types": "4.0.541",
+    "remotion": "4.0.541",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "3.25.76",
+    "typescript": "5.9.3",
+    "@types/react": "19.3.0"
+  }
+}

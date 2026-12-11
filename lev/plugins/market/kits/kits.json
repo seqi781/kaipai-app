@@ -122,6 +122,458 @@
       "about": "Short silent animated films in 39 styles drawn entirely in code (no AI pictures): whiteboard, chalkboard, blueprint, watercolour, crayon, cel anime, cut-out, red papercut, shadow puppet, woodcut, ukiyo-e, stained glass, low poly, claymation, pixel art, hologram … Every style redraws one six-beat story, so a new idea is made in any style and restyled on request.",
       "notes": "Work in the working copy itself (it is already the project that new-project.mjs would make). Its render script: kit_run node scripts/render.mjs <id> --frames (six check frames) / --final, then kit_deliver out/<id>.mp4; or kit_render composition=<id>. `kit_run node scripts/render.mjs --list` lists the styles.",
       "sample": "an-kb"
+    },
+    "promo-cn": {
+      "repo": "liyupi/ai-promo-video-maker",
+      "commit": "279ba5178c3c80d472b84ac2efa36c6fca33bba2",
+      "license": "MIT",
+      "author": "程序员鱼皮 (liyupi)",
+      "project": "template",
+      "entry": "src/index.ts",
+      "docs": [
+        "AGENTS.md",
+        "SKILL.md"
+      ],
+      "doc_dirs": [
+        "references"
+      ],
+      "about": "Chinese commercial-grade product promos (16:9, up to 4K): research, a requirements check with the user, style frames, real screenshots of the product, music cut to the beat, an AI voice-over and a mix; a different style for every product (film trailer, cartoon, hand-drawn, pixel, minimal keynote …).",
+      "notes": "Read AGENTS.md first and follow it; its <工具目录> is this template (kit_guide paths), its <输出目录> is the working copy kit_start gives you. Voice-over: make it with a voice tool you have, put it in media/. Its scripts run with kit_run (e.g. python scripts/mix.py, node scripts/stills.mjs); render with kit_render composition=Promo (or PromoPreview for a quick look).",
+      "sample": "Promo"
+    },
+    "weilanx": {
+      "repo": "Azure12355/weilanx-claude-videos",
+      "commit": "fb2f5e429744470e10b242b84c0f8aeaf00e280a",
+      "license": "MIT",
+      "author": "Azure12355 (weilanx)",
+      "project": ".",
+      "entry": "src/index.ts",
+      "docs": [
+        "README.zh-CN.md",
+        "AGENTS.md"
+      ],
+      "doc_dirs": [
+        ".claude/skills",
+        "styles"
+      ],
+      "about": "Chinese explainer shorts about AI, tech history, science, game theory, FPS games and ancient China in eight house styles (black-gold glow, tactical HUD, lamplight history, warm-paper desk, halftone archive, gilded documents, Vox timeline, pixel host), plus recipe cards for 35 art styles and 9 explainer grammars; 50+ finished episodes as worked examples.",
+      "notes": "Each house style has a workflow skill in .claude/skills/weilanx-creator-<style>-video/SKILL.md: read the one for the style. Its scripts: kit_run npm run audio (shared sound effects and music beds), kit_run node scripts/srt2json.mjs (captions); render an episode with kit_render composition=<its id>. The authors' own voices, footage and licensed music are not in the repository: bring your own (voice tool, media/).",
+      "sample": "ep00-demo"
+    },
+    "papercut": {
+      "repo": "0xS4N4TG/papercut-explainer",
+      "commit": "8d791944453f4e4b2d79322016762464173b1829",
+      "license": "MIT",
+      "author": "sanat (0xS4N4TG)",
+      "project": "library/papercut/template",
+      "entry": "src/index.ts",
+      "init": [
+        [
+          "mkdir",
+          "-p",
+          "{work}/research",
+          "{work}/narration/voice"
+        ],
+        [
+          "bash",
+          "{kit}/library/papercut/sync_kit.sh",
+          "{project}"
+        ],
+        [
+          "cp",
+          "{kit}/library/voice/build_timing.py",
+          "{work}/narration/"
+        ],
+        [
+          "python",
+          "-c",
+          "import json,os,sys;p,q=sys.argv[1:3];e=json.load(open(p));e['comp'],e['out']='Video','video';json.dump(e,open(p,'w'),indent=1);os.path.exists(q) or open(q,'w').write('[]')",
+          "{project}/episode.json",
+          "{work}/narration/script.json"
+        ]
+      ],
+      "env": {
+        "PAPERCUT_LIB": "{kit}/library",
+        "CHROME_PATH": "{browser}"
+      },
+      "docs": [
+        "skills/papercut-explainer/SKILL.md",
+        "skills/papercut-build/SKILL.md",
+        "library/papercut/CATALOG.md"
+      ],
+      "doc_dirs": [
+        "skills",
+        "library/audio"
+      ],
+      "about": "Vertical cut-paper explainer reels (9:16, 20-45 s): layered construction-paper props with drop shadows, rigid cut-out animation, a slow camera push with stop-motion boil, a taped headline banner per beat and word-by-word torn-paper captions; 24 backdrops, 17 camera moves, 10 transitions, 79 sound effects, 8 music beds.",
+      "notes": "The working copy is one episode folder: research/, narration/ (script.json, voice/) and papercut/ (its Remotion project, the kit already synced into src/lib, composition Video). Its library scripts run with kit_run by their path in the template, from papercut/ unless the instructions say otherwise (cwd=\"narration\" for the voice steps), e.g. python library/papercut/stubs.py, python library/tools/build_vo.py, python library/tools/cues.py, node library/audio/render.mjs, python library/tools/placeholder_vo.py (cwd narration: a silent stand-in voice). Where it says render.sh, use kit_render composition=<episode.json comp>. Voices: make them with a voice tool you have, as its papercut-voice skill describes (the files narration/voice/ needs). Example episode to copy from: examples/hello-reel (kit_guide doc=examples/hello-reel/…).",
+      "sample": "Example",
+      "subdir": "papercut"
+    },
+    "whiteboard": {
+      "repo": "trustfuture/simon-skills",
+      "commit": "cc2b45da836db0fa78b77357f96faafcaad19c16",
+      "license": "MIT",
+      "author": "trustfuture (Simon)",
+      "project": "skills/whiteboard-video",
+      "remotion": false,
+      "env": {
+        "CHROME_PATH": "{browser}"
+      },
+      "docs": [
+        "skills/whiteboard-video/SKILL.md",
+        "skills/whiteboard-video/README.md"
+      ],
+      "doc_dirs": [
+        "skills/whiteboard-video/references",
+        "skills/video-common/references"
+      ],
+      "about": "Chinese hand-drawn whiteboard explainers that draw while they talk (16:9, 2-2.5 min): Excalidraw-style shapes, arrows and handwriting drawn stroke by stroke in time with the voice-over, stickers and real logos, burned-in captions, a handwritten watermark, an end card and two covers. Not Remotion: its own renderer in the headless browser.",
+      "notes": "Its CLI is bin/wb in the working copy: run it with kit_run program=bash args=[\"bin/wb\", \"<command>\", \"<episode title>\", …] (new, scenes, stills, logo, render, mix, cover, clean). An episode lives in episodes/<date title>/ (scenes.js is the one file you write; copy examples/ for a worked one), its renders in build/<date title>/. Voice-over: instead of wb tts (Volcengine, needs its keys) run kit_run program=python args=[\"lib/tts-edge.py\", \"episodes/<date title>\"] (free Microsoft voice; VOICE and RATE can't be passed, so it's zh-CN-YunxiNeural). Stickers: wb image needs the codex CLI, which isn't here: make the pictures with an AI picture tool you have and save them as episodes/<date title>/assets/<name>.png. Look at wb stills' frames (build/<date title>/work/frames/) before rendering. On a small machine set config.json render.workers to 1 or 2. The film is build/<date title>/outputs/final.mp4: kit_deliver it.",
+      "sample": "examples/2026-09-08 为什么懂很多道理还是没变化"
+    },
+    "shorts-kit": {
+      "repo": "howznguyen/shorts-kit",
+      "commit": "289ca7d49321adc48f1ac32eda4f141e4ac0820a",
+      "license": "MIT",
+      "author": "howznguyen",
+      "project": ".",
+      "entry": "src/videos/example/entry.tsx",
+      "docs": [
+        "AGENTS.md",
+        "SOUL.md",
+        "README.md"
+      ],
+      "doc_dirs": [
+        ".claude/skills",
+        "docs"
+      ],
+      "about": "Narrated knowledge shorts (9:16) and product promos (9:16 or 16:9) with the rules of a channel that reached 120k views: a fact ledger, 20 storytelling flows, word-timed captions, kinetic type, an illustrated world (sky, sea, sun, rain, birds, people), satellite maps and a 3D globe, 160+ named shots, GSAP and Three.js. English by default; edge voices free.",
+      "notes": "Start from .claude/skills/sk-pipeline/SKILL.md (shorts) or sk-promo (ads and launch films). Its scripts run through Bun with kit_run program=npm args=[\"run\", \"<script>\", \"<video id>\", …]: new, tts, lint, facts, storyboard, beats, voice, normalize, encode. Each video has its own entry src/videos/<id>/entry.tsx with the compositions Video and Cover: instead of its still / render / cover scripts use kit_still and kit_render with entry=\"src/videos/<id>/entry.tsx\" (they use the plugin's browser). Voice: engine \"edge\" in the video's narration.json (free, no key); \"say\" is macOS only, ElevenLabs needs ELEVENLABS_API_KEY.",
+      "sample": "example"
+    },
+    "explainer": {
+      "repo": "kaomei/explainer-video",
+      "commit": "dde4483be8b1276cc06ebeeaae5a454604dfe6f8",
+      "license": "MIT",
+      "author": "Crazy Mei (kaomei)",
+      "project": ".",
+      "remotion": false,
+      "skip": [
+        "docs",
+        "assets/readme",
+        "assets/social",
+        "trailer"
+      ],
+      "env": {
+        "CHROME_PATH": "{browser}",
+        "EXPLAINER_ROOT": "{work}"
+      },
+      "docs": [
+        "skills/explainer-video/SKILL.md",
+        "DIRECTOR.md",
+        "styles/INDEX.md"
+      ],
+      "doc_dirs": [
+        "skills/explainer-video/references",
+        "rules"
+      ],
+      "about": "Explainers, faceless documentaries and launch films drawn entirely in code (HTML canvas, SVG, Three.js, GLSL), 16:9 or 9:16 at 1080p with -14 LUFS sound: 100 styles from 3D globes and physical-scale comparisons to terminals and data films, word-timed captions, procedural Foley, free edge voices. Not Remotion: its own renderer in the headless browser.",
+      "notes": "Its <EXPLAINER_ROOT> is the working copy. A film is one HTML page (copy a style's demo: styles/<style>/demo/index.html, read its STYLE.md) whose window.EXPLAINER_META holds duration, narration, events and music. Run its scripts with kit_run from the working copy: program=node args=[\"core/render/readcheck.mjs\", \"<page or style>\", \"--aspect\", \"16:9\"] (the QA gate), program=node args=[\"core/build-film.mjs\", \"<page or style>\", \"--aspect\", \"16:9\", \"--out\", \"out/film.mp4\"] (voice, Foley, mix and render in one), program=python args=[\"core/audio/tts_align.py\", …] (voice and captions alone). Then kit_deliver file=out/film.mp4.",
+      "sample": "wealth-scale-skyscraper",
+      "init": [
+        [
+          "mkdir",
+          "-p",
+          "{work}/out"
+        ]
+      ]
+    },
+    "investigation": {
+      "repo": "trustfuture/simon-skills",
+      "commit": "cc2b45da836db0fa78b77357f96faafcaad19c16",
+      "license": "MIT",
+      "author": "trustfuture (Simon)",
+      "project": "skills/investigation-video/template/remotion",
+      "entry": "index.jsx",
+      "docs": [
+        "skills/investigation-video/SKILL.md",
+        "skills/investigation-video/references/visual-collage-v2.md"
+      ],
+      "doc_dirs": [
+        "skills/investigation-video/references",
+        "skills/video-common/references"
+      ],
+      "about": "Chinese faceless business and consumer investigations (16:9, built for 10-minute-plus films): a collage look of cut-out real footage, evidence cards and motion graphics explaining the mechanism, every conclusion sourced, voice-over and captions, a call to action, AI covers and posting copy.",
+      "notes": "The working copy is its 30-second approved visual sample (composition InvestigationVisual, timeline.json drives scenes, voice and cues): change it into the film. Voices: its tts.mjs needs Volcengine keys; make the voice-over with a voice tool you have, put the files in media/ (public/media/ in its Remotion project) and point timeline.json at them. Real footage and photos go in media/ too. Render with kit_render composition=InvestigationVisual.",
+      "sample": "InvestigationVisual",
+      "subdir": "template/remotion",
+      "extras": {
+        "skills/investigation-video/assets": "assets"
+      }
+    },
+    "shortvid": {
+      "repo": "lyonjs/shortvid.io",
+      "commit": "d6c298a50339aaf4ee119f5cac2e53f9e3ebcbfc",
+      "license": "MIT",
+      "author": "LyonJS",
+      "project": ".",
+      "entry": "remotion/index.tsx",
+      "skip": [
+        "app",
+        "src",
+        "docs"
+      ],
+      "props": [
+        "Talk",
+        "Talk-Alternate",
+        "Talk-Silhouette",
+        "Replay",
+        "Meetup-Announce",
+        "Sponsor",
+        "SpotlightNewSponsor"
+      ],
+      "docs": [
+        "README.md",
+        "remotion/compositions/templates/talks/Talk.composition.tsx",
+        "remotion/compositions/templates/events/Event.composition.tsx",
+        "remotion/compositions/templates/sponsors/Sponsors.composition.tsx"
+      ],
+      "doc_dirs": [
+        "docs"
+      ],
+      "about": "Short announcement clips for meetups, talks and conferences (square, 16:9 or 720p, 4-25 s): a talk with its speaker's photo and title, a talk replay, a meetup announcement with the date and the sign-up logo, sponsor thank-yous and a new-sponsor spotlight; animated backgrounds, Lottie and Google fonts.",
+      "notes": "Fill a composition with props, no working copy needed: kit_render kit=shortvid composition=Talk props={\"speakersNames\": …, \"talkTitle\": …, \"speakerPicture\": \"media/<photo>\", …}. Each composition's props and their defaults are in its *.composition.tsx (kit_guide doc=…), its schema in the component next to it. Pictures from the project as \"media/<file>\". To change the design itself, kit_start a working copy and edit remotion/.",
+      "sample": "Talk"
+    },
+    "animated-shorts": {
+      "repo": "mromidev/claude-animated-shorts",
+      "commit": "e3b817b6afc6cd413466d43f11ba31209e034bbf",
+      "license": "MIT",
+      "author": "Mr omi (mromidev)",
+      "project": "kaipai",
+      "entry": "src/index.ts",
+      "init": [
+        [
+          "mkdir",
+          "-p",
+          "{project}/src/videos"
+        ],
+        [
+          "cp",
+          "-r",
+          "{kit}/templates/bridge",
+          "{project}/src/videos/bridge"
+        ]
+      ],
+      "docs": [
+        "SKILL.md",
+        "README.md",
+        "templates/SCRIPT_example.md"
+      ],
+      "doc_dirs": [
+        "references"
+      ],
+      "about": "55-70 s vertical cartoon story shorts: flat bean-head 2D characters with ink outlines in a painted, colourful 3D town (three.js), lens blur, gliding cameras, a synthesized march score and sound effects, timed to the voice word by word. The full source of a finished 67 s short (The Bridge That Fell for a Song) to start from.",
+      "notes": "The working copy is a Remotion project with the bridge short in src/videos/bridge (composition BridgeShort): copy that folder to src/videos/<name>/, register it in src/Root.tsx and change story.ts, cast.ts, world.ts … as SKILL.md says. Voice: make voice.wav with a voice tool you have, its word timings words.json with a transcription tool; put them in media/. Its sound is synthesized by templates/audio/*.py (numpy, scipy): kit_run program=python args=[\"templates/audio/music.py\"] etc.; they are written for the bridge's timeline.py, copy and change them for a new short. Optional CC0 props: Kenney's Nature Kit and Fantasy Town Kit .glb files as public/bridge/kenney/<name>.glb (missing ones are left out). 3D with post effects renders slowly on a computer without a graphics card: check with kit_still, then kit_render (frames=… for a part, scale=0.5 for a quick half-size look: about 20 s a frame at full size on a 4 GB server).",
+      "sample": "BridgeShort"
+    },
+    "avt-howto": {
+      "repo": "digitalsamba/agent-video-toolkit",
+      "commit": "eb8bdde45b7d504f2ebb927998058bfa00269ba9",
+      "license": "MIT",
+      "author": "Conal Mullan (Digital Samba)",
+      "project": "templates/howto",
+      "entry": "src/index.ts",
+      "docs": [
+        "templates/howto/README.md",
+        "templates/howto/design.md",
+        "AGENTS.md"
+      ],
+      "doc_dirs": [
+        "docs"
+      ],
+      "about": "How-to and tutorial episodes about a tool (16:9 with a 9:16 Short cut from every chapter): chapters with title cards, each scene drawn on the words of its narration (screens, costs, steps), an opening ident and a close. Ships as a finished 2:35 episode with its voice.",
+      "notes": "The working copy is the finished episode \"Getting started 1: What it costs\" (composition Episode, 2:47; Short-1 … Short-4 are its 9:16 chapter cuts; Screen-example is a 7-second demo of one screen). For a new one replace src/episode.ts, facts.json and the narration (public/audio), as README.md says; the opening, chapter cards, close and scene kinds stay. Voice: make it with a voice tool you have and its word timings with a transcription tool (the toolkit's own voices run on a cloud GPU account). Its ledger scene plays public/buys/clip.mp4, which the template's repo leaves out (it ignores *.mp4): put a short clip there (one of the project's, from public/media/) or remove that row's show.video before rendering. Render with kit_render composition=Episode (or Short-<n>).",
+      "sample": "Episode",
+      "subdir": "templates/howto",
+      "extras": {
+        "lib": "lib",
+        "brands": "brands"
+      }
+    },
+    "avt-product-demo": {
+      "repo": "digitalsamba/agent-video-toolkit",
+      "commit": "eb8bdde45b7d504f2ebb927998058bfa00269ba9",
+      "license": "MIT",
+      "author": "Conal Mullan (Digital Samba)",
+      "project": "templates/product-demo",
+      "entry": "src/index.ts",
+      "docs": [
+        "templates/product-demo/README.md",
+        "templates/product-demo/CLAUDE.md",
+        "AGENTS.md"
+      ],
+      "doc_dirs": [
+        "docs"
+      ],
+      "about": "Marketing and product demo films with a dark tech look (16:9): a title, the problem, feature scenes with screenshots or screen recordings, stats, a call to action; all scenes configured in one file.",
+      "notes": "Edit the demo's config and scenes in the working copy as README.md and CLAUDE.md say; screenshots and recordings go in media/ (public/media/ in its Remotion project). Voice: a voice tool you have. Render with kit_render composition=ProductDemo.",
+      "sample": "ProductDemo",
+      "subdir": "templates/product-demo",
+      "extras": {
+        "lib": "lib",
+        "brands": "brands"
+      }
+    },
+    "minecraft": {
+      "repo": "fahniazz/claude-shorts-skills",
+      "commit": "a40095fcc78212956e11fb8a742fe028e1f6f7ac",
+      "license": "MIT",
+      "author": "fahniazz",
+      "project": "engines/minecraft",
+      "entry": "src/index.ts",
+      "docs": [
+        "engines/minecraft/README.md",
+        "skills/minecraft-shorts/SKILL.md",
+        "skills/minecraft-story/SKILL.md",
+        "skills/captions/SKILL.md"
+      ],
+      "doc_dirs": [
+        "skills",
+        "engines/minecraft/docs"
+      ],
+      "about": "Minecraft-style shorts drawn in code (three.js inside Remotion, no game running, no screen recording): blocks, mobs, 70+ acting moves, cameras, water and lava, particles; \"what happens if…?\" and \"how you built X\" scripts in English and Indonesian, and 2:15 \"In this town…\" story videos (channels with 1.8M-view shorts).",
+      "notes": "It ships without Minecraft textures and never will: they come from the user's own copy of Minecraft Java Edition. Ask the user for their client .jar (versions/<version>/<version>.jar), put it in media/, then kit_run program=python args=[\"tools/mc_extract.py\", \"--jar\", \"public/media/<jar>\"]. Without it nothing renders. Its director CLI: kit_run program=node args=[\"src/director/mc.ts\", …]. Voices: a voice tool you have. 3D renders slowly without a graphics card: kit_still first, kit_render frames=… for parts.",
+      "sample": ""
+    },
+    "vox": {
+      "repo": "lyyilin/vox-video-starter",
+      "commit": "3ca21b5845643992df607da390aff30b74cf7865",
+      "license": "MIT",
+      "author": "lyyilin",
+      "project": "studio",
+      "entry": "src/index.ts",
+      "docs": [
+        "skills/vox-video-studio/SKILL.md",
+        "docs/WORKFLOW.md",
+        "docs/CONFIGURATION.md"
+      ],
+      "doc_dirs": [
+        "skills/vox-video-studio/references",
+        "docs"
+      ],
+      "about": "Chinese VOX-style animated history explainers (16:9, 1080p): cut-out characters, props and backgrounds generated as AI pictures and matted, a collage world animated on a caption-driven timeline, one continuous voice-over with music and sound effects.",
+      "notes": "Needs AI pictures: one grid sheet first, then each asset (use the AI picture tool you have, save them where episode.json says, under media/). Its matting step (npm run assets:matte) needs rembg, which isn't installed here: ask for pictures on a plain background or with transparency. Voice: its Seed-TTS needs Volcengine keys; make voice.wav with a voice tool you have, word timings with a transcription tool. Its scripts: kit_run program=npm args=[\"run\", \"episode:new\" | \"timeline:build\" | \"qa\" …]; render with kit_render composition=VoxCollage.",
+      "sample": ""
+    },
+    "paper-collage": {
+      "repo": "cyberlesterr/paper-collage-video",
+      "commit": "d6b9a422d6e1cc0ee9e4170fc9c0c5340c0d458e",
+      "license": "MIT",
+      "author": "cyberlesterr",
+      "project": ".",
+      "entry": "src/index.ts",
+      "skip": [
+        "docs"
+      ],
+      "docs": [
+        "skills/make-paper-collage-video/SKILL.md",
+        "docs/workflow.md",
+        "README.md"
+      ],
+      "doc_dirs": [
+        "skills/make-paper-collage-video/references"
+      ],
+      "about": "Chinese cut-paper layered story videos (fables, comics-style narratives, explainers): editable paper layers with depth and parallax, a storyboard, a style sheet and motion proofs approved before the full render, narration and captions in sync.",
+      "notes": "Its pictures come from an image tool (\"host-image\" in providers.json): use the AI picture tool you have and register each file with its provider:record step. All its steps are npm scripts: kit_run program=npm args=[\"run\", \"project:new\", …] (project:status shows where a project is, project:preview and project:render make the films under projects/<slug>/). Hand the film over with kit_deliver.",
+      "sample": ""
+    },
+    "openreels": {
+      "repo": "tsensei/OpenReels",
+      "commit": "edc1c973634a3e179a527d00857b85de7b52a1dd",
+      "license": "MIT",
+      "author": "tsensei",
+      "project": ".",
+      "remotion": false,
+      "skip": [
+        "docs",
+        "web",
+        "examples"
+      ],
+      "init": [
+        [
+          "touch",
+          "{project}/.env"
+        ]
+      ],
+      "docs": [
+        "README.md",
+        "CLAUDE.md"
+      ],
+      "doc_dirs": [
+        "prompts"
+      ],
+      "about": "A topic in, a finished YouTube Short / Reel / TikTok out: research, script, voice-over, AI pictures and video clips, AI music, captions and the edit, in one command. Bring your own keys (Anthropic, OpenAI, Google or an OpenAI-compatible model; Gemini or OpenAI pictures; ElevenLabs or free local Kokoro voices).",
+      "notes": "Run it with kit_run program=npm args=[\"run\", \"start\", \"--\", \"<topic>\", \"--provider\", \"<anthropic|openai|google|openai-compatible|…>\", \"--tts-provider\", \"kokoro\", …] (README.md lists the flags). It needs its keys in the plugin's environment (the kits plugin's settings in 开拍): one text model key and one picture key at least, e.g. GOOGLE_API_KEY alone with --provider google. Without them it stops at once. Hand the film it writes over with kit_deliver.",
+      "sample": ""
+    },
+    "short-video-maker": {
+      "repo": "gyoridavid/short-video-maker",
+      "commit": "42b6ab0231f2af93b0631da20dbcbac5f46bfd2b",
+      "license": "MIT",
+      "author": "AI Agents A-Z (gyoridavid)",
+      "project": ".",
+      "entry": "src/components/root/index.ts",
+      "props": [
+        "ShortVideo",
+        "LandscapeVideo"
+      ],
+      "docs": [
+        "README.md",
+        "src/components/root/Root.tsx",
+        "src/types/shorts.ts"
+      ],
+      "about": "Simple faceless shorts (9:16 or 16:9): one background clip per scene, the scene's voice-over, big word-by-word captions on a coloured band, background music from its library of 30 tracks.",
+      "notes": "Fill it with props, no working copy needed: kit_render kit=short-video-maker composition=ShortVideo props={\"scenes\": [{\"captions\": [{\"text\", \"startMs\", \"endMs\"}…], \"video\": \"media/<clip>.mp4\" or a URL, \"audio\": {\"url\": \"media/<voice>.mp3\", \"duration\": <s>}}…], \"music\": {\"url\": \"media/<track>.mp3\", \"file\": \"<name>\", \"start\": 0, \"end\": <s>}, \"config\": {\"durationMs\", \"paddingBack\": 1500, \"captionBackgroundColor\": \"blue\", \"captionPosition\": \"bottom\"}} (Root.tsx has a full example). Clips: the user's footage, or free stock clips (its own server searches Pexels with a free PEXELS_API_KEY). Voice and word timings: your voice and transcription tools. Its music: static/music/ in the template.",
+      "sample": ""
+    },
+    "openshorts": {
+      "repo": "jnMetaCode/openshorts",
+      "commit": "48df3591750ea9d0d08f58fb9ce154605e61dfa2",
+      "license": "MIT",
+      "author": "jnMetaCode",
+      "project": ".",
+      "remotion": false,
+      "skip": [
+        "website",
+        "docs",
+        "desktop"
+      ],
+      "docs": [
+        "docs/skill/SKILL.md",
+        "README.md",
+        "AGENTS.md"
+      ],
+      "doc_dirs": [
+        "docs"
+      ],
+      "about": "开片 OpenShorts: 文案进，成片出 — Chinese talking-head explainers, opinion pieces and product pitches (9:16, 60 s by default) from a topic or a script: real footage and photos from Wikimedia Commons and Pexels chosen per shot, a free Edge voice, burned-in captions, a quality check and the publishing copy; also AI mini-dramas.",
+      "notes": "Its CLI: kit_run program=node args=[\"bin/openshorts.mjs\", \"doctor\" | \"new\" | \"estimate\" | \"run\" | \"export\", …] as docs/skill/SKILL.md says; where it says ~/OpenShorts/<project>/, it is projects/<project>/ in the working copy. \"new\" writes the script with a text model: it needs one key in the plugin's environment (DEEPSEEK_API_KEY, MOONSHOT_API_KEY or OPENAI_API_KEY …); footage, voice and captions are free by default. Hand the finished mp4 over with kit_deliver file=projects/<project>/<file>.mp4. Its bundled example projects render without any key: kit_run program=npm args=[\"run\", \"render\", \"--\", \"projects/nine-suns.json\"] (or lychee-road.json, openshorts-demo.json) writes out/<id>.mp4.",
+      "sample": "",
+      "env": {
+        "OPENSHORTS_HOME": "{work}/.openshorts",
+        "CHROME_PATH": "{browser}"
+      },
+      "init": [
+        [
+          "python",
+          "-c",
+          "import json,os,sys;h=sys.argv[1];os.makedirs(h,exist_ok=True);json.dump({'outputDir':sys.argv[2]},open(os.path.join(h,'config.json'),'w'))",
+          "{project}/.openshorts",
+          "{project}/projects"
+        ]
+      ]
     }
   }
 }
