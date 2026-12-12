@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-12T07:40",
+    "date": "2026-12-12",
+    "zh": [
+      "网页换了新布局：左边是侧边栏（新建、搜索、成片、玩法、工作流、插件，下面是最近的项目，带成片数），可以收起成一列图标；顶栏去掉了。",
+      "首页只留中间的输入框，框下面可以选画幅和时长、看当前用的模型；再往下是最近的成片。玩法和成片各有自己的页面。",
+      "环境和模型、更新日志、主题、语言收进左下角的「设置」。"
+    ],
+    "en": [
+      "The web app has a new layout: a sidebar on the left (New, Search, Videos, Ideas, Workflows, Plugins, then your recent projects with how many videos each has made) that folds to a rail of icons. The top bar is gone.",
+      "The home page is just the box in the middle; under it you pick the aspect ratio and length and see the model in use, then your latest videos. Ideas and Videos have pages of their own.",
+      "Setup and models, the changelog, the theme and the language are under Settings at the bottom left."
+    ]
+  },
+  {
     "id": "2026-12-12T06:50",
     "date": "2026-12-12",
     "zh": [

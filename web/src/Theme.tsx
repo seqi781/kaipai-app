@@ -47,7 +47,7 @@ export function useTheme() {
   return { choice, pick };
 }
 
-function Swatch({ id }: { id: Choice }) {
+export function Swatch({ id }: { id: Choice }) {
   if (id === "system")
     return (
       <span className="sw" style={{ background: "linear-gradient(135deg, #f3f5fa 50%, #070a16 50%)" }} aria-hidden="true" />

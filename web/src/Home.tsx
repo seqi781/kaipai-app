@@ -1,17 +1,18 @@
-// Home page (/), in the 开拍 v1 look: first a screening room of finished videos (Stage.tsx), below it the
-// start box ("what are we cutting today?", a suggestion shown as "Tab → …" that Tab fills in, example
-// requests), then the ideas (Ideas.tsx: kinds of video, "Make one like this" fills the box), then every project.
+// Home page (/): the start box in the middle of the page ("what are we cutting today?", a suggestion shown as
+// "Tab → …" that Tab fills in), under it a row of settings for this video (aspect ratio, length, the model in use)
+// and example requests, then the latest finished videos. The projects are in the sidebar (Side.tsx); ideas have
+// their own page (Pages.tsx), and "/?idea=<id>" arrives here with that idea chosen and its request in the box.
 // Files upload as soon as they're added (into a draft project made with the first file), while the request
 // is typed; analysing them starts on the server right away too. Start = wait for the rest of the uploads,
 // then open the workspace (/?p=<id>), which sends the typed request as the first message. A draft that never
 // starts is removed by the server after a day (projects.sweep_drafts).
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import Shell from "./Shell";
-import Stage, { type Work } from "./Stage";
-import { IdeaCards, ideaText, useIdeas, type Idea } from "./Ideas";
-import Wall from "./Wall";
+import type { Work } from "./Stage";
+import { ideaText, useIdeas, type Idea } from "./Ideas";
+import { WorkCards } from "./Pages";
 import { initialLang, translator, type Lang } from "./i18n";
-import { CATEGORIES, PENDING_KEY, catLabel, fmtSize, fmtWhen, thumbUrl, uploadFile, type Project } from "./common";
+import { PENDING_KEY, fmtSize, uploadFile } from "./common";
 import { updateGuide, useGuide } from "./guideState";
 
 // a file added on the home page: waiting, uploading, uploaded (name = its name in media/) or failed.
@@ -34,8 +35,10 @@ const TRIES: Record<Lang, string[]> = {
   ],
 };
 
-// wall: the video-wall demo (/?demo=wall) instead of the one-at-a-time showreel
-export default function Home({ wall = false }: { wall?: boolean }) {
+const ASPECTS = ["9:16", "16:9", "1:1", "4:5"];
+const LENGTHS = [15, 30, 60, 180]; // seconds
+
+export default function Home() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = useMemo(() => translator(lang), [lang]);
   const [text, setText] = useState("");
@@ -43,14 +46,22 @@ export default function Home({ wall = false }: { wall?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
-  const [list, setList] = useState<Project[] | null>(null);
   const [works, setWorks] = useState<Work[] | null>(null);
-  const [filter, setFilter] = useState<string>("all");
+  // settings for this video, said to 开拍 with the request ("" = it decides)
+  const [aspect, setAspect] = useState("");
+  const [length, setLength] = useState(0);
+  const [model, setModel] = useState("");
   const ideas = useIdeas();
   const [chosen, setChosen] = useState<Idea | null>(null); // "Make one like this": the project remembers the idea
-  // the top bar's "Ideas" link (/#ideas): the cards come after the page has loaded, so scroll once they are there
+  // "/?idea=<id>" (the ideas page's "Make one like this"): that idea is chosen and its request is in the box
+  const wanted = useRef(new URLSearchParams(location.search).get("idea"));
   useEffect(() => {
-    if (ideas?.length && location.hash === "#ideas") document.getElementById("ideas")?.scrollIntoView();
+    const idea = wanted.current && ideas?.find((i) => i.id === wanted.current);
+    if (!idea) return;
+    wanted.current = null;
+    setChosen(idea);
+    setText(ideaText(idea, lang).request);
+    textRef.current?.focus();
   }, [ideas]);
   const dragDepth = useRef(0);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -71,10 +82,13 @@ export default function Home({ wall = false }: { wall?: boolean }) {
   const [sampleWait, setSampleWait] = useState(SAMPLE_WAIT);
 
   useEffect(() => {
-    fetch("/api/projects")
+    fetch("/api/providers")
       .then((r) => r.json())
-      .then((r) => setList(r.projects ?? []))
-      .catch(() => setList([]));
+      .then((r) => {
+        const p = (r.providers ?? []).find((x: { id: string }) => x.id === r.current?.provider);
+        if (p) setModel(`${p.name?.[lang] || p.id}${r.current?.model ? " · " + r.current.model : ""}`);
+      })
+      .catch(() => {});
     fetch("/api/works")
       .then((r) => r.json())
       .then((r) => setWorks(r.works ?? []))
@@ -90,7 +104,7 @@ export default function Home({ wall = false }: { wall?: boolean }) {
   const newProject = (asDraft: boolean) =>
     fetch(`/api/projects${asDraft ? "?draft=1" : ""}`, { method: "POST" }).then(async (r) => {
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      return ((await r.json()) as Project).id;
+      return ((await r.json()) as { id: string }).id;
     });
   // the project the files go into, made with the first file
   const draftProject = () =>
@@ -180,8 +194,10 @@ export default function Home({ wall = false }: { wall?: boolean }) {
   };
 
   const start = async () => {
-    const request = text.trim();
-    if (busy || (!request && !items.current.length)) return;
+    // the settings under the box go along as a line of the request
+    const note = [aspect && t("hm_noteAspect", { x: aspect }), length && t("hm_noteLength", { x: lenLabel(length) })].filter(Boolean).join(t("hm_noteSep"));
+    const request = [text.trim(), note && (text.trim() ? t("hm_noteWrap", { x: note }) : note)].filter(Boolean).join("\n");
+    if (busy || (!text.trim() && !items.current.length)) return;
     if (items.current.some((x) => x.state === "error")) {
       setError(t("uploadSomeFailed"));
       return;
@@ -233,17 +249,12 @@ export default function Home({ wall = false }: { wall?: boolean }) {
     },
   };
 
-  // category chips: only the categories that have projects
-  const counts = new Map<string, number>();
-  for (const p of list ?? []) if (p.category) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
-  const shown = (list ?? []).filter((p) => filter === "all" || p.category === filter);
+  const lenLabel = (s: number) => (s < 120 ? t("hm_secs", { n: s }) : t("hm_mins", { n: s / 60 }));
 
-  // the start box: under the screening room (or over the video wall in the demo)
+  // the start box
   const askBox = (
         <section className="hm-new" id="hm-new">
           <h1 className="display" id="hm-title">{t("homeTitle")}</h1>
-          <p className="hm-lead">{t("homeLead")}</p>
-
           <form
             className="ask"
             data-guide="ask-form"
@@ -336,6 +347,33 @@ export default function Home({ wall = false }: { wall?: boolean }) {
               </button>
             </div>
           </form>
+          <div className="ask-params">
+            <label>
+              <span className="dim">{t("hm_aspect")}</span>
+              <select value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={busy}>
+                <option value="">{t("hm_auto")}</option>
+                {ASPECTS.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span className="dim">{t("hm_length")}</span>
+              <select value={length} onChange={(e) => setLength(Number(e.target.value))} disabled={busy}>
+                <option value={0}>{t("hm_auto")}</option>
+                {LENGTHS.map((s) => (
+                  <option key={s} value={s}>
+                    {lenLabel(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" className="ask-model" title={t("side_env")} onClick={() => window.dispatchEvent(new Event("lev:env"))}>
+              {model || t("side_env")}
+            </button>
+          </div>
           <div className="tries">
             <span className="dim">{t("tryThese")}</span>
             {guide?.samples === "ok" && (
@@ -352,11 +390,6 @@ export default function Home({ wall = false }: { wall?: boolean }) {
           {error && <p className="err-text">{error}</p>}
         </section>
   );
-  const toNew = () => {
-    document.getElementById("hm-new")?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-    textRef.current?.focus({ preventScroll: true });
-  };
-
   return (
     <Shell t={t} lang={lang} onLang={switchLang} page="home">
       <main className="home-page" {...drop}>
@@ -366,75 +399,17 @@ export default function Home({ wall = false }: { wall?: boolean }) {
           </div>
         )}
 
-        {wall ? <Wall works={works} t={t}>{askBox}</Wall> : <Stage works={works} t={t} onNew={toNew} />}
-
-        <div className="home">
-        {!wall && askBox}
-        <IdeaCards
-          ideas={ideas}
-          t={t}
-          lang={lang}
-          onPick={(i) => {
-            setChosen(i);
-            setText(ideaText(i, lang).request);
-            toNew();
-          }}
-        />
-        <section className="hm-projects" aria-labelledby="hm-projects-h">          <div className="sec-h">
-            <h2 id="hm-projects-h" className="display">
-              {t("projects")}
-              {list && list.length > 0 && <b className="num">{list.length}</b>}
-            </h2>
-            {counts.size > 0 && (
-              <div className="cats" role="group" aria-label={t("projects")}>
-                <button className={filter === "all" ? "on" : ""} onClick={() => setFilter("all")}>
-                  {t("cat_all")}
-                </button>
-                {CATEGORIES.filter((c) => counts.has(c)).map((c) => (
-                  <button key={c} className={filter === c ? "on" : ""} onClick={() => setFilter(c)}>
-                    {catLabel(t, c)} <span className="num">{counts.get(c)}</span>
-                  </button>
-                ))}
+        <div className="home hm-mid">
+          {askBox}
+          {works && works.length > 0 && (
+            <section className="hm-works" aria-labelledby="hm-works-h">
+              <div className="hm-works-h">
+                <h2 id="hm-works-h">{t("hm_recentWorks")}</h2>
+                <a href="/?page=works">{t("hm_seeAll")}</a>
               </div>
-            )}
-          </div>
-          {list === null ? (
-            <p className="dim">{t("loading")}</p>
-          ) : list.length === 0 ? (
-            <p className="dim">{t("noProjectsYet")}</p>
-          ) : (
-            <ul className="cards">
-              {shown.map((p) => (
-                <li key={p.id}>
-                  <a className="card" href={`/?p=${encodeURIComponent(p.id)}`}>
-                    <div className="card-thumb">
-                      {p.cover ? (
-                        <img src={thumbUrl(p.id, p.cover)} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} />
-                      ) : null}
-                      <span className="card-ph" aria-hidden="true">
-                        ▶
-                      </span>
-                      {(p.output ?? 0) > 0 && <span className="tag tag-done">{t("hasOutput")}</span>}
-                      {p.draft && (
-                        <span className="tag tag-draft" title={t("draftHint")}>
-                          {t("draft")}
-                        </span>
-                      )}
-                      {catLabel(t, p.category) && <span className="tag tag-cat">{catLabel(t, p.category)}</span>}
-                    </div>
-                    <div className="card-body">
-                      <div className="card-name">{p.name}</div>
-                      <div className="card-meta dim small">
-                        <span>{t("counts", { media: p.media ?? 0, output: p.output ?? 0 })}</span>
-                        <span className="num">{fmtWhen(p.opened || p.created)}</span>
-                      </div>
-                    </div>
-                  </a>
-                </li>
-              ))}
-            </ul>
+              <WorkCards works={works.slice(0, 3)} />
+            </section>
           )}
-        </section>
         </div>
       </main>
     </Shell>

@@ -1,47 +1,18 @@
-// Page frame shared by every page: the blue 开拍 top bar like v1 (red dot, name, "Moteur !", timecode, links,
-// theme, language; inside a project also its name and buttons), the update notice (checks GitHub on every load)
-// and the changelog popup.
+// Page frame shared by every page: the sidebar (Side.tsx: new, search, the pages, recent projects, settings menu),
+// inside a project also a slim bar with its name and buttons, the update notice (checks GitHub on every load)
+// and the changelog popup. Another part of the page can open Setup with window.dispatchEvent(new Event("lev:env")).
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "./i18n";
 import type { T } from "./common";
-import { ThemePicker, useTheme } from "./Theme";
+import { useTheme } from "./Theme";
 import Welcome from "./Welcome";
 import Guide from "./Guide";
-import ToolBox from "./ToolBox";
+import Side from "./Side";
 import { readGuide, startGuide } from "./guideState";
 
 type ChangeEntry = { id: string; date: string; zh: string[]; en: string[] };
 type UpdateInfo = { available: boolean; current: string; latest?: string; entries?: ChangeEntry[] };
 type Updating = { target: string; error?: string; log?: string[] };
-
-// icon for a top-bar link, shown instead of its text on narrow screens
-const NavIcon = ({ d }: { d: string }) => (
-  <svg className="nav-ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d={d} />
-  </svg>
-);
-
-// CH01 hh:mm:ss:ff (frames at 25 fps), like a camera's timecode; written straight into the DOM 5 times a second
-function Clock() {
-  const tc = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const pad = (x: number) => String(x).padStart(2, "0");
-    const tick = () => {
-      const d = new Date();
-      if (tc.current)
-        tc.current.textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}:${pad(Math.floor(d.getMilliseconds() / 40))}`;
-    };
-    tick();
-    const id = setInterval(tick, 200);
-    return () => clearInterval(id);
-  }, []);
-  return (
-    <span className="clock num" aria-hidden="true">
-      <span className="clock-ch">CH01</span>
-      <span ref={tc} />
-    </span>
-  );
-}
 
 export default function Shell({
   t,
@@ -78,6 +49,11 @@ export default function Shell({
   const onKnowledge = new URLSearchParams(location.search).get("page") === "knowledge";
   const tRef = useRef(t);
   tRef.current = t;
+  useEffect(() => {
+    const env = () => setWelcome(true);
+    window.addEventListener("lev:env", env);
+    return () => window.removeEventListener("lev:env", env);
+  }, []);
 
   useEffect(() => {
     // a new install starts the first-run guide (once); then the changelog doesn't pop up too (everything is new)
@@ -203,61 +179,29 @@ export default function Shell({
 
   return (
     <div className={`shell page-${page}`}>
-      {/* the 开拍 v1 top bar on every page: red dot, name, "Moteur !" tag, running timecode; inside a project
-          also its name and the project's buttons; then the text links (icons on narrow screens) */}
-      <header className="bar">
-        <a className="bug" href="/" aria-label={t("home")}>
-          <span className="rec" aria-hidden="true" />
-          <span className="bug-name">开拍</span>
-          <span className="bug-tag" lang="fr" aria-hidden="true">
-            Moteur&nbsp;!
-          </span>
-        </a>
-        <Clock />
-        {crumb && (
-          <div className="crumb">
-            <span className="crumb-sep" aria-hidden="true">
-              /
-            </span>
-            <div className="crumb-name">{crumb}</div>
-          </div>
-        )}
-        {actions && <div className="bar-actions">{actions}</div>}
-        <nav className="nav" aria-label={t("navLabel")}>
-          {update && !updateOpen && !updating && (
-            <button className="nav-btn nav-update" onClick={() => setUpdateOpen(true)}>
-              ● {t("updateAvailable")}
-            </button>
+      <Side
+        t={t}
+        lang={lang}
+        onLang={onLang}
+        page={page}
+        theme={theme}
+        hasUpdate={!!update && !updateOpen && !updating}
+        onUpdate={() => setUpdateOpen(true)}
+        onEnv={() => setWelcome(true)}
+        onChangelog={() => setChangelogView("all")}
+      />
+      <div className="shell-main">
+      {/* inside a project: a slim bar with its name and the project's buttons */}
+      {page === "work" && (
+        <header className="bar">
+          {crumb && (
+            <div className="crumb">
+              <div className="crumb-name">{crumb}</div>
+            </div>
           )}
-          <a className="nav-home" href="/" aria-current={page === "home" && !onPlugins && !onWorkflows && !onKnowledge ? "page" : undefined} title={t("allProjects")}>
-            <NavIcon d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z" />
-            <span className="nav-t">{t("projects")}</span>
-          </a>
-          <a className="nav-ideas" href="/#ideas" title={t("nav_ideas")}>
-            <NavIcon d="M12 3.5l2.4 5 5.4.6-4 3.7 1.1 5.4L12 15.5l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z" />
-            <span className="nav-t">{t("nav_ideas")}</span>
-          </a>
-          {/* the parts (workflows, knowledge, plugins) are in the toolbox: the bar is about what you make */}
-          <ToolBox t={t} current={onWorkflows ? "workflows" : onKnowledge ? "knowledge" : onPlugins ? "plugins" : null} />
-          <button className="nav-btn nav-tut" data-guide="nav-env" onClick={() => setWelcome(true)} title={t("tutorial")}>
-            <NavIcon d="M4 7h9M17 7h3M15 5v4M4 17h3M11 17h9M9 15v4" />
-            <span className="nav-t">{t("tutorial")}</span>
-          </button>
-          <button className="nav-btn nav-log" onClick={() => setChangelogView("all")} title={t("changelog")}>
-            <NavIcon d="M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2" />
-            <span className="nav-t">{t("changelog")}</span>
-          </button>
-          <ThemePicker t={t} choice={theme.choice} onPick={theme.pick} />
-          <div className="lang" role="group" aria-label="Language">
-            <button className={lang === "zh" ? "on" : ""} onClick={() => onLang("zh")}>
-              中文
-            </button>
-            <button className={lang === "en" ? "on" : ""} onClick={() => onLang("en")}>
-              EN
-            </button>
-          </div>
-        </nav>
-      </header>
+          {actions && <div className="bar-actions">{actions}</div>}
+        </header>
+      )}
 
       {(updateOpen || updating) && update && (
         <div className="toast">
@@ -365,6 +309,7 @@ export default function Shell({
       <Guide t={t} lang={lang} onLang={onLang} page={page} />
 
       {children}
+      </div>
     </div>
   );
 }

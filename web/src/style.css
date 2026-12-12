@@ -61,7 +61,7 @@ button.link { border: none; background: none; padding: 0; font-size: 13px; text-
 .btn-small { min-height: 32px; padding: 5px 12px; font-size: 13px; font-weight: 600; }
 
 /* ---- shell: top bar ---- */
-.shell { height: 100%; display: flex; flex-direction: column; }
+.shell { height: 100%; display: flex; } /* sidebar | page (side.css) */
 .page-home { height: auto; min-height: 100%; }
 /* the top bar on every page (Shell.tsx), like 开拍 v1: the bar colour of the theme, white text */
 .bar {
