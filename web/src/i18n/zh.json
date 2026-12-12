@@ -455,6 +455,7 @@
   "side_memory": "记忆",
   "modelBaseUrlOptional": "地址（可不填）",
   "modelKeyShared": "现在用的是服务器提供的 key；填了自己的就用自己的",
+  "side_admin": "管理后台",
   "side_logout": "退出登录",
   "side_account": "账号",
   "side_delete": "删除",

@@ -23,11 +23,7 @@ Data: LEV_HOSTED_HOME (default ~/lev-hosted). Also: python -m lev.hosted ...
 import argparse
 import getpass
 import os
-import shutil
-import subprocess
 import sys
-import tempfile
-from pathlib import Path
 
 from . import accounts, settings
 
@@ -156,67 +152,39 @@ def site_settings(a) -> None:
 
 
 def site_ideas(a) -> None:
-    from .. import ideas
-    from .runner import site_ideas as folder_of
+    from . import site
 
-    folder = folder_of()
     try:
         if a.cmd == "list":
-            packs = ideas.site_packs(folder)
+            packs = site.packs()
             print("Put up for everyone:" if packs else "Nothing put up for everyone yet.")
             for i in packs:
-                print(f"  {i['id']:<32} {ideas.text(i, 'zh', 'name')}" + ("  (with an example)" if i.get('sample_file') else ""))
-            hidden = ideas.site_hidden(folder)
-            if hidden:
-                print("Hidden: " + ", ".join(hidden))
+                name = (i["i18n"].get("zh") or {}).get("name", "")
+                print(f"  {i['id']:<32} {name}" + ("  (with an example)" if i.get("sample_file") else ""))
+            if site.hidden():
+                print("Hidden: " + ", ".join(site.hidden()))
         elif a.cmd == "publish":
+            if len(a.source) != 1:
+                sys.exit("publish FILE|LINK, or publish --from USER WORKFLOW")
             if a.from_user:
-                if len(a.source) != 1:
-                    sys.exit("publish --from USER WORKFLOW")
                 hit = accounts.find(a.from_user)
                 if not hit:
                     sys.exit(f"No account {a.from_user!r}.")
-                with tempfile.TemporaryDirectory(dir=accounts.HOME, prefix=".publish-") as tmp:
-                    out = Path(tmp) / "idea.kaipai-idea.zip"
-                    # their 开拍 home is another LEV_HOME: share it from there, in a process of its own
-                    env = {**os.environ, "LEV_HOME": str(accounts.home_of(hit[0]))}
-                    env.pop("LEV_SITE_IDEAS", None)
-                    code = ("import json,sys; from lev import ideas; "
-                            "print(json.dumps(ideas.share(sys.argv[1], sys.argv[2])))")
-                    r = subprocess.run([sys.executable, "-c", code, a.source[0], str(out)], env=env,
-                                       capture_output=True, text=True)
-                    if r.returncode:
-                        sys.exit((r.stderr.strip().splitlines() or ["Could not share it."])[-1])
-                    got = ideas.add(str(out), replace=a.replace, into=folder)
+                pack = site.publish_workflow(hit[0], a.source[0], replace=a.replace)
             else:
-                if len(a.source) != 1:
-                    sys.exit("publish FILE|LINK, or publish --from USER WORKFLOW")
-                got = ideas.add(a.source[0], base=Path.cwd(), replace=a.replace, into=folder)
-            pack = next((i for i in ideas.site_packs(folder) if i["id"] == f"site:{got['name']}"), None)
-            print(f"Put up site:{got['name']} for everyone" + (" with its example video." if pack and pack.get("sample_file")
-                                                                 else " (no example video)."))
+                pack = site.publish_file(a.source[0], replace=a.replace)
+            print(f"Put up {pack['id']} for everyone" + (" with its example video." if pack.get("sample_file")
+                                                         else " (no example video)."))
             print("Each user sees it on the 玩法 page the next time it loads.")
         elif a.cmd == "unpublish":
-            name = a.name.removeprefix("site:")
-            dest = folder / name
-            if name.startswith(".") or "/" in name or not (dest / "workflow.json").is_file():
-                sys.exit(f"Nothing called {a.name!r} is put up (see `lev hosted ideas list`).")
-            shutil.rmtree(dest)
-            print(f"Took down site:{name}. Workflows people kept from it stay theirs.")
+            print(f"Took down {site.unpublish(a.name)}. Workflows people kept from it stay theirs.")
         elif a.cmd in ("hide", "unhide"):
-            hidden = ideas.site_hidden(folder)
-            if a.cmd == "hide":
-                if a.id.startswith(("site:", "workflow:", "shared:")):
-                    sys.exit("Only built-in and plugin ideas are hidden; take a site idea down with unpublish.")
-                hidden = hidden + [a.id]
-            elif a.id not in hidden:
+            if a.cmd == "unhide" and a.id not in site.hidden():
                 sys.exit(f"{a.id!r} isn't hidden.")
-            else:
-                hidden = [x for x in hidden if x != a.id]
-            ideas.set_site_hidden(folder, hidden)
+            site.hide(a.id, a.cmd == "hide")
             print(f"{a.id} {'hidden from' if a.cmd == 'hide' else 'shown to'} everyone.")
-    except ideas.IdeaError as e:
-        sys.exit(str(e))
+    except site.IdeaError as e:
+        sys.exit(str(e) + (" (--replace to replace it)" if "already" in str(e) else ""))
 
 
 def main(argv: list[str] | None = None) -> None:

@@ -4,6 +4,7 @@
     GET  /signup, POST /signup    make an account (when sign-ups are open)
     GET  /logout                  sign out
     GET  /privacy                 what is kept and how to have it deleted (GDPR)
+    GET  /admin …                 the admin pages (lev/hosted/admin.py), for admins only
     GET  /api/hosted/me           {name, admin} of who is signed in (the web app shows it with "Sign out"; 401 if nobody)
     GET  /healthz                 {ok, running}
     anything else (pages, /api/*, files with Range, event streams, the /ws websocket): passed on unchanged to the
@@ -26,7 +27,7 @@ from starlette.background import BackgroundTask
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed
 
-from . import accounts, pages, settings
+from . import accounts, admin, pages, settings
 from .runner import Busy, Pool, StartError
 
 COOKIE = "kaipai_session"
@@ -195,6 +196,10 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
     @app.get("/healthz")
     def healthz():
         return {"ok": True, "running": len(pool.live)}
+
+    admin.mount(app, pool, cookie=COOKIE, form=_form, same_origin=_same_origin,
+                defaults={"signup": signup, "max_users": max_users, "signups_per_day": signups_per_day,
+                          "quota_mb": getattr(pool.runner, "quota_mb", 0)})
 
     # ---- everything else: the user's own 开拍 ----
 

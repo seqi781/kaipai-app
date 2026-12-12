@@ -80,6 +80,7 @@ export default function Side({
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
   const [me, setMe] = useState(""); // hosted 开拍: who is signed in (the gateway answers /api/hosted/me)
+  const [admin, setAdmin] = useState(false); // … and whether they manage the site (/admin)
   const [storage, setStorage] = useState<{ used_mb: number | null; limit_mb: number } | null>(null); // hosted: the cap
   const foot = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -90,7 +91,11 @@ export default function Side({
   useEffect(() => {
     fetch("/api/hosted/me")
       .then((r) => (r.ok ? r.json() : null))
-      .then((r) => r?.name && setMe(r.name))
+      .then((r) => {
+        if (!r?.name) return;
+        setMe(r.name);
+        setAdmin(!!r.admin);
+      })
       .catch(() => {});
   }, []);
   useEffect(() => {
@@ -276,6 +281,12 @@ export default function Side({
               <Icon d={D.settings} />
               {t("side_env")}
             </button>
+            {admin && (
+              <button type="button" onClick={() => (location.href = `/admin?lang=${lang}`)}>
+                <Icon d={D.settings} />
+                {t("side_admin")}
+              </button>
+            )}
             <button type="button" onClick={act(onChangelog)}>
               <Icon d={D.log} />
               {t("changelog")}

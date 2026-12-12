@@ -455,6 +455,7 @@
   "side_memory": "Memory",
   "modelBaseUrlOptional": "Address (optional)",
   "modelKeyShared": "Using the key this server provides; add your own to use yours",
+  "side_admin": "Admin",
   "side_logout": "Sign out",
   "side_account": "Account",
   "side_delete": "Delete",
