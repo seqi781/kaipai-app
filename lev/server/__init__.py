@@ -26,7 +26,12 @@
                                    final), or every project's for the home page's screening room (a group together)
     PUT  /api/works?project=ID     {video, title?, group?, cover?, idea?, final?, sample?: idea id | false}
     GET  /api/ideas                the kinds of video 开拍 can make (lev/ideas.py), with what each lacks here
-    POST /api/ideas/use?project=ID {id} the project makes this idea (the home page's "Make one like this")
+    POST /api/ideas/use?project=ID {id} the project makes this idea ("Try it once"; the idea's own files go into media/)
+    POST /api/ideas/keep           {id, name?, replace?, lang?} keep an idea as a workflow of the user's own
+    GET  /api/ideas/sample?id=ID   the example video a shared idea came with
+    GET  /api/memory               what the user asked 开拍 to remember (lev/memory.py): {memories: [{name, text, updated}], dir}
+    PUT  /api/memory               {name?, text, was?} add or change one (was: its name before, when renamed)
+    DELETE /api/memory?name=NAME   forget one
     GET  /api/cuts?project=ID      versions of the cut (lev/cut.py): id, parent, by, created, title, note,
                                    segs, duration, preview (made yet?), rendering (being made), oldest first
     GET  /api/cut?project=ID&v=v3  one version of the cut (the latest without v)
@@ -76,7 +81,7 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import starlette.websockets
 
-from .. import (cut, guide, ideas, machine, media_index, plugins, projects, schedules, system, sessions, tasks,
+from .. import (cut, guide, ideas, machine, media_index, memory, plugins, projects, schedules, system, sessions, tasks,
                 telemetry, tutorial, workflows, works)
 from ..naming import AutoNamer, name_from_output
 from . import update
@@ -996,6 +1001,52 @@ def create_app() -> FastAPI:
             return await run_in_threadpool(ideas.attach, project, str(body.get("id") or ""))
         except (ideas.IdeaError, projects.ProjectError) as e:
             raise HTTPException(400, str(e))
+
+    @app.post("/api/ideas/keep")
+    async def ideas_keep(request: Request):
+        body = await request.json()
+        try:
+            r = await run_in_threadpool(ideas.keep, str(body.get("id") or ""), str(body.get("name") or "") or None,
+                                        bool(body.get("replace")), "zh" if body.get("lang") == "zh" else "en")
+        except (ideas.IdeaError, ValueError) as e:
+            raise HTTPException(400, str(e))
+        return {"workflow": r["workflow"]["name"], "replaced": r["replaced"], "installed": r["installed"],
+                "not_ready": r["not_ready"]}
+
+    @app.get("/api/ideas/sample")
+    def ideas_sample(id: str):
+        try:
+            f = ideas.find(id).get("sample_file")
+        except ideas.IdeaError as e:
+            raise HTTPException(404, str(e))
+        if not f or not Path(f).is_file():
+            raise HTTPException(404, "This idea has no example video.")
+        return FileResponse(f, headers={"Cache-Control": "max-age=3600"})
+
+    @app.get("/api/memory")
+    def memory_list():
+        return {"memories": [{k: e[k] for k in ("name", "text", "updated")} for e in memory.entries()],
+                "dir": str(memory.DIR)}
+
+    @app.put("/api/memory")
+    async def memory_put(request: Request):
+        body = await request.json()
+        was = str(body.get("was") or "")
+        try:
+            e, new = memory.save(str(body.get("text") or ""), str(body.get("name") or was))
+            if was and memory.name_of(was).lower() != e["name"].lower() and memory.find(was):
+                memory.remove(was)
+        except memory.MemoryError_ as err:
+            raise HTTPException(400, str(err))
+        return {"memory": {k: e[k] for k in ("name", "text", "updated")}, "new": new}
+
+    @app.delete("/api/memory")
+    def memory_delete(name: str):
+        try:
+            memory.remove(name)
+        except memory.MemoryError_ as err:
+            raise HTTPException(404, str(err))
+        return {"ok": True}
 
     @app.post("/api/projects")
     def project_new(draft: bool = False):

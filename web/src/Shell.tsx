@@ -8,6 +8,7 @@ import { useTheme } from "./Theme";
 import Welcome from "./Welcome";
 import Guide from "./Guide";
 import Side from "./Side";
+import Memory from "./Memory";
 import { readGuide, startGuide } from "./guideState";
 
 type ChangeEntry = { id: string; date: string; zh: string[]; en: string[] };
@@ -42,6 +43,7 @@ export default function Shell({
   const [teleNotice, setTeleNotice] = useState(false);
   // Setup (Welcome.tsx): this computer and the model; from the top bar. A new install starts the guide (Guide.tsx).
   const [welcome, setWelcome] = useState(false);
+  const [memory, setMemory] = useState(false); // Memory.tsx, from the settings menu
   // colour theme (every page)
   const theme = useTheme();
   const onPlugins = new URLSearchParams(location.search).get("page") === "plugins";
@@ -189,6 +191,7 @@ export default function Shell({
         onUpdate={() => setUpdateOpen(true)}
         onEnv={() => setWelcome(true)}
         onChangelog={() => setChangelogView("all")}
+        onMemory={() => setMemory(true)}
       />
       <div className="shell-main">
       {/* inside a project: a slim bar with its name and the project's buttons */}
@@ -306,6 +309,7 @@ export default function Shell({
           }}
         />
       )}
+      {memory && <Memory t={t} onClose={() => setMemory(false)} />}
       <Guide t={t} lang={lang} onLang={onLang} page={page} />
 
       {children}

@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-12T08:10",
+    "date": "2026-12-12",
+    "zh": [
+      "左下角「设置」里多了「记忆」：能看到开拍记住的每一条，直接改、删，或者自己写一条。",
+      "玩法页每张卡有两个按钮：「试一次」在对话里做一条；「收下」把它变成你自己的工作流。别人分享的玩法也会出现在这里，带着它的示例。",
+      "开拍第一次要用某个插件时，对话里会直接问你一句「要用……插件吗」，点「同意」或「不用」。"
+    ],
+    "en": [
+      "Settings at the bottom left now has Memory: read everything 开拍 remembers, change or delete it, or write one yourself.",
+      "Each idea card has two buttons: \"Try it once\" makes one in a conversation; \"Keep\" turns it into a workflow of your own. Ideas other people shared show up here too, with their example.",
+      "The first time 开拍 needs a plugin, it asks you in plain words in the conversation; answer Yes or No thanks."
+    ]
+  },
+  {
     "id": "2026-12-12T07:40",
     "date": "2026-12-12",
     "zh": [

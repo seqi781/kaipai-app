@@ -1,8 +1,8 @@
-// Ideas on the home page (#ideas): the kinds of video 开拍 can make (lev/ideas.py via /api/ideas). Each card: its
-// example video (a finished video set as its sample), what it makes, what you bring, which plugins this computer
-// still lacks, and "Make one like this": the request goes into the start box above (Home.tsx) and the project
-// remembers the idea when it starts, so its finished videos are tagged with it. A saved workflow listed as an idea
-// runs on the Workflows page instead.
+// Ideas (their page is in Pages.tsx): the kinds of video 开拍 can make (lev/ideas.py via /api/ideas). Each card: its
+// example video, what it makes, what you bring, which plugins this computer still lacks, and two buttons.
+// "Try it once": the request goes into the start box (Home.tsx) and the project remembers the idea when it starts,
+// so its finished videos are tagged with it. "Keep": the idea becomes a workflow of the user's own (/api/ideas/keep),
+// to change and run again; the card then says which workflow. An idea is shared, a workflow is yours.
 import { useEffect, useState } from "react";
 import { fileUrl, thumbUrl, type T } from "./common";
 import "./ideas.css";
@@ -10,11 +10,13 @@ import "./ideas.css";
 export type Idea = {
   id: string;
   i18n: Record<string, { name: string; about?: string; needs?: string; request: string }>;
-  source: "builtin" | "plugin" | "workflow";
+  source: "builtin" | "plugin" | "shared" | "workflow";
   plugin?: string | null;
   workflow?: string;
   missing: string[];
   sample?: { project: string; file: string } | null;
+  sample_file?: string | null; // a shared idea brings its own example (/api/ideas/sample)
+  kept?: string[]; // the user's workflows kept from it
 };
 
 export const ideaText = (i: Idea, lang: string) => i.i18n[lang] ?? i.i18n.en ?? Object.values(i.i18n)[0];
@@ -34,6 +36,23 @@ export function useIdeas() {
 const plugName = (s: string) => s.replace(/\s*\(.*$/, "");
 
 export function IdeaCards({ ideas, t, lang, onPick }: { ideas: Idea[] | null; t: T; lang: string; onPick: (i: Idea) => void }) {
+  // kept just now, or why it couldn't be: idea id -> workflow name / the error
+  const [kept, setKept] = useState<Record<string, string>>({});
+  const [failed, setFailed] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState("");
+  const keep = async (i: Idea) => {
+    setBusy(i.id);
+    setFailed((x) => ({ ...x, [i.id]: "" }));
+    const r = await fetch("/api/ideas/keep", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: i.id, lang }),
+    }).catch(() => null);
+    setBusy("");
+    const body = r ? await r.json().catch(() => ({})) : {};
+    if (r?.ok) setKept((x) => ({ ...x, [i.id]: body.workflow }));
+    else setFailed((x) => ({ ...x, [i.id]: body.detail || t("id_keepFailed") }));
+  };
   if (!ideas?.length) return null;
   return (
     <section className="ideas" id="ideas" aria-labelledby="ideas-h">
@@ -49,14 +68,14 @@ export function IdeaCards({ ideas, t, lang, onPick }: { ideas: Idea[] | null; t:
           return (
             <li key={i.id} className="idea">
               <div className="idea-pic">
-                {i.sample ? (
+                {i.sample || i.sample_file ? (
                   <video
-                    src={fileUrl(i.sample.project, i.sample.file)}
-                    poster={thumbUrl(i.sample.project, i.sample.file)}
+                    src={i.sample ? fileUrl(i.sample.project, i.sample.file) : `/api/ideas/sample?id=${encodeURIComponent(i.id)}`}
+                    poster={i.sample ? thumbUrl(i.sample.project, i.sample.file) : undefined}
                     muted
                     loop
                     playsInline
-                    preload="none"
+                    preload={i.sample ? "none" : "metadata"}
                     onMouseEnter={(e) => void e.currentTarget.play().catch(() => {})}
                     onMouseLeave={(e) => e.currentTarget.pause()}
                     onFocus={(e) => void e.currentTarget.play().catch(() => {})}
@@ -70,6 +89,7 @@ export function IdeaCards({ ideas, t, lang, onPick }: { ideas: Idea[] | null; t:
                   </span>
                 )}
                 {i.source === "workflow" && <span className="tag idea-tag">{t("id_workflow")}</span>}
+                {i.source === "shared" && <span className="tag idea-tag">{t("id_shared")}</span>}
               </div>
               <div className="idea-body">
                 <h3 className="idea-name">{x.name}</h3>
@@ -83,15 +103,25 @@ export function IdeaCards({ ideas, t, lang, onPick }: { ideas: Idea[] | null; t:
                 )}
               </div>
               <div className="idea-acts">
+                <button type="button" className="btn btn-solid btn-small" onClick={() => onPick(i)}>
+                  {t("id_same")}
+                </button>
                 {i.workflow ? (
                   <a className="btn btn-line btn-small" href="/?page=workflows">
                     {t("id_run")}
                   </a>
                 ) : (
-                  <button type="button" className="btn btn-solid btn-small" onClick={() => onPick(i)}>
-                    {t("id_same")}
+                  <button type="button" className="btn btn-line btn-small" disabled={busy === i.id} onClick={() => keep(i)}>
+                    {busy === i.id ? t("id_keeping") : t("id_keep")}
                   </button>
                 )}
+                {(kept[i.id] || (i.kept ?? []).length > 0) && (
+                  <p className="idea-kept dim small">
+                    {t("id_kept", { x: [...new Set([...(i.kept ?? []), ...(kept[i.id] ? [kept[i.id]] : [])])].join(", ") })}{" "}
+                    <a href="/?page=workflows">{t("id_toWorkflows")}</a>
+                  </p>
+                )}
+                {failed[i.id] && <p className="idea-kept err-text small">{failed[i.id]}</p>}
               </div>
             </li>
           );

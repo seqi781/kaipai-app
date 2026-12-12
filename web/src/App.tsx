@@ -1240,6 +1240,25 @@ function ItemView({
     case "tool":
       return <ToolRow item={item} t={t} />;
     case "approval":
+      // the first time a plugin is loaded (lev/core plugin_request): a plain question, no tool name or JSON
+      if (item.tool === "plugin_load")
+        return (
+          <div className={`approval ${item.state}`}>
+            <div className="approval-ask">{item.reason}</div>
+            {item.state === "pending" ? (
+              <div className="approval-actions">
+                <button className="btn btn-solid btn-small" onClick={() => onAnswer(item.id, true)}>
+                  {t("pl_askYes")}
+                </button>
+                <button className="btn btn-line btn-small" onClick={() => onAnswer(item.id, false)}>
+                  {t("pl_askNo")}
+                </button>
+              </div>
+            ) : (
+              <div className="dim small">{t(item.state)}</div>
+            )}
+          </div>
+        );
       return (
         <div className={`approval ${item.state}`}>
           <div className="approval-title">

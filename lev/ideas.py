@@ -267,7 +267,7 @@ def mark_workflow(name: str, on: bool = True) -> list[str]:
 
 
 def attach(project: str, idea_id: str) -> dict:
-    """这个项目在做哪个玩法（.lev/project.json 的 idea）：之后导出的成片自动标上它。网页的「做同款」用。"""
+    """这个项目在做哪个玩法（.lev/project.json 的 idea）：之后导出的成片自动标上它。网页的「试一次」用。"""
     from . import projects
 
     idea = find(idea_id)
@@ -279,6 +279,12 @@ def attach(project: str, idea_id: str) -> dict:
         meta = {"id": path.name}
     meta["idea"] = idea["id"]
     meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    backing = _wf_of(idea)  # 玩法自带的文件（背后有工作流的）也放进 media/，已经有同名的就不动
+    for a in (backing[0].get("assets") or []) if backing else []:
+        src, dst = backing[1] / a, path / "media" / Path(a).name
+        if src.is_file() and not dst.exists():
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src, dst)
     return idea
 
 
@@ -302,12 +308,10 @@ def start(idea_id: str, files: list[str] | None = None) -> tuple[dict, dict]:
     for f in files or []:
         if not Path(f).is_file():
             raise IdeaError(f"No such file: {f}")
-    backing = _wf_of(idea)
-    own = [backing[1] / a for a in backing[0].get("assets") or []] if backing else []
     project = projects.new_project()
     path = Path(project["path"])
-    attach(project["id"], idea["id"])
-    for src in [*[f for f in own if f.is_file()], *[Path(f) for f in files or []]]:
+    attach(project["id"], idea["id"])  # 玩法自带的文件也在这一步放进 media/
+    for src in [Path(f) for f in files or []]:
         dst, n = path / "media" / src.name, 2
         while dst.exists():
             dst, n = path / "media" / f"{src.stem} ({n}){src.suffix}", n + 1
