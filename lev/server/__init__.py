@@ -1,6 +1,8 @@
 """开拍 web entry (the second entry plugin): a FastAPI app serving a chat page.
 
     GET  /                         built frontend (web/dist)
+    DELETE /api/projects/ID        delete a project and everything in it
+    GET  /api/storage              {used_mb, limit_mb}: the storage cap on hosted 开拍 (limit 0: none, used not counted)
     GET  /api/projects             past projects, most recently opened first (with `cover`)
     POST /api/projects[?draft=1]   create a new project (the home page's "Start"); draft: made as soon as
                                    files are added on the home page, so they upload while the request is
@@ -81,6 +83,7 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import starlette.websockets
 
+from ..hosted import quota
 from .. import (cut, guide, hosted, ideas, machine, media_index, memory, plugins, projects, schedules, system, sessions, tasks,
                 telemetry, tutorial, workflows, works)
 from ..naming import AutoNamer, first_words, name_from_output
@@ -273,6 +276,7 @@ class Connection:
             def progress(done: int, total: int, _file: str) -> None:
                 asyncio.run_coroutine_threadsafe(self.send({"type": "indexing", "done": done, "total": total}), loop)
 
+            await asyncio.to_thread(quota.check, self.lang)  # hosted 开拍: no new turn when the storage is full
             await asyncio.to_thread(media_index.sync, self.workdir, self.lang, progress)
             self.in_agent = True
             for said in self.early:
@@ -300,6 +304,9 @@ class Connection:
         except asyncio.CancelledError:
             turn.finish(stopped=True)
             raise
+        except quota.QuotaError as e:
+            turn.finish(error=str(e))
+            await self.send({"type": "event", "kind": "error", "text": str(e), "data": {}})
         except Exception as e:
             turn.finish(error=f"{type(e).__name__}: {e}")
             await self.send({"type": "event", "kind": "error", "text": f"{type(e).__name__}: {e}",
@@ -621,6 +628,27 @@ def _wall_videos() -> list[dict]:
     return [{"project": v["project"], "path": v["path"]} for v in vids[:40]]
 
 
+async def _room(request: Request, lang: str = "en") -> int | None:
+    """Bytes an upload may still take under the hosted storage cap (None: no cap); 413 if it can't fit."""
+    size = int(request.headers.get("content-length") or 0)
+    try:
+        await run_in_threadpool(quota.check, lang, size / 2**20)
+    except quota.QuotaError as e:
+        raise HTTPException(413, {"detail": str(e), "code": "storage_full"})
+    return quota.room_bytes()
+
+
+async def _receive(request: Request, f, room: int | None, lang: str = "en") -> None:
+    """Write the request body into f, stopping with 413 past `room` bytes."""
+    got = 0
+    async for chunk in request.stream():
+        got += len(chunk)
+        if room is not None and got > room:
+            raise HTTPException(413, {"detail": quota.message(lang, quota.LIMIT_MB), "code": "storage_full"})
+        f.write(chunk)
+    quota.forget()
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="开拍")
     if hosted.ON:  # one user's 开拍 on a hosted server (lev/hosted): no updating, no setting up the computer
@@ -831,16 +859,24 @@ def create_app() -> FastAPI:
 
     @app.put("/api/workflows/upload")
     async def workflow_upload(name: str, request: Request):
+        room = await _room(request)
         folder = workflows.UPLOADS_DIR / secrets.token_hex(6)
         folder.mkdir(parents=True, exist_ok=True)
         dst = folder / _safe_name(name)
-        with open(dst, "wb") as f:
-            async for chunk in request.stream():
-                f.write(chunk)
+        try:
+            with open(dst, "wb") as f:
+                await _receive(request, f, room)
+        except HTTPException:
+            dst.unlink(missing_ok=True)
+            raise
         return {"path": str(dst), "size": dst.stat().st_size}
 
     @app.post("/api/workflows/{name}/run")
-    def workflow_run(name: str, body: dict):
+    def workflow_run(name: str, body: dict, lang: str = "en"):
+        try:
+            quota.check(lang)
+        except quota.QuotaError as e:
+            raise HTTPException(413, {"detail": str(e), "code": "storage_full"})
         try:
             wf = workflows.load(name)
             kinds = {x["name"]: x["kind"] for x in wf["inputs"]}
@@ -1059,6 +1095,19 @@ def create_app() -> FastAPI:
             raise HTTPException(404, str(err))
         return {"ok": True}
 
+    @app.delete("/api/projects/{pid}")
+    def project_delete(pid: str):
+        try:
+            projects.delete(pid)
+        except FileNotFoundError:
+            raise HTTPException(404, "No such project")
+        quota.forget()
+        return {"ok": True}
+
+    @app.get("/api/storage")
+    def storage():
+        return quota.status()
+
     @app.post("/api/projects")
     def project_new(draft: bool = False):
         projects.sweep_drafts()
@@ -1163,13 +1212,13 @@ def create_app() -> FastAPI:
     @app.put("/api/upload")
     async def upload(project: str, name: str, request: Request, lang: str = "en"):
         folder = _project_path(project) / "media"
+        room = await _room(request, lang)
         folder.mkdir(exist_ok=True)
         dst = _unique(folder / _safe_name(name))
         tmp = folder / f".{dst.name}.uploading"  # hidden until complete
         try:
             with open(tmp, "wb") as f:
-                async for chunk in request.stream():
-                    f.write(chunk)
+                await _receive(request, f, room, lang)
             if (folder / dst.name).exists():  # another upload took the name meanwhile
                 dst = _unique(dst)
             tmp.rename(dst)

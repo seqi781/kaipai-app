@@ -3,7 +3,7 @@
     lev hosted serve [--host 127.0.0.1] [--port 8791] [--max-running N] [--idle MINUTES]
                      [--no-signup] [--max-users N] [--signups-per-day N]
                      [--runner process|docker] [--image kaipai-user:latest] [--memory 3g] [--cpus 2]
-                     [--env-file FILE]
+                     [--env-file FILE] [--quota 10g]
     lev hosted user list
     lev hosted user add NAME [--password P]
     lev hosted user passwd NAME [--password P]
@@ -26,6 +26,8 @@ LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 def _mb(size: str) -> int:
     """'3g' / '2048m' -> MB."""
     size = size.strip().lower()
+    if size in ("", "0"):
+        return 0
     unit = {"g": 1024, "m": 1}.get(size[-1:], 0)
     return int(float(size[:-1]) * unit) if unit else int(size) // 2**20
 
@@ -56,16 +58,17 @@ def serve(a) -> None:
     from .runner import DockerRunner, Pool, ProcessRunner
 
     if a.runner == "docker":
-        runner = DockerRunner(image=a.image, memory=a.memory, cpus=a.cpus, env_file=a.env_file)
+        runner = DockerRunner(image=a.image, memory=a.memory, cpus=a.cpus, env_file=a.env_file,
+                              quota_mb=_mb(a.quota))
     else:
-        runner = ProcessRunner()
+        runner = ProcessRunner(quota_mb=_mb(a.quota))
     if a.runner == "process" and a.host not in LOOPBACK and not a.allow_unisolated:
         sys.exit("Users' 开拍 run as plain processes here, not isolated from each other: the agent runs shell "
                  "commands and could read every user's files. Serve on 127.0.0.1 to try it out, or pass "
                  "--allow-unisolated if everyone who can reach it is trusted.")
     per_mb = _mb(a.memory) if a.runner == "docker" else 2048
     pool = Pool(runner, max_running=a.max_running or _default_running(per_mb), idle=a.idle * 60)
-    print(f"开拍 hosted: http://{a.host}:{a.port}  data {accounts.HOME}  {a.runner}, "
+    print(f"开拍 hosted: http://{a.host}:{a.port}  data {accounts.HOME}  {a.runner}, storage {a.quota} each, "
           f"at most {pool.max_running} running, sign-ups {'open' if a.signup else 'closed'}", flush=True)
     app = create_app(pool, signup=a.signup, max_users=a.max_users, signups_per_day=a.signups_per_day,
                      keep_running=a.runner == "docker")
@@ -113,6 +116,7 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--cpus", default="2", help="docker: cores per user")
     s.add_argument("--env-file", default="", help="docker: shared model keys for every user (LEV_CLAUDE_API_KEY=…, "
                    "LEV_OPENROUTER_API_KEY=…); the agent can read them")
+    s.add_argument("--quota", default="10g", help="storage per user (projects, uploads, settings); 0: no cap")
     s.add_argument("--allow-unisolated", action="store_true", help=argparse.SUPPRESS)
     u = sub.add_parser("user", help="accounts")
     usub = u.add_subparsers(dest="cmd", required=True)

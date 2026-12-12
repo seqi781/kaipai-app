@@ -272,6 +272,17 @@ def remove_if_empty(project: dict) -> bool:
     return True
 
 
+def delete(pid: str) -> None:
+    """删掉一个项目和里面的一切（素材、成片、对话记录……）。"""
+    path = PROJECTS_DIR / pid
+    if not pid or path.parent != PROJECTS_DIR or not path.is_dir():
+        raise FileNotFoundError(f"No such project: {pid}")
+    shutil.rmtree(path)
+    if _load_state().get("last_project") == pid:
+        rest = list_projects()
+        _save_state({"last_project": rest[0]["id"] if rest else None})
+
+
 def _load_state() -> dict:
     try:
         return json.loads(STATE_FILE.read_text(encoding="utf-8"))

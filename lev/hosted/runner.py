@@ -68,15 +68,16 @@ def working(home: Path) -> bool:
 class ProcessRunner:
     name = "process"
 
-    def __init__(self, python: str = sys.executable):
+    def __init__(self, python: str = sys.executable, quota_mb: int = 0):
         self.python = python
+        self.quota_mb = quota_mb
         self.procs: dict[str, asyncio.subprocess.Process] = {}
 
     async def start(self, uid: str) -> str:
         home = accounts.home_of(uid)
         home.mkdir(parents=True, exist_ok=True)
         port = _free_port()
-        env = {**os.environ, "LEV_HOME": str(home), "LEV_HOSTED": "1",
+        env = {**os.environ, "LEV_HOME": str(home), "LEV_HOSTED": "1", "LEV_QUOTA_MB": str(self.quota_mb),
                "GH_CONFIG_DIR": str(home / ".gh")}  # not the gateway owner's GitHub sign-in
         env.pop("LEV_HOSTED_HOME", None)
         log = open(home / "web.log", "ab")
@@ -111,7 +112,9 @@ class DockerRunner:
     LABEL = "kaipai.hosted"
 
     def __init__(self, image: str = "kaipai-user:latest", memory: str = "3g", cpus: str = "2",
-                 network: str = "kaipai", user: int = 1000, pids: int = 1024, env_file: str = ""):
+                 network: str = "kaipai", user: int = 1000, pids: int = 1024, env_file: str = "",
+                 quota_mb: int = 0):
+        self.quota_mb = quota_mb  # storage cap of each user's 开拍 (lev/hosted/quota.py)
         self.image, self.memory, self.cpus, self.network, self.user, self.pids = image, memory, cpus, network, user, pids
         self.env_file = env_file  # the server's shared model keys (LEV_<PROVIDER>_API_KEY …), given to every user
         self.running: set[str] = set()
@@ -151,7 +154,7 @@ class DockerRunner:
                 "--memory", self.memory, "--memory-swap", self.memory, "--cpus", self.cpus,
                 "--pids-limit", str(self.pids), "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--user", f"{self.user}:{self.user}", "-v", f"{home}:/data/lev",
-                "-e", "LEV_HOME=/data/lev", "-e", "LEV_HOSTED=1"]
+                "-e", "LEV_HOME=/data/lev", "-e", "LEV_HOSTED=1", "-e", f"LEV_QUOTA_MB={self.quota_mb}"]
         if self.env_file:
             args += ["--env-file", self.env_file]
         shared = accounts.HOME / "plugins"  # market plugins everyone shares, installed by the server's owner
