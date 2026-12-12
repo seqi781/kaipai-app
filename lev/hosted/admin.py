@@ -116,7 +116,7 @@ details summary{cursor:pointer;color:#6b6b66}
 
 
 def _lang(request: Request, given: str = "") -> str:
-    lang = given or request.query_params.get("lang", "")
+    lang = given or request.query_params.get("lang", "") or request.cookies.get("kaipai_lang", "")
     if lang in ("zh", "en"):
         return lang
     return "zh" if "zh" in request.headers.get("accept-language", "").lower()[:12] else "en"

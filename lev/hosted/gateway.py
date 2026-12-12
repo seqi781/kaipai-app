@@ -5,6 +5,8 @@
     GET  /logout                  sign out
     GET  /privacy                 what is kept and how to have it deleted (GDPR)
     GET  /admin …                 the admin pages (lev/hosted/admin.py), for admins only
+    GET  /start?ask=TEXT          from the website: sign up (or in) and land on the home page with TEXT in the box
+    GET  /_kaipai/…               the gateway pages' own files (the video wall, the title font, the icon)
     GET  /api/hosted/status       {state: ready | starting | busy | error} of the user's 开拍, starting it when it
                                   isn't running (?retry=1 after an error); the waiting page polls it
     GET  /api/hosted/me           {name, admin} of who is signed in (the web app shows it with "Sign out"; 401 if nobody)
@@ -22,11 +24,12 @@ import asyncio
 import contextlib
 import time
 from collections import defaultdict, deque
+from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 import httpx
 from fastapi import FastAPI, Request, WebSocket
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from starlette.background import BackgroundTask
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed
@@ -66,7 +69,7 @@ def _addr(conn) -> str:
 
 
 def _lang(request: Request, given: str = "") -> str:
-    lang = given or request.query_params.get("lang", "")
+    lang = given or request.query_params.get("lang", "") or request.cookies.get("kaipai_lang", "")
     if lang in ("zh", "en"):
         return lang
     return "zh" if "zh" in request.headers.get("accept-language", "").lower()[:12] else "en"
@@ -143,10 +146,12 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
         e = t.exception()
         return "stopped" if e is None else "busy" if isinstance(e, Busy) else "error"
 
-    def signed_in(response: Response, request: Request, uid: str) -> Response:
+    def signed_in(response: Response, request: Request, uid: str, lang: str = "") -> Response:
         warm(uid)  # their 开拍 starts while the browser follows the redirect
         response.set_cookie(COOKIE, accounts.login(uid), max_age=accounts.SESSION_DAYS * 86400, httponly=True,
                             samesite="lax", secure=_https(request), path="/")
+        if lang in ("zh", "en"):  # the language they signed in with, for the gateway's next pages (waiting …)
+            response.set_cookie("kaipai_lang", lang, max_age=365 * 86400, samesite="lax", secure=_https(request), path="/")
         return response
 
     # ---- sign in / up / out ----
@@ -166,7 +171,7 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
         if not uid:
             fails.add(addr)
             return HTMLResponse(pages.form("login", lang, error="bad_login", name=name, next_=nxt, signup=open_signup()), 401)
-        return signed_in(RedirectResponse(nxt, 303), request, uid)
+        return signed_in(RedirectResponse(nxt, 303), request, uid, lang)
 
     @app.get("/signup")
     def signup_page(request: Request, next: str = "/"):
@@ -199,7 +204,7 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
         except accounts.AccountError as e:
             return again(e.code if e.code in pages.TEXT[lang] else "bad_name")
         sign_ups.add(addr)
-        return signed_in(RedirectResponse(nxt, 303), request, uid)
+        return signed_in(RedirectResponse(nxt, 303), request, uid, lang)
 
     @app.get("/logout")
     def logout(request: Request):
@@ -231,6 +236,27 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
             warm(uid)  # busy: try again for a place; error: only when asked
             now = state(uid) if now != "busy" else now
         return JSONResponse({"state": now}, headers={"Cache-Control": "no-store"})
+
+    static = Path(__file__).parent / "static"
+    own = {"favicon.svg": static / "favicon.svg",
+           "qingke.woff2": Path(__file__).resolve().parents[2] / "web" / "public" / "fonts" / "zcool-qingke.woff2",
+           **{f"wall/{p.name}": p for p in sorted((static / "wall").glob("*")) if p.suffix in (".mp4", ".jpg")}}
+
+    @app.get("/_kaipai/{name:path}")
+    def own_file(name: str):
+        f = own.get(name)
+        if not f or not f.is_file():
+            return JSONResponse({"detail": "Not found"}, 404)
+        return FileResponse(f, headers={"Cache-Control": "public, max-age=604800"})
+
+    @app.get("/start")
+    def start(request: Request, ask: str = ""):
+        """The website's way in: what they typed there goes into the box on the home page."""
+        lang = _lang(request)
+        target = "/" + (f"?ask={quote(ask[:2000])}" if ask.strip() else "")
+        if accounts.session_user(request.cookies.get(COOKIE)):
+            return RedirectResponse(target, 303)
+        return RedirectResponse(f"/{'signup' if open_signup() else 'login'}?next={quote(target)}&lang={lang}", 303)
 
     @app.get("/healthz")
     def healthz():

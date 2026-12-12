@@ -46,7 +46,8 @@ const TRIES: Record<Lang, string[]> = {
 export default function Home() {
   const [lang, setLang] = useState<Lang>(initialLang);
   const t = useMemo(() => translator(lang), [lang]);
-  const [text, setText] = useState("");
+  // "/?ask=…": what someone typed on the website (Kaipai Web's /start) is in the box, ready to send
+  const [text, setText] = useState(() => new URLSearchParams(location.search).get("ask") ?? "");
   const [picked, setPicked] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

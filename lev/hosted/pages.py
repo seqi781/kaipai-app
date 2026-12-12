@@ -1,4 +1,9 @@
-"""The gateway's own pages (sign in, sign up, busy, error), in Chinese and English. Plain HTML, no scripts."""
+"""The gateway's own pages (sign in, sign up, privacy, waiting, busy, error), in Chinese and English.
+
+They share one frame: a wall of six short silent loops cut from films on the website (static/wall/, served at
+/_kaipai/wall/), the website's colours (night #070a16, blue #1534d1), a bar linking back to the website, and the card
+in the middle. The wall goes easy on slow connections: posters first (~30 KB each), the loops (~150-270 KB) only
+after the page has loaded and one by one; one strip on a phone; none with reduced motion or data saver."""
 
 import json
 from html import escape
@@ -6,7 +11,8 @@ from urllib.parse import quote
 
 TEXT = {
     "zh": {
-        "title": "开拍", "tagline": "说一句话，AI 帮你剪成片。",
+        "title": "开拍", "tagline": "说一句话，AI 帮你剪好一条片。", "web": "网页版",
+        "works": "作品", "docs": "文档",
         "login": "登录", "signup": "注册", "name": "用户名或邮箱", "password": "密码",
         "password2": "再输一次密码", "to_signup": "还没有账号？注册", "to_login": "已有账号？登录",
         "other": "English", "busy_title": "人有点多", "busy": "现在用的人比较多，稍等一会儿，页面会自动刷新。",
@@ -30,7 +36,8 @@ TEXT = {
         "back": "返回",
     },
     "en": {
-        "title": "Kaipai", "tagline": "Say what you want. AI cuts the video.",
+        "title": "Kaipai", "tagline": "Say one sentence, get a finished video.", "web": "Web",
+        "works": "Videos", "docs": "Docs",
         "login": "Sign in", "signup": "Sign up", "name": "Username or email", "password": "Password",
         "password2": "Password again", "to_signup": "No account yet? Sign up", "to_login": "Have an account? Sign in",
         "other": "中文", "busy_title": "It's busy", "busy": "Many people are using Kaipai right now. "
@@ -63,32 +70,79 @@ TEXT = {
 
 GITHUB = "https://github.com/seqi781/kaipai-app"
 
+SITE = "https://seqi.usehooo.com"  # the website (kaipai-site): Chinese at /, English at /en/
+WALL = 6  # static/wall/01..06.mp4 and .jpg
+
 STYLE = """
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f6f4;color:#1d1d1b}
-.card{width:min(360px,92vw);background:#fff;border-radius:18px;padding:32px 28px;box-shadow:0 2px 24px rgba(0,0,0,.06)}
-h1{font-size:26px;margin:0 0 4px}p{color:#6b6b66;margin:0 0 22px;line-height:1.6}
-label{display:block;font-size:13px;color:#6b6b66;margin:14px 0 6px}
-input{width:100%;font-size:15px;padding:11px 13px;border:1px solid #ddd;border-radius:10px;background:#fff}
-input:focus{outline:none;border-color:#1d1d1b}
+*{box-sizing:border-box}html{background:#070a16}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+padding:84px 16px 40px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+color:#eef0f7;background:#070a16}
+@font-face{font-family:Qingke;src:url(/_kaipai/qingke.woff2) format("woff2");font-display:swap}
+.wall{position:fixed;inset:0;display:grid;grid-template-columns:repeat(6,1fr);gap:3px;z-index:0;overflow:hidden}
+.wall video{width:100%;height:100%;object-fit:cover;opacity:.85;background:#0d1124}
+.veil{position:fixed;inset:0;z-index:1;background:linear-gradient(rgba(7,10,22,.75),rgba(7,10,22,0) 140px),
+radial-gradient(ellipse 34% 58% at 50% 52%,rgba(7,10,22,.72),rgba(7,10,22,.42) 100%)}
+@media(max-width:700px){.wall{grid-template-columns:1fr}.wall video:not(:first-child){display:none}}
+.top{position:fixed;top:0;left:0;right:0;z-index:3;display:flex;align-items:center;justify-content:space-between;
+padding:18px 24px}
+.brand{display:flex;align-items:center;gap:9px;color:#fff;text-decoration:none;font:22px Qingke,sans-serif}
+.rec{width:9px;height:9px;border-radius:50%;background:#ff3b30;box-shadow:0 0 10px rgba(255,59,48,.7)}
+.brand small{font:12px -apple-system,sans-serif;color:#9aa1b8;border:1px solid rgba(255,255,255,.18);
+border-radius:6px;padding:1px 6px;margin-left:2px}
+.top nav a{color:#c9cee0;text-decoration:none;font-size:14px;margin-left:20px}.top nav a:hover{color:#fff}
+.card{position:relative;z-index:2;width:min(380px,92vw);background:rgba(12,16,34,.72);
+backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border:1px solid rgba(255,255,255,.1);
+border-radius:16px;padding:32px 28px;box-shadow:0 24px 80px rgba(0,0,0,.45)}
+.card.wide{width:min(640px,92vw)}
+h1{font:30px Qingke,-apple-system,sans-serif;margin:0 0 6px;letter-spacing:.02em}
+p{color:#aab0c6;margin:0 0 22px;line-height:1.7}
+label{display:block;font-size:13px;color:#aab0c6;margin:14px 0 6px}
+input{width:100%;font-size:15px;padding:11px 13px;border:1px solid rgba(255,255,255,.16);border-radius:10px;
+background:rgba(255,255,255,.06);color:#fff}
+input:focus{outline:none;border-color:#5b74ff;background:rgba(255,255,255,.09)}
 button,.btn{display:block;width:100%;margin-top:22px;padding:12px;font-size:15px;border:0;border-radius:10px;
-background:#1d1d1b;color:#fff;cursor:pointer;text-align:center;text-decoration:none}
-.err{background:#fdecea;color:#a12a1f;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:4px}
-.foot{display:flex;justify-content:space-between;margin-top:18px;font-size:13px}.foot a{color:#6b6b66}
-.self{margin-top:16px;padding-top:14px;border-top:1px solid #eee;font-size:12px;color:#8a8a84;line-height:1.6}
-.self a{color:#8a8a84}
-.spin{width:22px;height:22px;border:2.5px solid #e4e4e0;border-top-color:#1d1d1b;border-radius:50%;
+background:#1534d1;color:#fff;cursor:pointer;text-align:center;text-decoration:none}
+button:hover,.btn:hover{background:#1d40f0}
+.err{background:rgba(255,90,80,.14);color:#ffb4ab;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:4px}
+.foot{display:flex;justify-content:space-between;margin-top:18px;font-size:13px}.foot a{color:#aab0c6}
+.self{margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.1);font-size:12px;line-height:1.6}
+.self a{color:#8b92aa}
+.spin{width:22px;height:22px;border:2.5px solid rgba(255,255,255,.18);border-top-color:#fff;border-radius:50%;
 animation:spin .8s linear infinite;margin:6px 0 4px}@keyframes spin{to{transform:rotate(360deg)}}
 .hide{display:none}
+@media(max-width:700px){.top nav a{margin-left:14px}.top{padding:14px 16px}}
 """
 
+WALL_JS = (
+    "(()=>{const vs=[...document.querySelectorAll('.wall video')],c=navigator.connection||{};"
+    "if(matchMedia('(prefers-reduced-motion: reduce)').matches||c.saveData||/2g/.test(c.effectiveType||''))return;"
+    "const go=()=>vs.forEach((v,i)=>{if(!v.offsetParent)return;"
+    "setTimeout(()=>{v.src=v.dataset.src;v.play().catch(()=>{})},i*350)});"
+    "if(document.readyState==='complete')setTimeout(go,300);else addEventListener('load',()=>setTimeout(go,300));"
+    "document.addEventListener('visibilitychange',()=>vs.forEach(v=>{if(v.src){document.hidden?v.pause():"
+    "v.play().catch(()=>{})}}))})()")
 
-def _page(lang: str, body: str, refresh: int = 0) -> str:
+
+def site(lang: str, path: str = "/") -> str:
+    """A page on the website in this language."""
+    return SITE + ("/en" + path if lang == "en" else path)
+
+
+def _page(lang: str, body: str, refresh: int = 0, wide: bool = False) -> str:
     t = TEXT[lang]
     meta = f'<meta http-equiv="refresh" content="{refresh}">' if refresh else ""
+    wall = "".join(f'<video muted loop playsinline preload="none" poster="/_kaipai/wall/{i:02d}.jpg" '
+                   f'data-src="/_kaipai/wall/{i:02d}.mp4"></video>' for i in range(1, WALL + 1))
+    top = (f'<header class="top"><a class="brand" href="{site(lang)}"><span class="rec"></span>{t["title"]}'
+           f'<small>{t["web"]}</small></a><nav><a href="{site(lang, "/works/")}">{t["works"]}</a>'
+           f'<a href="{site(lang, "/docs/")}">{t["docs"]}</a><a href="{GITHUB}">GitHub</a></nav></header>')
     return (f'<!doctype html><html lang="{"zh-CN" if lang == "zh" else "en"}"><head><meta charset="utf-8">'
-            f'<meta name="viewport" content="width=device-width,initial-scale=1">{meta}<title>{t["title"]}</title>'
-            f'<style>{STYLE}</style></head><body><div class="card">{body}</div></body></html>')
+            f'<meta name="viewport" content="width=device-width,initial-scale=1">{meta}'
+            f'<title>{t["title"]} · {t["web"]}</title><meta name="theme-color" content="#070a16">'
+            f'<link rel="icon" href="/_kaipai/favicon.svg"><style>{STYLE}</style></head><body>'
+            f'<div class="wall" aria-hidden="true">{wall}</div><div class="veil"></div>{top}'
+            f'<main class="card{" wide" if wide else ""}">{body}</main><script>{WALL_JS}</script></body></html>')
 
 
 def form(kind: str, lang: str, *, error: str = "", name: str = "", next_: str = "/", signup: bool = True) -> str:
@@ -150,4 +204,5 @@ def error(lang: str) -> str:
 def privacy(lang: str) -> str:
     t = TEXT[lang]
     body = "".join(f"<p>{escape(x)}</p>" for x in t["privacy_body"])
-    return _page(lang, f'<h1>{t["privacy"]}</h1>{body}<a class="btn" href="/login?lang={lang}">{t["back"]}</a>')
+    return _page(lang, f'<h1>{t["privacy"]}</h1>{body}<a class="btn" href="/login?lang={lang}">{t["back"]}</a>',
+                 wide=True)
