@@ -252,6 +252,8 @@ def save(wf, workdir: str | Path | None = None, project: str | None = None, impo
         wf["from_project"] = old["from_project"]
     if imported or (old or {}).get("imported"):  # 改过也还是别人写的底子
         wf["imported"] = imported or old["imported"]
+    if (old or {}).get("from_idea"):  # 从哪个玩法收下的（lev/ideas.py keep），改了也留着
+        wf["from_idea"] = old["from_idea"]
     _write(d / "workflow.json", wf)
     return wf
 

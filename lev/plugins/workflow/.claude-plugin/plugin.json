@@ -15,7 +15,7 @@
   "metadata": {
     "lev": {
       "load": "run",
-      "when": "Load to save the way a video was made as a workflow and run it again on new footage (in the background, in batches, on a schedule), to see or change the user's workflows and their runs, and to hand parts of a big job to background helper agents (task_start) and review what they deliver. Also load it when the user asks about a workflow, a run or a background task.",
+      "when": "Load to save the way a video was made as a workflow and run it again on new footage (in the background, in batches, on a schedule), to see or change the user's workflows and their runs, and to hand parts of a big job to background helper agents (task_start) and review what they deliver. Also load it when the user asks about a workflow, a run or a background task, or about ideas: listing them, keeping one as a workflow of their own, sharing a workflow as an idea, adding an idea someone shared.",
       "type": "capability",
       "tools": [
         {
@@ -36,6 +36,22 @@
         },
         {
           "name": "workflow_import",
+          "side_effect": "write"
+        },
+        {
+          "name": "idea_list",
+          "side_effect": "read"
+        },
+        {
+          "name": "idea_keep",
+          "side_effect": "write"
+        },
+        {
+          "name": "idea_share",
+          "side_effect": "write"
+        },
+        {
+          "name": "idea_add",
           "side_effect": "write"
         },
         {

@@ -1542,7 +1542,11 @@ def works_main(args: list[str]) -> None:
 
 IDEAS_USAGE = """Usage:
   lev ideas                          the kinds of video 开拍 can make, and what each still needs here
-  lev ideas start ID [FILE …] [TEXT] start one in a new project (files go into media/, TEXT is added to the request)
+  lev ideas start ID [FILE …] [TEXT] try one in a new project (files go into media/, TEXT is added to the request)
+  lev ideas keep ID [--name NAME] [--replace]   make it a workflow of your own, to change and run as you like
+  lev ideas share WORKFLOW [OUT] [--sample VIDEO]  pack a workflow of yours as an idea to share (….kaipai-idea.zip)
+  lev ideas add FILE|URL [--replace] add an idea someone shared (try it, then keep it if you like it)
+  lev ideas rm ID                    remove an idea that was added from a shared file
   lev ideas sample ID PROJECT FILE   show a finished video as the idea's example (--clear: none)
   lev ideas workflow NAME [--off]    list a saved workflow as an idea (or stop listing it)"""
 
@@ -1642,6 +1646,10 @@ def ideas_main(args: list[str]) -> None:
                     print(f"    {DIM}You bring: {needs}{RESET}")
                 if s := i.get("sample"):
                     print(f"    {DIM}Example: {s['project']}/{s['file']}{RESET}")
+                elif i.get("sample_file"):
+                    print(f"    {DIM}Example: {i['sample_file']}{RESET}")
+                if i.get("kept"):
+                    print(f"    {DIM}Kept as your workflow: {', '.join(i['kept'])}{RESET}")
             print(f"{DIM}{IDEAS_USAGE}{RESET}")
             return
         cmd, rest = args[0], args[1:]
@@ -1660,6 +1668,39 @@ def ideas_main(args: list[str]) -> None:
             print(f"{DIM}Carry on with: lev -c{RESET}")
             if code:
                 sys.exit(code)
+            return
+        if cmd == "keep" and rest:
+            name = rest[rest.index("--name") + 1] if "--name" in rest[:-1] else None
+            r = ideas.keep(rest[0], name, "--replace" in rest, log=lambda line: print(f"{DIM}{line}{RESET}", flush=True))
+            wf = r["workflow"]
+            print(f"{'Replaced' if r['replaced'] else 'Kept as'} your workflow {BOLD}{wf['name']}{RESET}. "
+                  f"Run it: lev run \"{wf['name']}\" INPUT=VALUE …; change it by telling 开拍 what to do differently.")
+            for label, key in (("Installed", "installed"), ("Not ready yet", "not_ready"),
+                               ("Used if ready, not ready here", "optional_not_ready")):
+                if r.get(key):
+                    print(f"{DIM}{label}: {', '.join(r[key])}{RESET}")
+            return
+        if cmd == "share" and rest:
+            sample = rest[rest.index("--sample") + 1] if "--sample" in rest[:-1] else None
+            plain = [a for i, a in enumerate(rest) if a != "--sample" and (i == 0 or rest[i - 1] != "--sample")]
+            r = ideas.share(plain[0], plain[1] if len(plain) > 1 else None, sample=sample)
+            print(f"{r['file']}  {DIM}({r['bytes'] / 1e6:.1f} MB, {r['assets']} file(s)"
+                  f"{', with an example video' if r['sample'] else ', no example video (--sample VIDEO adds one)'}){RESET}")
+            if r["warnings"]:
+                print(f"{YELLOW}Check before sharing: {'; '.join(r['warnings'])}{RESET}")
+            print(f"{DIM}Others add it with: lev ideas add FILE{RESET}")
+            return
+        if cmd == "add" and rest:
+            src = next(a for a in rest if a != "--replace")
+            i = ideas.add(src, replace="--replace" in rest, log=lambda line: print(f"{DIM}{line}{RESET}", flush=True))
+            print(f"Added {BOLD}{i['id']}{RESET}: {ideas.text(i, 'en', 'about')}")
+            if i["missing"]:
+                print(f"{YELLOW}Needs plugins: {', '.join(i['missing'])}{RESET}")
+            print(f"{DIM}Try it: lev ideas start \"{i['id']}\" [FILE …]   Keep it as your workflow: lev ideas keep \"{i['id']}\"{RESET}")
+            return
+        if cmd in ("rm", "remove") and len(rest) == 1:
+            i = ideas.remove(rest[0])
+            print(f"Removed {i['id']}.")
             return
         if cmd == "sample" and len(rest) == 2 and rest[1] == "--clear":
             ideas.set_sample(rest[0], None)

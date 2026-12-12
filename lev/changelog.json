@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-12T06:50",
+    "date": "2026-12-12",
+    "zh": [
+      "玩法和工作流打通了：玩法是大家共享的，拿来体验；工作流是你自己的，按你的需要改。",
+      "看中一个玩法，对开拍说「把这个玩法收下」，它就变成你自己的工作流，之后可以改、可以后台反复跑。",
+      "你的工作流可以说「分享成玩法」，打成一个带示例成片的文件发给别人；别人给你的玩法文件说「加进来」就出现在玩法里，先试一次，喜欢再收下。命令行对应 lev ideas keep / share / add。"
+    ],
+    "en": [
+      "Ideas and workflows are now two uses of the same thing: ideas are shared, to try; workflows are your own, changed to fit you.",
+      "Like an idea? Tell 开拍 \"keep this idea\" and it becomes a workflow of your own, to change and to run again and again in the background.",
+      "Tell it \"share this workflow as an idea\" to pack one of yours, with an example video, into a file for others; an idea file someone gives you shows up among the ideas after \"add this idea\": try it once, keep it if you like it. On the command line: lev ideas keep / share / add."
+    ]
+  },
+  {
     "id": "2026-12-12T06:10",
     "date": "2026-12-12",
     "zh": [
