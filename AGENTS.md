@@ -120,6 +120,8 @@ Then open http://127.0.0.1:8790 in a browser.
 
 ### Rewriting the core
 
+Both implementations carry an `ask_user` tool (`user_question` in `lev/core/__init__.py`): when the aspect ratio, the length or the like is missing, the agent asks the user one question with choices through the `ask` callback given to `create_agent` (a card in the web conversation, a numbered list in the CLI; with nobody to ask, the agent decides itself).
+
 To swap in a different agent (your own tool loop, another SDK): write a class that follows the `Agent` protocol in `lev/core/__init__.py` and hook it up in `create_agent()`. The command line, the web app, workflows and background tasks only use that interface, so they stay as they are. `litellm_loop.py` is a good reference: it is a complete tool loop of its own.
 
 Pull requests are welcome at https://github.com/seqi781/kaipai-app.
