@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T15:31",
+    "date": "2026-12-12",
+    "zh": [
+      "模型设置里 Claude 也能填 API Key 了（地址可不填）：电脑上没登录 Claude、或者在网页版里，填上 Key 就能用。填了 Key 后「测试」会真的试一次。",
+      "网页版：左下角设置里显示你的账号，可以退出登录；注册页有隐私说明。服务器提供了共用的 Key 时，模型设置里会注明。"
+    ],
+    "en": [
+      "Claude takes an API key in the model settings too (the address is optional): without a Claude sign-in on this computer, or on the web version, add a key and it works. With a key, Test really tries it.",
+      "Web version: your account shows in the settings menu at the bottom left, with Sign out; the sign-up page links to the privacy notice. When the server provides a shared key, the model settings say so."
+    ]
+  },
+  {
     "id": "2026-12-12T15:17",
     "date": "2026-12-12",
     "zh": [

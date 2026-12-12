@@ -78,12 +78,19 @@ export default function Side({
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
+  const [me, setMe] = useState(""); // hosted 开拍: who is signed in (the gateway answers /api/hosted/me)
   const foot = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const params = new URLSearchParams(location.search);
   const pid = params.get("p");
   const where = pid ? "" : (params.get("page") ?? "new");
 
+  useEffect(() => {
+    fetch("/api/hosted/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => r?.name && setMe(r.name))
+      .catch(() => {});
+  }, []);
   useEffect(() => {
     fetch("/api/projects")
       .then((r) => r.json())
@@ -268,6 +275,16 @@ export default function Side({
                 ))}
               </div>
             </div>
+            {me && (
+              <div className="side-menu-row">
+                <span className="dim small" title={t("side_account")}>
+                  {me}
+                </span>
+                <button type="button" className="btn btn-line btn-small" onClick={() => (location.href = `/logout?lang=${lang}`)}>
+                  {t("side_logout")}
+                </button>
+              </div>
+            )}
             <div className="side-menu-row">
               <span className="dim small">{t("side_lang")}</span>
               <div className="side-lang" role="group" aria-label="Language">

@@ -13,6 +13,7 @@ type Provider = {
   name: { zh: string; en: string };
   base_url: string;
   key: string;
+  shared_key?: boolean; // hosted 开拍: the server gives this provider a key (used until you add your own)
   ready: boolean;
   builtin: boolean;
   models: Model[];
@@ -224,13 +225,17 @@ export default function ModelPanel({
 
           {p && (
             <section className="mp-detail">
-              {p.type === "claude" ? (
-                <p className="dim small">{t("modelClaudeNote")}</p>
-              ) : (
+              {p.type === "claude" && <p className="dim small">{t("modelClaudeNote")}</p>}
+              {
                 <div className="mp-form">
                   <label>
-                    <span>{t("modelBaseUrl")}</span>
-                    <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…/v1" spellCheck={false} />
+                    <span>{p.type === "claude" ? t("modelBaseUrlOptional") : t("modelBaseUrl")}</span>
+                    <input
+                      value={url}
+                      onChange={(e) => setUrl(e.target.value)}
+                      placeholder={p.type === "claude" ? "https://api.anthropic.com" : "https://…/v1"}
+                      spellCheck={false}
+                    />
                   </label>
                   <label>
                     <span>{t("modelKey")}</span>
@@ -238,7 +243,7 @@ export default function ModelPanel({
                       type="password"
                       value={key}
                       onChange={(e) => setKey(e.target.value)}
-                      placeholder={p.key ? t("modelKeySaved", { key: p.key }) : t("modelKeyNone")}
+                      placeholder={p.key ? t("modelKeySaved", { key: p.key }) : p.shared_key ? t("modelKeyShared") : t("modelKeyNone")}
                       autoComplete="off"
                       spellCheck={false}
                     />
@@ -251,7 +256,7 @@ export default function ModelPanel({
                     {t("modelSave")}
                   </button>
                 </div>
-              )}
+              }
 
               <div className="mp-models" role="radiogroup" aria-label={t("modelList")}>
                 <div className="mp-label">{t("modelList")}</div>
@@ -301,7 +306,7 @@ export default function ModelPanel({
                 </p>
               )}
               <div className="mp-actions">
-                {(!p.builtin || p.key) && p.type !== "claude" && (
+                {(!p.builtin || p.key) && (
                   <button className="btn btn-line btn-small mp-remove" disabled={busy !== ""} onClick={remove}>
                     {p.builtin ? t("modelReset") : t("modelRemove")}
                   </button>

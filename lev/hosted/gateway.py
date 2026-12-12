@@ -3,6 +3,8 @@
     GET  /login, POST /login      sign in (form: name, password, next, lang)
     GET  /signup, POST /signup    make an account (when sign-ups are open)
     GET  /logout                  sign out
+    GET  /privacy                 what is kept and how to have it deleted (GDPR)
+    GET  /api/hosted/me           {name} of who is signed in (the web app shows it with "Sign out"; 401 if nobody)
     GET  /healthz                 {ok, running}
     anything else (pages, /api/*, files with Range, event streams, the /ws websocket): passed on unchanged to the
     signed-in user's 开拍 (lev/hosted/runner.py). Not signed in: pages go to /login, the rest gets 401.
@@ -171,6 +173,17 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
         r = RedirectResponse(f"/login?lang={_lang(request)}", 303)
         r.delete_cookie(COOKIE, path="/")
         return r
+
+    @app.get("/privacy")
+    def privacy(request: Request):
+        return HTMLResponse(pages.privacy(_lang(request)))
+
+    @app.get("/api/hosted/me")
+    def me(request: Request):
+        uid = accounts.session_user(request.cookies.get(COOKIE))
+        if not uid:
+            return JSONResponse({"detail": "Sign in first."}, 401)
+        return {"name": accounts.name_of(uid)}
 
     @app.get("/healthz")
     def healthz():

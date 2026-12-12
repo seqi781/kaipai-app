@@ -15,6 +15,15 @@ TEXT = {
         "short_password": "密码至少 8 位。", "mismatch": "两次输入的密码不一样。",
         "signup_closed": "现在不开放注册。", "full": "注册名额已满。",
         "too_many": "尝试太多次了，请过一会儿再试。",
+        "privacy": "隐私说明",
+        "privacy_body": [
+            "我们保存：你的用户名、密码（只存加盐哈希，看不到原文）、登录用的 cookie，以及你在开拍里上传的素材、做的项目、设置和填的 Key。",
+            "这些只用来让你使用开拍，不卖给、不分享给任何人。你的项目只有你自己能看到。",
+            "你和智能体的对话会发给你选的模型服务商（如 Anthropic、OpenRouter）来生成回复，适用它们的隐私政策。",
+            "登录用的 cookie 是必需的，没有广告或统计 cookie。",
+            "想要导出或删除你的账号和全部数据，联系服务器的管理员，我们会尽快处理。",
+        ],
+        "back": "返回",
     },
     "en": {
         "title": "Kaipai", "tagline": "Say what you want. AI cuts the video.",
@@ -29,6 +38,18 @@ TEXT = {
         "short_password": "A password has at least 8 characters.", "mismatch": "The passwords don't match.",
         "signup_closed": "Sign-ups are closed for now.", "full": "No more accounts can be made right now.",
         "too_many": "Too many tries. Please wait a while.",
+        "privacy": "Privacy",
+        "privacy_body": [
+            "We keep: your username, your password (only a salted hash, never the password itself), the sign-in "
+            "cookie, and what you put into Kaipai: uploaded media, projects, settings and the keys you add.",
+            "They are used only to let you use Kaipai, never sold or shared. Only you can see your projects.",
+            "What you say to the agent goes to the model provider you chose (Anthropic, OpenRouter …) to make the "
+            "replies; their privacy policies apply.",
+            "The sign-in cookie is strictly necessary; there are no advertising or analytics cookies.",
+            "To get a copy of your data or have your account and all of it deleted, contact this server's "
+            "administrator and we'll do it promptly.",
+        ],
+        "back": "Back",
     },
 }
 
@@ -67,7 +88,7 @@ def form(kind: str, lang: str, *, error: str = "", name: str = "", next_: str = 
     if kind == "login" and signup:
         switch = f'<a href="/signup{q}&lang={lang}">{t["to_signup"]}</a>'
     elif kind == "signup":
-        switch = f'<a href="/login{q}&lang={lang}">{t["to_login"]}</a>'
+        switch = f'<a href="/login{q}&lang={lang}">{t["to_login"]}</a> · <a href="/privacy?lang={lang}">{t["privacy"]}</a>'
     body = (f'<h1>{t["title"]}</h1><p>{t["tagline"]}</p>{err}'
             f'<form method="post" action="/{kind}">'
             f'<input type="hidden" name="next" value="{escape(next_)}"><input type="hidden" name="lang" value="{lang}">'
@@ -88,3 +109,9 @@ def busy(lang: str) -> str:
 def error(lang: str) -> str:
     t = TEXT[lang]
     return _page(lang, f'<h1>{t["error_title"]}</h1><p>{t["error"]}</p><a class="btn" href="/">{t["retry"]}</a>')
+
+
+def privacy(lang: str) -> str:
+    t = TEXT[lang]
+    body = "".join(f"<p>{escape(x)}</p>" for x in t["privacy_body"])
+    return _page(lang, f'<h1>{t["privacy"]}</h1>{body}<a class="btn" href="/login?lang={lang}">{t["back"]}</a>')

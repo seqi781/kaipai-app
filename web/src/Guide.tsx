@@ -143,7 +143,7 @@ async function modelReady(): Promise<boolean> {
   try {
     const [prov, sys] = await Promise.all([fetch("/api/providers").then((r) => r.json()), fetch("/api/system").then((r) => r.json())]);
     const cur = (prov.providers ?? []).find((p: { id: string }) => p.id === prov.current?.provider);
-    return !!cur && (cur.type === "claude" ? !!sys.accounts?.claude?.logged_in : !!cur.ready);
+    return !!cur && (cur.type === "claude" ? !!sys.accounts?.claude?.logged_in || !!cur.key || !!cur.shared_key : !!cur.ready);
   } catch {
     return false;
   }
