@@ -41,7 +41,7 @@ from prompt_toolkit.layout.dimension import Dimension
 from prompt_toolkit.styles import Style
 
 from . import machine, media_index, plugins, projects, system, sessions
-from .naming import AutoNamer, name_from_output
+from .naming import AutoNamer, first_words, name_from_output
 from .core import create_agent
 from .display import format_call, format_result, short_tool
 
@@ -277,6 +277,7 @@ class Session:
         self.told: tuple[str, list[dict]] | None = None  # ended tasks taken for a turn of their own
 
     async def auto_name(self, request: str) -> None:
+        self.project = first_words(self.project, request) or self.project  # at once; the model's short name follows
         info, cost = await self.namer.run(self.project, request, "en")
         self.cost += cost
         if info and info["id"] == self.project["id"]:

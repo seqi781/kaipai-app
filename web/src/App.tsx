@@ -349,6 +349,7 @@ export default function App() {
           setProject(msg);
           history.replaceState(null, "", `?p=${encodeURIComponent(msg.id)}`);
           document.title = `${msg.name} · 开拍`;
+          window.dispatchEvent(new CustomEvent("lev:project", { detail: { id: msg.id, name: msg.name } })); // the sidebar follows
           if (switched) {
             setItems([{ kind: "notice", text: t("projectOpened", { name: msg.name }) }]);
             outputSeen.current = null;

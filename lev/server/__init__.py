@@ -83,7 +83,7 @@ import starlette.websockets
 
 from .. import (cut, guide, ideas, machine, media_index, memory, plugins, projects, schedules, system, sessions, tasks,
                 telemetry, tutorial, workflows, works)
-from ..naming import AutoNamer, name_from_output
+from ..naming import AutoNamer, first_words, name_from_output
 from . import update
 from ..core import create_agent, providers
 from ..display import format_call, format_result
@@ -235,6 +235,10 @@ class Connection:
             self.approvals.pop(aid, None)
 
     async def auto_name(self, text: str) -> None:
+        first = first_words(self.project, text)  # the user's own words at once; the model's short name follows
+        if first:
+            self.project = first
+            await self.send({"type": "project", **first})
         info, cost = await self.namer.run(self.project, text, self.lang)
         self.cost += cost
         if info and info["id"] == self.project["id"]:  # still in that project

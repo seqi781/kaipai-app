@@ -1,7 +1,8 @@
 """自动给项目起名、分类（命令行和网页共用）。
 
-1. 临时名字和分类：新项目用启动时间命名（如 20261207-153012）。用户发出第一句话时，同时用一次
-   便宜的模型调用（core.name_project）根据这句话和素材文件名起一个短名字、选一个分类。
+1. 临时名字和分类：新项目用启动时间命名（如 20261207-153012）。用户发出第一句话时，马上先用这句话
+   当名字（first_words，模型起名失败也不会留着时间名字），同时用一次便宜的模型调用（core.name_project）
+   根据这句话和素材文件名起一个短名字、选一个分类。
    看不出内容（比如只说了「你好」）就等下一句，每个连接最多试 MAX_TRIES 次。
 2. 最终名字：剪辑智能体按系统提示词给成片起名（output/<片名>.mp4）。每轮结束后调用
    name_from_output()，项目名改成最新成片的片名（去掉 v2 这类版本号）。
@@ -15,6 +16,17 @@ from . import projects
 from .core import name_project
 
 MAX_TRIES = 3
+
+
+def first_words(project: dict, request: str) -> dict | None:
+    """还是时间名字的项目，先拿用户第一句话（第一行）当临时名字；不用改就返回 None。"""
+    if not projects.is_unnamed(project) or project.get("provisional"):
+        return None
+    line = next((x.strip() for x in request.splitlines() if x.strip()), "")
+    try:
+        return projects.set_name(project["id"], line, provisional=True)
+    except (projects.ProjectError, OSError):
+        return None
 
 
 class AutoNamer:

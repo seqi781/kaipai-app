@@ -93,6 +93,19 @@ export default function Side({
       })
       .catch(() => setList((x) => x ?? []));
   }, []);
+  // the open project got a name (the first request, then a short one, then its finished video's): show it at once
+  useEffect(() => {
+    const named = (e: Event) => {
+      const { id, name } = (e as CustomEvent<{ id: string; name: string }>).detail;
+      setList((xs) => {
+        if (!xs) return xs;
+        cache = xs.map((p) => (p.id === id ? { ...p, name } : p));
+        return cache;
+      });
+    };
+    window.addEventListener("lev:project", named);
+    return () => window.removeEventListener("lev:project", named);
+  }, []);
   useLayoutEffect(() => {
     if (recent.current) recent.current.scrollTop = scrolled;
   }, [list === null]);

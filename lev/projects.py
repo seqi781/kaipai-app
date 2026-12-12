@@ -73,7 +73,7 @@ def _info(path: Path) -> dict:
             "created": meta.get("created", ""), "opened": meta.get("opened", ""),
             "media": _count(path / "media"), "output": _count(path / "output"),
             "category": meta.get("category"), "cover": _cover(path), "path": str(path),
-            "draft": bool(meta.get("draft")), "tutorial": meta.get("tutorial")}
+            "draft": bool(meta.get("draft")), "provisional": bool(meta.get("provisional")), "tutorial": meta.get("tutorial")}
 
 
 def _cover(path: Path) -> str | None:
@@ -177,12 +177,13 @@ def open_project(name: str) -> dict:
 
 
 def is_unnamed(project: dict) -> bool:
-    """还是新建时的时间名字（没被起过名）。"""
-    return project["name"] == project["id"] and bool(re.fullmatch(r"\d{8}-\d{6}(-\d+)?", project["id"]))
+    """还没正式起名：新建时的时间名字，或者临时拿第一句话当的名字（provisional）。"""
+    return bool(project.get("provisional")) or project["name"] == project["id"] and bool(re.fullmatch(r"\d{8}-\d{6}(-\d+)?", project["id"]))
 
 
-def set_name(project_id: str, name: str | None = None, category: str | None = None) -> dict:
-    """改项目的显示名和/或分类。文件夹名不变，所以地址、/resume 序号都不受影响。"""
+def set_name(project_id: str, name: str | None = None, category: str | None = None,
+             provisional: bool = False) -> dict:
+    """改项目的显示名和/或分类。provisional：临时名字，之后还会自动起名。文件夹名不变，所以地址、/resume 序号都不受影响。"""
     if name is not None:
         name = re.sub(r"\s+", " ", re.sub(r"[\x00-\x1f\"'`“”‘’「」《》]", "", name)).strip(" .。")[:40]
         if not name:
@@ -194,6 +195,9 @@ def set_name(project_id: str, name: str | None = None, category: str | None = No
         meta = {"id": project_id}
     if name:
         meta["name"] = name
+        meta.pop("provisional", None)
+        if provisional:
+            meta["provisional"] = True
     if category in CATEGORIES:
         meta["category"] = category
     meta_file.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
