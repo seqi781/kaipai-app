@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T09:30",
+    "date": "2026-12-12",
+    "zh": [
+      "侧边栏的项目不再乱跳：按创建时间排，新的在上，点开旧项目它也留在原位；每组上面标着日期（今天、昨天、12月8日）。",
+      "换页面不再整页刷新：点侧边栏、项目、成片卡，只换中间的内容，浏览器的后退、前进照常能用。"
+    ],
+    "en": [
+      "Projects in the sidebar stay put: newest made first, and opening an old one no longer moves it to the top; each group has its date above it (Today, Yesterday, Dec 8).",
+      "Changing pages no longer reloads the whole page: clicking the sidebar, a project or a video card only swaps the middle, and the browser's back and forward still work."
+    ]
+  },
+  {
     "id": "2026-12-12T09:10",
     "date": "2026-12-12",
     "zh": [

@@ -1,6 +1,7 @@
 // Two simple pages from the sidebar (Side.tsx):
 // "/?page=works": every finished video of every project (lev/works.py via /api/works), newest first; a card opens
 // its project. "/?page=ideas": the ideas (Ideas.tsx); "Make one like this" goes to the home page with the idea chosen.
+import { navigate } from "./nav";
 import { useEffect, useMemo, useState } from "react";
 import Shell from "./Shell";
 import { coverUrl, type Work } from "./Stage";
@@ -77,7 +78,7 @@ export function IdeasPage() {
     <Shell t={t} lang={lang} onLang={onLang} page="home">
       <main className="home pl-page">
         {ideas === null && <p className="dim">{t("loading")}</p>}
-        <IdeaCards ideas={ideas} t={t} lang={lang} onPick={(i) => (location.href = `/?idea=${encodeURIComponent(i.id)}`)} />
+        <IdeaCards ideas={ideas} t={t} lang={lang} onPick={(i) => navigate(`/?idea=${encodeURIComponent(i.id)}`)} />
       </main>
     </Shell>
   );

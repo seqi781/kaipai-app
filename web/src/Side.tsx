@@ -2,7 +2,8 @@
 // recent projects (each with how many finished videos it has), and at the bottom the settings menu (memory, setup
 // and models, changelog, theme, language) with the update notice above it. It folds to a rail of icons; inside a
 // project it starts folded so the cutting desk keeps its room (remembered per kind of page, localStorage).
-import { useEffect, useRef, useState } from "react";
+// The projects stay where they are: newest made first, under the day they were made (opening one doesn't move it).
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lang } from "./i18n";
 import type { Project, T } from "./common";
 import { Swatch, THEMES, type useTheme } from "./Theme";
@@ -26,6 +27,26 @@ const D = {
   memory: "M6 4h9l3 3v13H6zM9 9h6M9 13h6M9 17h3",
   log: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2",
 };
+
+// kept between pages (each page draws its own sidebar): the list shows at once and stays scrolled where it was
+let cache: Project[] | null = null;
+let scrolled = 0;
+
+const made = (p: Project) => p.created || p.id;
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+// the day a project was made: Today, Yesterday, or the date (with the year when it isn't this year)
+function dayLabel(created: string | undefined, t: T, lang: Lang): string {
+  const d = new Date(created ?? "");
+  if (isNaN(d.getTime())) return t("side_recent");
+  const now = new Date();
+  if (dayKey(d) === dayKey(now)) return t("side_today");
+  if (dayKey(d) === dayKey(new Date(now.getTime() - 86400000))) return t("side_yesterday");
+  return d.toLocaleDateString(lang === "zh" ? "zh-CN" : "en-US", {
+    month: lang === "zh" ? "long" : "short",
+    day: "numeric",
+    ...(d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
+  });
+}
 
 export default function Side({
   t,
@@ -52,7 +73,8 @@ export default function Side({
 }) {
   const key = `lev.side.${page}`;
   const [open, setOpen] = useState(() => (localStorage.getItem(key) ?? (page === "home" && innerWidth > 900 ? "open" : "closed")) === "open");
-  const [list, setList] = useState<Project[] | null>(null);
+  const [list, setList] = useState<Project[] | null>(cache);
+  const recent = useRef<HTMLDivElement>(null);
   const [searching, setSearching] = useState(false);
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
@@ -65,9 +87,15 @@ export default function Side({
   useEffect(() => {
     fetch("/api/projects")
       .then((r) => r.json())
-      .then((r) => setList(r.projects ?? []))
-      .catch(() => setList([]));
+      .then((r) => {
+        cache = [...((r.projects ?? []) as Project[])].sort((a, b) => (made(a) < made(b) ? 1 : made(a) > made(b) ? -1 : 0));
+        setList(cache);
+      })
+      .catch(() => setList((x) => x ?? []));
   }, []);
+  useLayoutEffect(() => {
+    if (recent.current) recent.current.scrollTop = scrolled;
+  }, [list === null]);
 
   const fold = (v: boolean) => {
     setOpen(v);
@@ -99,6 +127,12 @@ export default function Side({
   );
   const words = q.trim().toLowerCase();
   const shown = (list ?? []).filter((p) => !words || p.name.toLowerCase().includes(words)).slice(0, words ? 200 : 60);
+  const days: [string, Project[]][] = [];
+  for (const p of shown) {
+    const label = dayLabel(p.created, t, lang);
+    if (days.length && days[days.length - 1][0] === label) days[days.length - 1][1].push(p);
+    else days.push([label, [p]]);
+  }
   const act = (fn?: () => void) => () => {
     setMenu(false);
     fn?.();
@@ -138,7 +172,7 @@ export default function Side({
         {link("plugins", "/?page=plugins", t("plugins"), D.plugins)}
       </nav>
 
-      <div className="side-recent">
+      <div className="side-recent" ref={recent} onScroll={(e) => (scrolled = e.currentTarget.scrollTop)}>
         {searching && (
           <input
             ref={searchBox}
@@ -151,10 +185,13 @@ export default function Side({
             onKeyDown={(e) => e.key === "Escape" && (setSearching(false), setQ(""))}
           />
         )}
-        <h2 className="side-h">{t("side_recent")}</h2>
+        {days.length === 0 && <h2 className="side-h">{t("side_recent")}</h2>}
         {list !== null && shown.length === 0 && <p className="side-empty dim small">{words ? t("side_noMatch") : t("noProjectsYet")}</p>}
+        {days.map(([label, ps]) => (
+        <section key={label} aria-label={label}>
+        <h2 className="side-h">{label}</h2>
         <ul>
-          {shown.map((p) => (
+          {ps.map((p) => (
             <li key={p.id}>
               <a className="side-proj" href={`/?p=${encodeURIComponent(p.id)}`} aria-current={p.id === pid ? "page" : undefined} title={p.name}>
                 <span className="side-proj-name">{p.name}</span>
@@ -167,6 +204,8 @@ export default function Side({
             </li>
           ))}
         </ul>
+        </section>
+        ))}
       </div>
 
       <div className="side-foot" ref={foot}>

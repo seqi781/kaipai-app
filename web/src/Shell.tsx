@@ -1,6 +1,7 @@
 // Page frame shared by every page: the sidebar (Side.tsx: new, search, the pages, recent projects, settings menu),
 // inside a project also a slim bar with its name and buttons, the update notice (checks GitHub on every load)
 // and the changelog popup. Another part of the page can open Setup with window.dispatchEvent(new Event("lev:env")).
+import { navigate } from "./nav";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Lang } from "./i18n";
 import type { T } from "./common";
@@ -305,7 +306,7 @@ export default function Shell({
           onGuide={() => {
             setWelcome(false);
             startGuide();
-            if (page !== "home" || onPlugins || onWorkflows || onKnowledge) location.href = "/";
+            if (page !== "home" || onPlugins || onWorkflows || onKnowledge) navigate("/");
           }}
         />
       )}

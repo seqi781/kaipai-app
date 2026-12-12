@@ -2,6 +2,7 @@
 // (upload files; one run per file) and following them. Workflows are made and changed by talking to 开拍 in a
 // project (the workflow plugin asks the user first); the kernel is lev/workflows.py, this page only calls
 // /api/workflows.
+import { navigate } from "./nav";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Shell from "./Shell";
 import "./plugins.css";
@@ -101,7 +102,7 @@ async function editInChat(w: Workflow, t: T) {
     pid = (await call("/api/projects", "POST")).id as string;
   }
   sessionStorage.setItem(PENDING_KEY, JSON.stringify({ project: pid, text: t("wf_editAsk", { name: w.name }) }));
-  location.href = `/?p=${encodeURIComponent(pid)}`;
+  navigate(`/?p=${encodeURIComponent(pid)}`);
 }
 
 export default function Workflows() {

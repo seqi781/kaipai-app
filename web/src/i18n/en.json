@@ -618,5 +618,7 @@
   "g_pluginYes": "It needs the Workflows plugin, and this is the first time, so it asks. Click Yes; it won't ask about this plugin again.",
   "g_saving": "开拍 first asks how every later run should go; just answer it. When it's saved the guide moves on by itself. To skip saving for now, press Next.",
   "g_ideas": "Workflows are your own; ideas are shared by everyone. Click Ideas in the sidebar.",
-  "g_ideasOpen": "Try any idea once, in a conversation; if you like it, keep it and it becomes a workflow of your own. Then press Next."
+  "g_ideasOpen": "Try any idea once, in a conversation; if you like it, keep it and it becomes a workflow of your own. Then press Next.",
+  "side_today": "Today",
+  "side_yesterday": "Yesterday"
 }

@@ -6,6 +6,7 @@
 // is typed; analysing them starts on the server right away too. Start = wait for the rest of the uploads,
 // then open the workspace (/?p=<id>), which sends the typed request as the first message. A draft that never
 // starts is removed by the server after a day (projects.sweep_drafts).
+import { navigate } from "./nav";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import Shell from "./Shell";
 import type { Work } from "./Stage";
@@ -221,7 +222,7 @@ export default function Home() {
           body: JSON.stringify({ id: chosen.id }),
         }).catch(() => {});
       if (request) sessionStorage.setItem(PENDING_KEY, JSON.stringify({ project: pid, text: request }));
-      location.href = `/?p=${encodeURIComponent(pid)}`;
+      navigate(`/?p=${encodeURIComponent(pid)}`);
     } catch {
       setError(t("startFailed"));
       setBusy(false);
