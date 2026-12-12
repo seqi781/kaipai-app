@@ -597,5 +597,14 @@
   "id_keepFailed": "Couldn't keep it. Try again.",
   "id_shared": "Shared",
   "pl_askYes": "Yes",
-  "pl_askNo": "No thanks"
+  "pl_askNo": "No thanks",
+  "viewShelf": "Shelf",
+  "sh_back": "Back",
+  "sh_continue": "Keep working on this",
+  "sh_continueText": "Keep working on \"{title}\" ({file}): ",
+  "sh_openDesk": "Open the cutting desk",
+  "sh_copy": "Publishing copy",
+  "sh_copyBtn": "Copy",
+  "sh_copied": "Copied",
+  "sh_none": "No finished videos in this project yet. Every one it makes is kept here."
 }

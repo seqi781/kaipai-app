@@ -597,5 +597,14 @@
   "id_keepFailed": "没收下来，再试一次。",
   "id_shared": "别人分享的",
   "pl_askYes": "同意",
-  "pl_askNo": "不用"
+  "pl_askNo": "不用",
+  "viewShelf": "成片架",
+  "sh_back": "返回",
+  "sh_continue": "接着改这条",
+  "sh_continueText": "接着改《{title}》这条（{file}）：",
+  "sh_openDesk": "打开剪辑台",
+  "sh_copy": "发布文案",
+  "sh_copyBtn": "复制",
+  "sh_copied": "已复制",
+  "sh_none": "这个项目还没有成片。做出来的每一条都会收在这里。"
 }

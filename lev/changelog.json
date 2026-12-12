@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-12T08:40",
+    "date": "2026-12-12",
+    "zh": [
+      "项目里多了「成片架」：打开一个做过片子的项目，先看到它的全部成片（鼠标移上去会播放，按分组排）和素材缩略图，对话在右边。",
+      "点一条成片看详情：大播放器、画幅、时长、发布文案（可以一键复制）、下载；「接着改这条」会把这条片子的名字填进对话框，「打开剪辑台」回到时间线。素材也能点开看。",
+      "剪辑台和画布还在，右上角随时切换；从首页带着新要求进来时，还是直接进剪辑台看它剪。"
+    ],
+    "en": [
+      "Projects have a Shelf: open a project that has made videos and you first see all of them (they play under the pointer, in their groups) and the footage as thumbnails, with the chat on the right.",
+      "Click a video for its details: a big player, aspect, length, the publishing copy (one click to copy) and download; \"Keep working on this\" puts the video's name in the chat box, \"Open the cutting desk\" goes to the timeline. Footage opens too.",
+      "The cutting desk and the canvas are still there, one click away at the top right; arriving from the home page with a new request still opens the cutting desk so you can watch it cut."
+    ]
+  },
+  {
     "id": "2026-12-12T08:10",
     "date": "2026-12-12",
     "zh": [

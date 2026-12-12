@@ -6,6 +6,8 @@ import Markdown from "./Markdown";
 import Canvas, { type LiveTurn, type SavedItem, type SavedTurn, type Session } from "./Canvas";
 import "./canvas.css";
 import ModelPanel from "./ModelPanel";
+import Shelf, { type ShelfOpen } from "./Shelf";
+import { useWorks } from "./Works";
 import ModelMenu from "./ModelMenu";
 import { Monitor, Timeline, useDesk } from "./Desk";
 import { shortTool as toolName, useCrew } from "./Crew";
@@ -238,9 +240,22 @@ export default function App() {
     },
   });
   // the canvas (Canvas.tsx): the other view of the workspace; saved turns + the one running now
-  const [view, setView] = useState<"desk" | "canvas">(() =>
-    localStorage.getItem("lev.view") === "canvas" ? "canvas" : "desk",
-  );
+  // Opening a project lands on the shelf (Shelf.tsx: its finished videos and footage) when it has finished videos
+  // and no request is waiting to be sent; otherwise on the view used last (desk or canvas).
+  const lastView = (): "desk" | "canvas" => (localStorage.getItem("lev.view") === "canvas" ? "canvas" : "desk");
+  const [view, setView] = useState<"shelf" | "desk" | "canvas">(() => {
+    try {
+      if (JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null")?.project === pid) return lastView();
+    } catch {
+      /* not JSON */
+    }
+    return "shelf";
+  });
+  const chose = useRef(false); // the user picked a view on this visit
+  const [shelfOpen, setShelfOpen] = useState<ShelfOpen>(() => {
+    const w = new URLSearchParams(location.search).get("work");
+    return w ? { kind: "work", id: w } : null;
+  });
   const [sessions, setSessions] = useState<Session[] | null>(null);
   const [liveOpen, setLiveOpen] = useState(false); // a request went out and its turn isn't in sessions yet
   const liveBase = useRef(0); // newest version number when the running turn began (newer ones are its)
@@ -860,9 +875,16 @@ export default function App() {
         }
       : null;
 
-  const switchView = (next: "desk" | "canvas") => {
+  const outputKey = output.map((f) => `${f.name}@${f.mtime ?? 0}`).join("|");
+  const finished = useWorks(pid, outputKey);
+  useEffect(() => {
+    // nothing finished yet: the shelf has nothing to show, so the view used last
+    if (finished.loaded && !finished.works.length && view === "shelf" && !chose.current) setView(lastView());
+  }, [finished.loaded, finished.works.length]);
+  const switchView = (next: "shelf" | "desk" | "canvas") => {
+    chose.current = true;
     setView(next);
-    localStorage.setItem("lev.view", next);
+    if (next !== "shelf") localStorage.setItem("lev.view", next);
     requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
   };
 
@@ -881,6 +903,9 @@ export default function App() {
       actions={
         <>
           <div className="view-switch" role="group" aria-label={t("viewLabel")}>
+            <button className={view === "shelf" ? "on" : ""} aria-pressed={view === "shelf"} onClick={() => switchView("shelf")}>
+              {t("viewShelf")}
+            </button>
             <button className={view === "desk" ? "on" : ""} aria-pressed={view === "desk"} data-guide="view-desk" onClick={() => switchView("desk")}>
               {t("viewDesk")}
             </button>
@@ -911,7 +936,7 @@ export default function App() {
         </>
       }
     >
-      <div className={view === "canvas" ? "work is-canvas" : "work"} {...dropHandlers}>
+      <div className={view === "canvas" ? "work is-canvas" : view === "shelf" ? "work is-shelf" : "work"} {...dropHandlers}>
         {dragging && (
           <div className="drop-overlay">
             <div>{t("dropHere")}</div>
@@ -992,6 +1017,31 @@ export default function App() {
           />
         ) : (
           <>
+          {view === "shelf" ? (
+            <Shelf
+              t={t}
+              project={pid}
+              works={finished.works}
+              loaded={finished.loaded}
+              media={media}
+              open={shelfOpen}
+              onOpen={setShelfOpen}
+              onContinue={(w) => {
+                setInput(t("sh_continueText", { title: w.title, file: w.file }));
+                requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+              }}
+              onDesk={(w) => {
+                switchView("desk");
+                if (w?.version) desk.pick(w.version);
+              }}
+              upload={
+                <button className="btn btn-line btn-small" onClick={() => fileInputRef.current?.click()} disabled={!pid}>
+                  ＋ {t("upload")}
+                </button>
+              }
+            />
+          ) : (
+          <>
           <Monitor
             desk={desk}
             t={t}
@@ -1002,9 +1052,11 @@ export default function App() {
             crew={crew}
             working={working}
             lang={lang}
-            outputKey={output.map((f) => `${f.name}@${f.mtime ?? 0}`).join("|")}
+            outputKey={outputKey}
           />
           <Timeline desk={desk} t={t} project={pid} media={media} crew={crew} />
+          </>
+          )}
 
           <main className="chat" data-guide="chat">
             {replay && (

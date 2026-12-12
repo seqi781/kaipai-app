@@ -23,6 +23,7 @@ export type Work = {
   group?: string | null;
   idea?: string | null;
   copy?: string | null; // its publishing copy (.md)
+  version?: string | null; // the cut version it was exported from (v5)
   created?: string;
 };
 

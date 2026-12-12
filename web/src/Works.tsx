@@ -13,19 +13,20 @@ type Idea = { id: string; i18n: Record<string, { name: string }>; missing: strin
 /** The project's finished videos; asks again when `key` changes (the output folder changed). */
 export function useWorks(project: string, key: string) {
   const [works, setWorks] = useState<ProjectWork[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!project) return;
     let off = false;
     fetch(`/api/works?project=${encodeURIComponent(project)}`)
       .then((r) => (r.ok ? r.json() : { works: [] }))
-      .then((r) => !off && setWorks(r.works ?? []))
-      .catch(() => {});
+      .then((r) => !off && (setWorks(r.works ?? []), setLoaded(true)))
+      .catch(() => !off && setLoaded(true));
     return () => {
       off = true;
     };
   }, [project, key, n]);
-  return { works, reload: () => setN((x) => x + 1) };
+  return { works, loaded, reload: () => setN((x) => x + 1) };
 }
 
 const ratio = (aspect?: string | null) => {
