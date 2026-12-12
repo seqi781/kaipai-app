@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T16:23",
+    "date": "2026-12-12",
+    "zh": [
+      "改带字幕的片子更快了：改一句字幕只重做那几秒，改一段只重做那一段，不用整条重来。",
+      "有转场的片子里，直接切的地方切得更准，不会多留上一个画面一帧。"
+    ],
+    "en": [
+      "Revising videos with captions is faster: changing one line only redoes those few seconds, changing one segment only that segment, not the whole video.",
+      "In videos with transitions, straight cuts are now exact: the previous shot no longer stays one frame too long."
+    ]
+  },
+  {
     "id": "2026-12-12T16:08",
     "date": "2026-12-12",
     "zh": [

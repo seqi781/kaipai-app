@@ -52,13 +52,15 @@
 "caption_pos": "bottom" | "lower" | "middle"（默认 bottom；lower 高一些，躲开短视频平台压在底部的标题和按钮）。
 只有改了默认值才存成 @5。
 
-出片：每段先剪成统一的尺寸、30 帧、48k 立体声（中间文件放 .lev/tmp/，用完删），全是直接切就用 concat 接，
-有转场就用 xfade；有叠加层或字幕，就再过一遍把它们一次烧上去；最后混声音（原声、旁白音效、配乐，
+出片：每段先剪成统一的尺寸、30 帧、48k 立体声（中间文件放 .lev/tmp/，用完删）；有转场、叠加层、字幕的段，
+再过一遍把它们一次做上去（_piece：长段按约 5 秒一块切开，每块只看得到这几秒里的字幕）；画面用 concat 直接接起来，
+不重新编码；最后混声音（原声、旁白音效、配乐，
 配乐可以给人声让路），用 loudnorm 统一响度。照片只解码一次再 loop；有运镜的照片按两倍大做 zoompan，
 免得抖；模糊背景先缩小再糊。文字用 ASS 字幕（libass）。ffmpeg 都走 machine.run()（低优先级）。
-剪好的段、接好的画面、烧好字幕的画面都留一份（lev/render_cache.py）：下一版只重做改了的那几步。
+剪好的段、做好的每一块都留一份（lev/render_cache.py）：改一句字幕只重做那一块，改一段只重做那一段。
 """
 
+import functools
 import json
 import math
 import os
@@ -103,6 +105,7 @@ _LOOK = {
 }
 FPS = 30
 SAMPLES_PER_FRAME = 48000 // FPS
+BLOCK = 5 * FPS  # 有字幕、叠加层的段按这么多帧一块地做（改一句只重做一块）
 MAX_SEGS = 200
 MAX_SEC = 600.0
 MIN_DUR, MAX_DUR = 0.2, 60.0
@@ -1102,10 +1105,11 @@ def _lerp(points: list[tuple[float, float]]) -> str:
 
 
 def _render_seg(tmp: Path, i: int, s: dict, src: Path, info: dict, frames: int, tail: int, last: bool,
-                keep: float, W: int, H: int, enc: list[str], look: str, lut: Path | None, used: list[str]) -> tuple[Path, str]:
+                keep: float, W: int, H: int, enc: list[str], look: str, lut: Path | None, colors: tuple[str, str],
+                used: list[str]) -> tuple[Path, str]:
     """剪一段：统一成 W×H、30 帧、48k 立体声（后面才能接起来）。frames = 这一段在片子里的帧数，
     tail = 给转场多剪的尾巴帧数。中间文件用 mkv + PCM 声音，接的时候不会有声音缝隙。
-    look = 调色预设名；lut = 查色表文件（look 是 media/….cube 时）。返回 (文件, 哈希)；以前剪过一样的就直接用。"""
+    look = 调色预设名；lut = 查色表文件（look 是 media/….cube 时）。colors = 统一颜色标记的滤镜（开头, 结尾），见 _colors。返回 (文件, 哈希)；以前剪过一样的就直接用。"""
     img = info.get("kind") == "image"
     n = frames + tail + (1 if tail else 0)  # 尾巴多一帧，xfade 不会因为差一帧把画面丢掉
     length = n / FPS
@@ -1149,8 +1153,8 @@ def _render_seg(tmp: Path, i: int, s: dict, src: Path, info: dict, frames: int, 
     if last and s.get("trans") in ("fade", "black", "white"):  # 片尾渐黑 / 渐白
         d = min(float(s.get("trans_dur") or 0.5), main)
         post.append(f"fade=t=out:st={main - d:.3f}:d={d:.3f}" + (":color=white" if s["trans"] == "white" else ""))
-    post.append("format=yuv420p")
-    graph = [f"[0:v]{pre},{fitg},{','.join(post)}[v]"]
+    post.append("format=yuv420p" + colors[1])
+    graph = [f"[0:v]{colors[0]}{pre},{fitg},{','.join(post)}[v]"]
 
     args = ["ffmpeg", "-v", "error", "-y", "-nostdin"]
     if img:
@@ -1174,33 +1178,54 @@ def _render_seg(tmp: Path, i: int, s: dict, src: Path, info: dict, frames: int, 
     return out, _made(out, parts, lambda: _ff(args, tmp), used)
 
 
-def _join(tmp: Path, files: list[Path], segs: list[dict], frames: list[int], tails: list[int], plain: bool,
-          enc: list[str], keys: list[str], used: list[str]) -> tuple[Path, str]:
-    """接起来：全是直接切就用 concat（不重新编码）；有转场就用 xfade 一段段叠上去。
-    keys：各段的哈希。返回 (文件, 哈希)。"""
+@functools.lru_cache(maxsize=512)
+def _color_of(path: str, size: int, mtime: int) -> tuple[str, ...]:
+    """一个素材的颜色标记：(range, primaries, transfer, space)，没写的是 unknown。"""
+    try:
+        r = machine.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                         "stream=color_range,color_primaries,color_transfer,color_space", "-of", "json", path],
+                        capture_output=True, text=True, timeout=60, encoding="utf-8", errors="replace")
+        st = (json.loads(r.stdout or "{}").get("streams") or [{}])[0]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        st = {}
+    return tuple(str(st.get(k) or "unknown") for k in ("color_range", "color_primaries", "color_transfer", "color_space"))
+
+
+def _colors(items: list[tuple]) -> list[tuple[str, str]]:
+    """每段给 _render_seg 的 colors。画面是直接接起来的，各段的编码头要一样，不然有的播放器会花屏、变色：几个素材的
+    颜色标记不一样时，都标成第一个有标记的视频的（以前一次烧字幕时，整条也是跟着第一段的）。一样就什么都不加。"""
+    found = [_color_of(*render_cache.stamp(src)) for _, src, _, _, _ in items]
+    if len(set(found)) == 1:
+        return [("", "")] * len(items)
+    named = [c for c, it in zip(found, items) if it[2].get("kind") != "image" and c[1:] != ("unknown",) * 3]
+    _, prim, trc, space = named[0] if named else ("", *["unknown"] * 3)
+    tail = f",setparams=range=tv:color_primaries={prim}:color_trc={trc}:colorspace={space}"
+    return [("scale=in_range=pc:out_range=tv," if c[0] == "pc" and it[2].get("kind") != "image" else "", tail)
+            for c, it in zip(found, items)]
+
+
+def _concat(tmp: Path, parts: list[tuple[Path, int]]) -> Path:
+    """画面接起来：(文件, 帧数) 一个接一个，不重新编码。写明每个多长，毫秒的零头不会越攒越多。"""
     out = tmp / "joined.mkv"
-    if plain:
-        (tmp / "list.txt").write_text("".join(f"file '{f.name}'\n" for f in files), encoding="utf-8")
-        _ff(["ffmpeg", "-v", "error", "-y", "-nostdin", "-f", "concat", "-safe", "0", "-i", "list.txt",
-             "-c", "copy", out.name], tmp)
-        return out, render_cache.key("concat", keys)  # 很快，不用留
-    g = []
-    for i in range(len(files)):
-        g.append(f"[{i}:v]settb=AVTB,setpts=PTS-STARTPTS[v{i}]")
-        g.append(f"[{i}:a]atrim=end_sample={frames[i] * SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS[a{i}]")
-    prev, off = "v0", 0
-    for i in range(1, len(files)):
-        off += frames[i - 1]
-        trans = segs[i - 1].get("trans") or "cut"
-        # 转场从剪点开始（offset 稍微提前一点点，免得小数进位晚一帧）
-        g.append(f"[{prev}][v{i}]xfade=transition={_XFADE.get(trans, 'fade')}:duration={tails[i - 1] / FPS:.4f}"
-                 f":offset={max(0.0, off / FPS - 0.0005):.4f}[x{i}]")
-        prev = f"x{i}"
-    g.append("".join(f"[a{i}]" for i in range(len(files))) + f"concat=n={len(files)}:v=0:a=1[a]")
-    inputs = [x for f in files for x in ("-i", f.name)]
-    args = ["ffmpeg", "-v", "error", "-y", "-nostdin", *inputs, "-filter_complex", ";".join(g), "-map", f"[{prev}]",
-            "-map", "[a]", "-r", str(FPS), *enc, "-c:a", "pcm_s16le", "-frames:v", str(sum(frames)), out.name]
-    return out, _made(out, ["join", args, keys], lambda: _ff(args, tmp), used)
+    (tmp / "list.txt").write_text("".join(f"file '{f.name}'\nduration {n / FPS:.6f}\n" for f, n in parts), encoding="utf-8")
+    _ff(["ffmpeg", "-v", "error", "-y", "-nostdin", "-f", "concat", "-safe", "0", "-i", "list.txt",
+         "-map", "0:v:0", "-c", "copy", out.name], tmp)
+    return out
+
+
+def _seg_sound(tmp: Path, files: list[Path], frames: list[int], sound: bool) -> Path:
+    """各段自己的声音接成一条（转场多剪的尾巴不要）；哪段都没有声音就是一条静音。"""
+    out = tmp / "segs.wav"
+    args = ["ffmpeg", "-v", "error", "-y", "-nostdin"]
+    if sound:
+        args += [x for f in files for x in ("-i", f.name)]
+        g = [f"[{i}:a]atrim=end_sample={n * SAMPLES_PER_FRAME},asetpts=PTS-STARTPTS[a{i}]" for i, n in enumerate(frames)]
+        g.append("".join(f"[a{i}]" for i in range(len(files))) + f"concat=n={len(files)}:v=0:a=1[a]")
+        args += ["-filter_complex", ";".join(g), "-map", "[a]"]
+    else:
+        args += ["-f", "lavfi", "-t", f"{sum(frames) / FPS:.4f}", "-i", "anullsrc=r=48000:cl=stereo"]
+    _ff([*args, "-c:a", "pcm_s16le", out.name], tmp)
+    return out
 
 
 _CJK = "⺀-鿿가-힯"
@@ -1463,47 +1488,163 @@ def _overlay_ass(cut: dict, W: int, H: int) -> str | None:
             "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n" + "".join(events))
 
 
-def _overlay(tmp: Path, picture: Path, cut: dict, layers: list[tuple[dict, Path]], W: int, H: int,
-             nframes: int, enc: list[str], key: str, used: list[str]) -> Path:
-    """叠加层和字幕一次烧上去：图片、视频按时间叠在画面上（后面的在上面），文字和字幕写进一份 ASS。
-    什么都没有就原样返回（第 1 版的剪辑单不多花这一遍）。key：picture 的哈希。"""
+def _blocks(n: int, first: int = 0) -> list[tuple[int, int]]:
+    """一段 n 帧切成几块：[(从第几帧, 到第几帧), …]，每块约 BLOCK 帧，第一块至少 first 帧（转场要在一块里）。"""
+    marks = [0]
+    while n - (nxt := marks[-1] + max(BLOCK, first if len(marks) == 1 else 0)) >= BLOCK // 2:
+        marks.append(nxt)
+    return list(zip(marks, [*marks[1:], n]))
+
+
+def _lines_in(cut: dict, a: float, b: float) -> tuple[dict, float]:
+    """成片上 a 到 b 秒看得见的文字叠加层和字幕：(只剩它们的剪辑单, 从哪一秒画起)。
+    几句同时出现时，后来的会让开先来的（libass 记着谁先到）。所以 a 那一刻已经有几句叠着的，连同它们前面首尾相叠的
+    一起带上，从最早的一句画起，位置才和整条一起画时一样；其他时候从 a 画起。"""
+    groups: dict = {}
+    for kind in ("overlays", "captions"):
+        for k, x in enumerate(cut.get(kind) or []):
+            if not isinstance(x, dict) or not x.get("text") or (kind == "overlays" and x.get("kind") != "text"):
+                continue
+            t0 = _num(x.get("start"), 0.0)
+            t1 = t0 + _num(x.get("dur"), 1) if kind == "overlays" else _num(x.get("end"), 0)
+            if kind == "captions":
+                where = "captions"
+            elif "x" in x or "y" in x:
+                where = k  # 位置写死的不躲别人
+            else:
+                where = _grid(x.get("pos") or "top-right")[1]
+            groups.setdefault(where, []).append((t0, t1, kind, k))
+    keep, warm = {"overlays": set(), "captions": set()}, a
+    for rows in groups.values():
+        mine = [x for x in rows if x[0] < b - 1e-3 and x[1] > a + 1e-3]
+        before = [x for x in mine if x[0] < a]
+        if before:
+            t = min(x[0] for x in before)
+            while more := [x for x in rows if x not in mine and x[0] < a and x[1] > t + 1e-3]:
+                mine += more
+                t = min(t, *(x[0] for x in more))
+            if len([x for x in mine if x[0] < a]) > 1:
+                warm = min(warm, t)
+        for _, _, kind, k in mine:
+            keep[kind].add(k)
+    return {**cut, **{kind: [x for k, x in enumerate(cut.get(kind) or []) if k in keep[kind]] for kind in keep}}, warm
+
+
+def _earlier(x: dict, base: float) -> dict:
+    """一个叠加层或一句字幕，时间整个往前挪 base 秒。"""
+    out = {**x, "start": _num(x.get("start"), 0.0) - base}
+    if "end" in x:
+        out["end"] = _num(x.get("end"), 0.0) - base
+    if isinstance(x.get("words"), list):
+        out["words"] = [[_num(w[0], 0.0) - base, _num(w[1], 0.0) - base, *w[2:]]
+                        if isinstance(w, list) and len(w) >= 3 else w for w in x["words"]]
+    return out
+
+
+def _piece(tmp: Path, name: str, seg: tuple[Path, str], f0: int, f1: int, at: int, prev: tuple | None, cut: dict,
+           layers: list[tuple[dict, Path]], W: int, H: int, enc: list[str], used: list[str]) -> Path:
+    """做好一块画面：这一段（剪好的文件, 哈希）的第 f0 到 f1 帧，在成片上从第 at 帧开始。
+    prev：和上一段之间的转场，(上一段的文件, 哈希, 它的帧数, 转场帧数, 转场)，叠在这一块的开头上。
+    叠加层和字幕只放这几秒里看得见的：图片、视频按时间叠在画面上（后面的在上面），文字和字幕写进一份 ASS。
+    时间从 base（这些东西里最早开始的）算起，不写成片上的时间：前面加了段、整体后移，这一块照样能用以前做好的。"""
+    n, a, b = f1 - f0, at / FPS, (at + f1 - f0) / FPS
+    layers = [(o, src) for o, src in layers
+              if (t := _num(o.get("start"), 0.0)) < b - 1e-3 and t + _num(o.get("dur"), 1.0) > a + 1e-3]
+    cut, warm = _lines_in(cut, a, b)
+    lines = [*cut["overlays"], *cut["captions"]]
+    base = min([a, *(_num(x.get("start"), 0.0) for x in [*lines, *(o for o, _ in layers)])])
+    cut = {**cut, "overlays": [_earlier(x, base) for x in cut["overlays"]],
+           "captions": [_earlier(x, base) for x in cut["captions"]]}
     ass = _overlay_ass(cut, W, H)
-    if not layers and not ass:
-        return picture
-    args = ["ffmpeg", "-v", "error", "-y", "-nostdin", "-i", picture.name]
-    g, prev = [], "0:v"
+
+    def clock(first: float, skip: int = 0) -> str:
+        """每帧的时间 = first 秒起一帧一帧数；多半毫秒，整帧开始的东西不会因为小数晚一帧。"""
+        return f"setpts=round(((N-{skip})/{FPS}+{first:.4f}+0.0005)*90000)"
+
+    # 文件名先用记号代替，哈希里不带序号
+    SEG, PREV, ASS = "\0seg\0", "\0prev\0", "\0ass\0"
+    # 从半帧前开始找：中间文件的时间只精确到毫秒，这样一定落在第 f0 帧上
+    args = ["ffmpeg", "-v", "error", "-y", "-nostdin", *(["-ss", f"{(f0 - 0.5) / FPS:.4f}"] if f0 else []), "-i", SEG]
+    g, cur, k = [f"[0:v]trim=end_frame={n},settb=1/90000,setpts=N*{90000 // FPS}[s]"], "s", 1
+    if prev:
+        _, _, pf, tail, trans = prev
+        args += ["-ss", f"{(pf - 0.5) / FPS:.4f}", "-i", PREV]
+        g.append(f"[1:v]trim=end_frame={tail + 1},settb=1/90000,setpts=N*{90000 // FPS}[q]")
+        g.append(f"[q][s]xfade=transition={_XFADE.get(trans, 'fade')}:duration={tail / FPS:.4f}:offset=0[x]")
+        cur, k = "x", 2
+    g.append(f"[{cur}]{clock(a - base)}[m]")
+    cur = "m"
     margin = round(min(W, H) * 0.04)
-    for k, (o, src) in enumerate(layers, 1):
-        start, dur = _num(o.get("start"), 0.0), _num(o.get("dur"), 1.0)
-        n = max(1, round(dur * FPS))
+    for k, (o, src) in enumerate(layers, k):
+        start, dur = _num(o.get("start"), 0.0) - base, _num(o.get("dur"), 1.0)
+        frames = max(1, round(dur * FPS))
         ow = _even(W * _num(o.get("w"), 0.3))
         if o.get("kind") == "image":  # 只解码一次，缩好以后 loop
             args += ["-i", str(src)]
-            chain = f"[{k}:v]scale={ow}:-2,format=rgba,loop=loop={n - 1}:size=1:start=0,setpts=N/{FPS}/TB"
-        else:  # 视频不够长：停在最后一帧
+            chain = f"[{k}:v]scale={ow}:-2,format=rgba,loop=loop={frames - 1}:size=1:start=0,setpts=N/{FPS}/TB"
+        else:  # 视频不够长：停在最后一帧；这一块之后的不用解码
             args += [*(["-c:v", "libvpx-vp9"] if o.get("_vp9") else []),
-                     "-ss", f"{_num(o.get('in'), 0.0):.3f}", "-t", f"{dur + 0.5:.3f}", "-i", str(src)]
+                     "-ss", f"{_num(o.get('in'), 0.0):.3f}", "-t", f"{min(dur, b - base - start) + 0.5:.3f}", "-i", str(src)]
             chain = (f"[{k}:v]setpts=PTS-STARTPTS,fps={FPS},scale={ow}:-2,format=rgba,"
-                     f"tpad=stop_mode=clone:stop_duration={dur + 1:.3f},trim=end_frame={n},setpts=N/{FPS}/TB")
+                     f"tpad=stop_mode=clone:stop_duration={dur + 1:.3f},trim=end_frame={frames},setpts=N/{FPS}/TB")
         if (f := _num(o.get("fade"), 0.0)) > 0:
             chain += f",fade=t=in:st=0:d={f:.3f}:alpha=1,fade=t=out:st={max(0.0, dur - f):.3f}:d={f:.3f}:alpha=1"
         if (op := _num(o.get("opacity"), 1.0)) < 1:
             chain += f",colorchannelmixer=aa={op:.3f}"
         g.append(chain + f",setpts=PTS+{start:.4f}/TB[o{k}]")
         x, y = _xy(o, margin)
-        g.append(f"[{prev}][o{k}]overlay=x='{x}':y='{y}':eof_action=pass"
+        g.append(f"[{cur}][o{k}]overlay=x='{x}':y='{y}':eof_action=pass"
                  f":enable='between(t,{start:.4f},{start + dur:.4f})'[b{k}]")
-        prev = f"b{k}"
+        cur = f"b{k}"
     if ass:
-        (tmp / "overlay.ass").write_text(ass, encoding="utf-8")
-        g.append(f"[{prev}]subtitles=overlay.ass[t]")
-        prev = "t"
-    g.append(f"[{prev}]format=yuv420p[vout]")
-    out = tmp / "overlaid.mkv"
-    args += ["-filter_complex", ";".join(g), "-map", "[vout]", "-an", "-frames:v", str(nframes),
-             "-r", str(FPS), *enc, out.name]
-    _made(out, ["overlay", args, key, ass, [render_cache.stamp(src) for _, src in layers]], lambda: _ff(args, tmp), used)
+        early = int((a - warm) * FPS + 1e-6)  # 前面垫几帧空的，只为让字幕从 warm 画起，画完扔掉
+        g.append(f"[{cur}]" + (f"tpad=start={early},{clock(a - base, early)}," if early else "") + f"subtitles={ASS}"
+                 + (f",trim=start_frame={early}" if early else "") + "[t]")
+        cur = "t"
+    g.append(f"[{cur}]format=yuv420p,setpts=N*{90000 // FPS}[vout]")
+    args += ["-filter_complex", ";".join(g), "-map", "[vout]", "-an", "-frames:v", str(n), "-r", str(FPS), *enc]
+    out = tmp / f"{name}.mkv"
+
+    def run() -> None:
+        names = {SEG: seg[0].name, PREV: prev[0].name if prev else "", ASS: f"{name}.ass"}
+        if ass:
+            (tmp / names[ASS]).write_text(ass, encoding="utf-8")
+        real = []
+        for x in args:
+            for mark, file in names.items():
+                x = x.replace(mark, file)
+            real.append(x)
+        _ff([*real, out.name], tmp)
+
+    _made(out, ["piece", args, seg[1], prev and prev[1], ass, [render_cache.stamp(src) for _, src in layers]], run, used)
     return out
+
+
+def _pieces(tmp: Path, segs: list[dict], done: list[tuple[Path, str]], frames: list[int], tails: list[int], cut: dict,
+            layers: list[tuple[dict, Path]], W: int, H: int, enc: list[str], used: list[str], pool) -> list[tuple[Path, int]]:
+    """成片的画面一块块做好，按顺序：[(文件, 帧数), …]。没有转场、叠加层、字幕的段，剪好的就是，不再编码一遍。"""
+    out, at = [], 0
+    for i, n in enumerate(frames):
+        a, b = at / FPS, (at + n) / FPS
+        seen = any(_num(o.get("start"), 0.0) < b - 1e-3 and _num(o.get("start"), 0.0) + _num(o.get("dur"), 1.0) > a + 1e-3
+                   for o, _ in layers)
+        lines, _ = _lines_in(cut, a, b)
+        tail = tails[i - 1] if i else 0
+        if not (tail or tails[i] or seen or lines["overlays"] or lines["captions"]):
+            out.append((done[i][0], n))
+        else:
+            prev = (*done[i - 1], frames[i - 1], tail, segs[i - 1].get("trans")) if tail else None
+            for f0, f1 in _blocks(n, tail):
+                out.append((pool.submit(_piece, tmp, f"p{i}-{f0}", done[i], f0, f1, at + f0, None if f0 else prev, cut,
+                                        layers, W, H, enc, used), f1 - f0))
+        at += n
+    try:
+        return [(f if isinstance(f, Path) else f.result(), n) for f, n in out]
+    except BaseException:
+        for f, _ in out:
+            if not isinstance(f, Path):
+                f.cancel()
+        raise
 
 
 def _video_frames(path: Path) -> int | None:
@@ -1534,14 +1675,14 @@ def _loudness(tmp: Path, name: str) -> dict | None:
     return d
 
 
-def _mix(tmp: Path, joined: Path, cut: dict, music: Path | None, total: float, sound: bool,
-         sounds: list[tuple[dict, Path]] | None = None, picture: Path | None = None) -> Path:
+def _mix(tmp: Path, voice: Path, cut: dict, music: Path | None, total: float, sound: bool,
+         sounds: list[tuple[dict, Path]], picture: Path) -> Path:
     """原声 × keep_audio + 旁白音效（sounds：按时间放好）+ 配乐（循环、淡入淡出；duck 时有别的声音就压低），
     再按量出来的响度统一到 -14 LUFS（两遍，线性，不会忽大忽小）；片尾渐黑 / 渐白时声音一起收。
-    sound：有没有哪段用了素材自己的声音。picture：画面用哪个文件（有叠加层时是叠好的那个），默认 joined。"""
+    voice：各段自己的声音（_seg_sound）；sound：有没有哪段用了素材自己的声音。picture：接好的画面。"""
     keep = _num(cut.get("keep_audio"), 1.0)
     m = cut.get("music") or {}
-    args = ["ffmpeg", "-v", "error", "-y", "-nostdin", "-i", joined.name]
+    args = ["ffmpeg", "-v", "error", "-y", "-nostdin", "-i", voice.name]
     g, others = [], []
     if keep > 0 and sound:
         g.append(f"[0:a]volume={keep:.3f}[o]")
@@ -1595,7 +1736,7 @@ def _mix(tmp: Path, joined: Path, cut: dict, music: Path | None, total: float, s
         d = min(_num(end.get("trans_dur"), 0.5), total)
         af.append(f"afade=t=out:st={total - d:.3f}:d={d:.3f}")
     out = tmp / "out.mp4"
-    _ff(["ffmpeg", "-v", "error", "-y", "-nostdin", "-i", (picture or joined).name, "-i", "mix.wav", "-map", "0:v",
+    _ff(["ffmpeg", "-v", "error", "-y", "-nostdin", "-i", picture.name, "-i", "mix.wav", "-map", "0:v",
          "-map", "1:a",
          "-c:v", "copy", "-af", ",".join(af), "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
          "-t", f"{total:.4f}", "-movflags", "+faststart", out.name], tmp)
@@ -1671,10 +1812,8 @@ def render(workdir, version: str | None = None, quality: str = "preview") -> dic
             sounds.append((x, media(x, str(x.get("id")))[1]))
     last = len(segs) - 1
     frames = [max(1, round(_num(s.get("dur"), 3) * FPS)) for s in segs]
-    plain = all((s.get("trans") or "cut") == "cut" for s in segs[:-1])
-    tails = [0 if plain or i == last else
-             max(1, round(_num(s.get("trans_dur"), 0.5) * FPS)) if (s.get("trans") or "cut") != "cut" else 1
-             for i, s in enumerate(segs)]
+    tails = [0 if i == last or (s.get("trans") or "cut") == "cut" else
+             min(max(1, round(_num(s.get("trans_dur"), 0.5) * FPS)), frames[i + 1]) for i, s in enumerate(segs)]
     total = sum(frames) / FPS
     keep = _num(cut.get("keep_audio"), 1.0)
     enc = _encoder(final)
@@ -1682,11 +1821,14 @@ def render(workdir, version: str | None = None, quality: str = "preview") -> dic
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=f"{'final' if final else 'preview'}-{cut['id']}-", dir=tmp_root))
     try:
+        if cut.get("captions") == "auto":  # 按转写现算，重新剪过也对得上
+            cut = {**cut, "captions": auto_captions(workdir, cut)}
+        colors = _colors(items)
         used: list[str] = []  # 这次用到的旧画面（render_cache）
         while True:
             with ThreadPoolExecutor(max(1, machine.profile().get("jobs") or 1)) as pool:
                 futs = [pool.submit(_render_seg, tmp, i, s, src, info, frames[i], tails[i], i == last, keep, W, H, enc,
-                                    look, lut, used)
+                                    look, lut, colors[i], used)
                         for i, (s, src, info, look, lut) in enumerate(items)]
                 try:
                     done = [f.result() for f in futs]
@@ -1694,19 +1836,17 @@ def render(workdir, version: str | None = None, quality: str = "preview") -> dic
                     for f in futs:
                         f.cancel()
                     raise
-            joined, key = _join(tmp, [f for f, _ in done], segs, frames, tails, plain, enc, [k for _, k in done], used)
-            got = _video_frames(joined)
+                picture = _concat(tmp, _pieces(tmp, segs, done, frames, tails, cut, layers, W, H, enc, used, pool))
+            got = _video_frames(picture)
             if got is None or got >= sum(frames) - 3:
                 break
             if not used:  # 不交出一条后半截没画面的片子
                 raise CutError(f"The joined picture is only {got / FPS:.1f}s long, but the cut is {total:.1f}s.")
             render_cache.drop(used)  # 也许是哪份旧画面坏了：扔掉，全部重做一次
             used.clear()
-        if cut.get("captions") == "auto":  # 按转写现算，重新剪过也对得上
-            cut = {**cut, "captions": auto_captions(workdir, cut)}
-        picture = _overlay(tmp, joined, cut, layers, W, H, sum(frames), enc, key, used)
         sound = any(info.get("kind") != "image" and info.get("audio") for _, _, info, _, _ in items)
-        mixed = _mix(tmp, joined, cut, music, total, sound, sounds, picture)
+        voice = _seg_sound(tmp, [f for f, _ in done], frames, keep > 0 and sound)
+        mixed = _mix(tmp, voice, cut, music, total, sound, sounds, picture)
         if final:
             dst = _place_output(mixed, workdir / "output", cut.get("title"))
         else:
