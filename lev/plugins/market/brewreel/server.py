@@ -9,7 +9,9 @@ music cut to the shots, renders it with its own Remotion and hands back an MP4 o
   lesson  lesson.json     -> a 16:9 lesson (20 layouts, 4 themes; narrated)
 
 The engine is not shipped with 开拍: installing the plugin clones it at the commit below into <plugin>/upstream and
-installs what it needs there (its Node packages and headless browser, a Python venv for its music).
+installs what it needs there (its Node packages and headless browser, a Python venv for its music and voice).
+overlays/ here is laid over it: a free voice ("edge", Microsoft Edge's online voices through edge-tts, no key) next
+to its paid ones.
 
   python server.py --root <plugin folder>                 serve (MCP), in the project folder
   python server.py --root <plugin folder> --setup STEP    install: fetch | node | python
@@ -26,12 +28,13 @@ from pathlib import Path
 
 REPO = "https://github.com/Finderchangchang/brewreel.git"
 COMMIT = "217eb1f9c6c047b908bfa95ec03f729bec1247ce"  # v0.16.0, read before pinning: update by hand, never "latest"
-PY_PACKAGES = ["numpy", "scipy", "imageio-ffmpeg"]
+PY_PACKAGES = ["numpy", "scipy", "imageio-ffmpeg", "edge-tts"]
 TIMEOUT = 60 * 60  # one render, seconds (a 30 s promo takes about 10-15 min on a 4-core server without a GPU)
 
 args = sys.argv[1:]
 ROOT = Path(args[args.index("--root") + 1]).resolve() if "--root" in args else Path(__file__).parent
 UP = ROOT / "upstream"
+HERE = Path(__file__).resolve().parent
 PY = ROOT / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 
 
@@ -44,6 +47,33 @@ def _run(cmd: list, cwd: Path) -> None:
         raise SystemExit(f"failed ({r.returncode}): {' '.join(map(str, cmd))}")
 
 
+def _overlay() -> None:
+    """Lay overlays/ over the engine and register the edge voice next to its own providers."""
+    for f in (HERE / "overlays").rglob("*"):
+        if f.is_file():
+            d = UP / f.relative_to(HERE / "overlays")
+            d.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(f, d)
+    idx = UP / "scripts" / "lib" / "tts" / "index.mjs"
+    t = idx.read_text(encoding="utf-8")
+    if "./edge.mjs" not in t:
+        t = t.replace("import * as volcengine from './volcengine.mjs';",
+                      "import * as volcengine from './volcengine.mjs';\nimport * as edge from './edge.mjs';")
+        t = t.replace("export const PROVIDERS = {minimax, aliyun, volcengine, mock};",
+                      "export const PROVIDERS = {minimax, aliyun, volcengine, edge, mock};")
+        if "./edge.mjs" not in t or "volcengine, edge, mock" not in t:
+            raise RuntimeError("BrewReel's voice list changed: the edge voice can't be added")
+        idx.write_text(t, encoding="utf-8")
+    val = UP / "scripts" / "lesson" / "validate-lesson.mjs"  # the lesson checker has its own list
+    t = val.read_text(encoding="utf-8")
+    if "'volcengine','edge','mock'" not in t:
+        t2 = t.replace("['minimax','aliyun','volcengine','mock'].includes(meta.voice.provider)",
+                       "['minimax','aliyun','volcengine','edge','mock'].includes(meta.voice.provider)")
+        if t2 == t:
+            raise RuntimeError("BrewReel's lesson checker changed: the edge voice can't be added")
+        val.write_text(t2, encoding="utf-8")
+
+
 def setup(step: str) -> None:
     if step == "fetch":  # the pinned commit only, no history
         if UP.exists():
@@ -53,12 +83,13 @@ def setup(step: str) -> None:
         _run(["git", "remote", "add", "origin", REPO], UP)
         _run(["git", "fetch", "-q", "--depth", "1", "origin", COMMIT], UP)
         _run(["git", "checkout", "-q", "FETCH_HEAD"], UP)
+        _overlay()
     elif step == "node":
         npm = shutil.which("npm") or "npm"
         _run([npm, "install", "--no-audit", "--no-fund", "--loglevel=error"], UP / "template")
         # its headless browser goes into template/node_modules/.remotion, where BrewReel looks for it
         _run([shutil.which("npx") or "npx", "remotion", "browser", "ensure"], UP / "template")
-    elif step == "python":  # its music (scripts/make_bgm.py) needs numpy / scipy
+    elif step == "python":  # its music (scripts/make_bgm.py) needs numpy / scipy; the edge voice edge-tts
         _run([sys.executable, "-m", "venv", str(ROOT / ".venv")], ROOT)
         _run([PY, "-m", "pip", "install", "-q", *PY_PACKAGES], ROOT)
     else:
@@ -114,6 +145,18 @@ SAFE = re.compile(r"[^\w一-鿿-]+")
 def _need_engine() -> None:
     if not (UP / "template" / "node_modules").is_dir():
         raise ToolError("The BrewReel engine is not installed: reinstall the plugin (Plugins page) and try again.")
+    if "'edge'" not in (UP / "scripts" / "lesson" / "validate-lesson.mjs").read_text(encoding="utf-8"):
+        _overlay()  # installed before the edge voice
+
+
+def _need_edge() -> None:
+    """edge-tts in the plugin's venv (an install from before the edge voice lacks it)."""
+    if not PY.exists():
+        raise ToolError("The plugin's Python is missing: reinstall the plugin (Plugins page).")
+    if subprocess.run([PY, "-c", "import edge_tts"], capture_output=True).returncode:
+        r = subprocess.run([PY, "-m", "pip", "install", "-q", "edge-tts"], capture_output=True, text=True)
+        if r.returncode:
+            raise ToolError(f"Could not install edge-tts for the voice: {r.stderr[-500:]}")
 
 
 def _doc_file(name: str, lang: str) -> Path:
@@ -195,6 +238,26 @@ def _unique(path: Path) -> Path:
     return out
 
 
+def _level(film: Path, dest: Path) -> None:
+    """Copy the film into output/ with its sound at -14 LUFS like 开拍's own exports (BrewReel's come out around
+    -25): measured first, then turned up or down evenly; the picture is copied as it is. Without ffmpeg, a silent
+    film or a failed pass, it is copied unchanged."""
+    from lev import cut as cutlib
+
+    ff = shutil.which("ffmpeg")
+    stats = cutlib._loudness(film.parent, film.name) if ff else None  # noqa: SLF001 — the same measure as an export
+    if stats:
+        af = (f"{cutlib.LOUDNORM}:measured_I={stats['input_i']}:measured_TP={stats['input_tp']}"
+              f":measured_LRA={stats['input_lra']}:measured_thresh={stats['input_thresh']}"
+              f":offset={stats['target_offset']}:linear=true,aresample=48000")
+        r = machine.run([ff, "-v", "error", "-y", "-nostdin", "-i", str(film), "-map", "0:v", "-map", "0:a",
+                         "-c:v", "copy", "-af", af, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
+                         str(dest)], capture_output=True, timeout=900)
+        if r.returncode == 0 and dest.is_file() and dest.stat().st_size > 0:
+            return
+    shutil.copy2(film, dest)
+
+
 @mcp.tool(structured_output=False)
 async def brewreel_make(kind: str, spec: dict, name: str, voice: str = "none",
                         stills: list[float] | None = None) -> str:
@@ -204,8 +267,11 @@ async def brewreel_make(kind: str, spec: dict, name: str, voice: str = "none",
     spec: the JSON itself. Pictures it uses are project files written as "media/…" (product screenshots, logos,
     backgrounds).
     name: the video's name (also the file name in output/).
-    voice: "none" (default: no narration; captions and music only; a lesson always has a voice, "mock" there),
-    "mock" (a placeholder tone in place of each line of narration: checks the timing, not for the user's film).
+    voice: "none" (default for promo and scene: no narration; captions and music only), "edge" (default for a
+    lesson, which always has a voice; promo too: Microsoft Edge's online voices, free, no key; meta.voice.voiceId
+    may name one, e.g. "zh-CN-XiaoxiaoNeural", "zh-CN-YunxiNeural", "en-US-AvaNeural", default zh-CN-YunyangNeural /
+    en-US-AndrewNeural; meta.voice.speed 0.8-1.3), "mock" (a placeholder tone in place of each line: checks the
+    timing, not for the user's film).
     stills: promo / lesson only: seconds to render as single frames instead of the film (quick check of a few shots).
     BrewReel checks everything first (its rules, advertising-law and industry rules for meta.industry, layout, blank
     frames) and hands back a film only when all pass; otherwise this fails with its report: fix the spec and call
@@ -214,8 +280,10 @@ async def brewreel_make(kind: str, spec: dict, name: str, voice: str = "none",
     _need_engine()
     if kind not in KINDS:
         raise ToolError(f"kind must be one of {', '.join(KINDS)}")
-    if voice not in ("none", "mock"):
-        raise ToolError('voice must be "none" or "mock"')
+    if voice not in ("none", "mock", "edge"):
+        raise ToolError('voice must be "none", "edge" or "mock"')
+    if kind == "scene" and voice == "edge":
+        raise ToolError('A scene has no narration voice here: voice "none" (or "mock").')
     if not isinstance(spec, dict) or not spec:
         raise ToolError("spec must be the storyboard / scene / lesson JSON object")
     project = Path.cwd()
@@ -231,8 +299,11 @@ async def brewreel_make(kind: str, spec: dict, name: str, voice: str = "none",
     spec_file.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
     script, no_voice, can_stills = KINDS[kind]
     cmd = ["node", str(UP / script), str(spec_file), "--out", str(out)]
-    if voice == "mock" or (kind == "lesson"):
-        cmd += ["--voice-provider", "mock"]
+    provider = voice if voice in ("mock", "edge") else ("edge" if kind == "lesson" else None)
+    if provider == "edge":
+        await asyncio.to_thread(_need_edge)
+    if provider:
+        cmd += ["--voice-provider", provider]
     elif no_voice:
         cmd += ["--no-voice"]
     if stills:
@@ -272,7 +343,7 @@ async def brewreel_make(kind: str, spec: dict, name: str, voice: str = "none",
                         + (rep or log)[-8000:])
     (project / "output").mkdir(exist_ok=True)
     dest = _unique(project / "output" / f"{slug}.mp4")
-    shutil.copy2(film, dest)
+    await asyncio.to_thread(_level, film, dest)
     try:  # onto the project's films (listing them would register it later anyway)
         works.record(project, str(dest.relative_to(project)), title=name)
     except Exception:  # noqa: BLE001

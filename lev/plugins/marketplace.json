@@ -547,11 +547,11 @@
           "i18n": {
             "en": {
               "name": "Whole videos: BrewReel",
-              "description": "Whole videos from 精酿 BrewReel (open source, Apache-2.0, by Liu Weijie): vertical product promos (info cards, quiz or a character's journey; software, food, e-commerce, training, beauty and travel, with advertising-law checks), styled shorts (cut paper, impressionist, mural …) and wide lessons. The agent fills in its form, BrewReel checks it, adds music cut to the shots and renders on this computer: a 30 s promo takes about 10-15 minutes on a server without a graphics card. Needs Node.js, Python and git; downloads about 900 MB (the engine at a fixed version, its Remotion and headless browser). Remotion License: free for individuals and companies of up to 3 people."
+              "description": "Whole videos from 精酿 BrewReel (open source, Apache-2.0, by Liu Weijie): vertical product promos (info cards, quiz or a character's journey; software, food, e-commerce, training, beauty and travel, with advertising-law checks), styled shorts (cut paper, impressionist, mural …) and wide lessons. The agent fills in its form, BrewReel checks it, adds music cut to the shots (lessons and promos can be narrated with Microsoft Edge's free voices, no key) and renders on this computer: a 30 s promo takes about 10-15 minutes on a server without a graphics card. Needs Node.js, Python and git; downloads about 900 MB (the engine at a fixed version, its Remotion and headless browser). Remotion License: free for individuals and companies of up to 3 people."
             },
             "zh": {
               "name": "整片模板 精酿",
-              "description": "用开源的精酿 BrewReel（Apache-2.0，作者柳伟杰）做整条视频：竖版产品宣传片（卡片信息流、答题互动、角色漫游；软件、餐饮、电商实物、职业培训、生活美容、文旅住宿六个行业，带广告法检查）、画风短片（剪纸、印象派、壁画……）和横版讲解课。智能体填它的分镜表，精酿检查、按镜头卡点配乐，在这台电脑上渲染：没有显卡的服务器上，30 秒的宣传片大约要 10～15 分钟。需要 Node.js、Python 和 git；安装要下载约 900 MB（固定版本的精酿引擎、它的 Remotion 和无头浏览器）。Remotion 的许可：个人和 3 人以内的公司免费。"
+              "description": "用开源的精酿 BrewReel（Apache-2.0，作者柳伟杰）做整条视频：竖版产品宣传片（卡片信息流、答题互动、角色漫游；软件、餐饮、电商实物、职业培训、生活美容、文旅住宿六个行业，带广告法检查）、画风短片（剪纸、印象派、壁画……）和横版讲解课。智能体填它的分镜表，精酿检查、按镜头卡点配乐（讲解课和宣传片可以用免费的 Edge 配音，不要 Key），在这台电脑上渲染：没有显卡的服务器上，30 秒的宣传片大约要 10～15 分钟。需要 Node.js、Python 和 git；安装要下载约 900 MB（固定版本的精酿引擎、它的 Remotion 和无头浏览器）。Remotion 的许可：个人和 3 人以内的公司免费。"
             }
           }
         }

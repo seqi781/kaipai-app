@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-12T05:29",
+    "date": "2026-12-12",
+    "zh": [
+      "首页的每个玩法现在都有示例片了，点开卡片就能先看效果。新补上的有：口播精剪、网页内容做成视频、动效片头和产品展示、横版讲解课、工具教程片、素材配音字幕短片、软件产品演示片。",
+      "「整片模板 精酿」的横版讲解课可以用免费的 Edge 配音了，不要 Key；以前没有配音 Key 时只能出占位音。宣传片也能用。精酿做的片子，音量也统一到和开拍导出的一样大。",
+      "「整片模板库」渲染带视频素材的模板时更省内存，填属性出片时素材里的视频也能直接用了。"
+    ],
+    "en": [
+      "Every idea on the home page now has an example film, so you can see what it makes before you start. New ones: talking-head tidy-up, a web page made into a video, motion titles and product showcases, wide lessons, tool tutorials, footage shorts with a voice-over and big captions, and software product demos.",
+      "\"Whole videos: BrewReel\" lessons can be narrated with Microsoft Edge's free voices, no key needed; without a voice key they used to get a placeholder tone. Promos can use them too. BrewReel's films now come out as loud as 开拍's own exports.",
+      "\"Whole-video templates\" uses less memory for templates with video clips, and videos from media/ work when a template is filled in directly."
+    ]
+  },
+  {
     "id": "2026-12-12T05:20",
     "date": "2026-12-12",
     "zh": [

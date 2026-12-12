@@ -286,7 +286,10 @@ def _flags() -> list[str]:
         raise ToolError("The plugin's headless browser is missing: reinstall the plugin (kits).")
     total, _ = machine.memory()
     conc = max(1, min(4, (total or 0) // 4000))  # every extra browser tab costs ~1 GB
-    return [f"--browser-executable={exe}", f"--concurrency={conc}", "--timeout=300000", "--log=warn"] + (
+    # videos in a composition: Remotion keeps decoded frames in a cache of half the free memory by default
+    cache = min(512, (total or 4000) // 8) * 1024 * 1024
+    return [f"--browser-executable={exe}", f"--concurrency={conc}", "--timeout=300000", "--log=warn",
+            f"--offthreadvideo-cache-size-in-bytes={cache}"] + (
         ["--gl=swangle"] if sys.platform.startswith("linux") else [])
 
 
