@@ -1,5 +1,5 @@
 // A project's finished videos (lev/works.py via /api/works?project=…), apart from the cut versions (the drafts):
-// the monitor switches between "Cut versions" and "Finished · n" (Desk.tsx). Cards in groups (episodes, versions
+// the monitor switches between "Cut versions" and "Finished · n" (no longer shown anywhere; the shelf, Shelf.tsx, lists them now). Cards in groups (episodes, versions
 // for other platforms; the agent sets them), newest first; a card plays the video in the monitor with its
 // publishing copy. "⋯" on a card: show it as an idea's example (the home page plays it) or say it isn't one.
 import { useEffect, useState, type CSSProperties } from "react";

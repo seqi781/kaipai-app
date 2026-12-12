@@ -1,16 +1,16 @@
-// Workspace (/?p=<project id>): the cutting desk. Media bin on the left, monitor with the versions of the cut
-// over the timeline in the middle (Desk.tsx), the conversation with 开拍 on the right.
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+// A project (/?p=<project id>): the conversation with 开拍, alone in the middle of the page. Everything it makes
+// shows in the conversation where it was made (Talk.tsx): each version of the cut as a player with Export, the
+// finished videos, the files added, the background agents. Opening a project shows its saved conversation.
+// "Videos · n" at the top right lays everything the project has made over the conversation (Shelf.tsx).
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import Shell from "./Shell";
 import Markdown from "./Markdown";
-import Canvas, { type LiveTurn, type SavedItem, type SavedTurn, type Session } from "./Canvas";
-import "./canvas.css";
 import ModelPanel from "./ModelPanel";
 import Shelf, { type ShelfOpen } from "./Shelf";
 import { useWorks } from "./Works";
 import ModelMenu from "./ModelMenu";
-import { Monitor, Timeline, useDesk } from "./Desk";
-import { shortTool as toolName, useCrew } from "./Crew";
+import { CrewCards, CutCard, MediaStrip, useVersions, type SavedItem, type SavedTurn, type Session, type Version } from "./Talk";
+import { PublishCopy, shortTool as toolName, useCrew } from "./Crew";
 import "./crew.css";
 import { initialLang, translator, type Lang } from "./i18n";
 import {
@@ -18,9 +18,6 @@ import {
   catLabel,
   fileKind,
   fileUrl,
-  fmtDur,
-  fmtSize,
-  thumbUrl,
   uploadFile,
   type Project,
   type T,
@@ -43,7 +40,9 @@ type Item =
     }
   | { kind: "error"; text: string }
   | { kind: "notice"; text: string }
-  | { kind: "video"; name: string; url: string };
+  | { kind: "video"; name: string; url: string }
+  | { kind: "cut"; v: string } // a version of the cut, right after the call that made it
+  | { kind: "media"; names: string[] }; // files added to the project
 
 type Status = {
   provider?: string;
@@ -68,27 +67,15 @@ type FileInfo = {
 type Upload = { id: number; name: string; loaded: number; total: number; error?: string };
 type Conn = "connecting" | "open" | "closed";
 
-// ---- replay: a project's saved conversation played back turn by turn in the chat, each cut version shown on
-// the desk as it was made (the tutorial projects start here; any project with saved turns can replay).
-// The desk starts empty; each version lands right after the cut_propose / cut_edit call that made it, flying in
-// from the one before (Desk.tsx), and its preview plays once everything has landed ----
+// ---- the saved conversation, as the chat shows it when the project opens: your turns in time order, each version
+// of the cut right after the call that made it, each finished video at the end of its turn ----
 
-// turn: which stretch of conversation (counts up as the replay goes; "next" jumps to the end of the next one);
-// label: the turn number shown ("turn 2 of 9"): a turn that started background agents goes on after theirs
-type ReplayStep = { turn: number; label: number; item: Item; cut?: string };
-type Replay = { steps: ReplayStep[]; turns: number; i: number; playing: boolean; speed: number };
-const SPEEDS = [1, 2, 4]; // replay speeds (the waits between steps; the flights on the desk keep their pace)
-const savedSpeed = () => {
-  const x = Number(localStorage.getItem("lev.replaySpeed"));
-  return SPEEDS.includes(x) ? x : 2;
-};
-
-function replaySteps(sessions: Session[], project: string, outputs: Set<string>, t: T): Replay {
-  const steps: ReplayStep[] = [];
+function historyItems(sessions: Session[], project: string, outputs: Set<string>, t: T): Item[] {
+  const out: Item[] = [];
   const time = (x?: string | null) => Date.parse(x ?? "") || 0;
   const startsAgents = (tu: SavedTurn) => tu.items.some((it) => it.kind === "tool" && /task_start$/.test(it.name ?? ""));
-  // your turns in time order; a background agent's turn plays inside the turn that started it, right after its
-  // last task_start (as on the canvas); one started from elsewhere (the CLI …) plays in time order with the rest
+  // a background agent's turn shows inside the turn that started it, right after its last task_start; one started
+  // from elsewhere (the CLI …) in time order with the rest
   type Turn = { turn: SavedTurn; agent?: Session };
   const mine: Turn[] = sessions.filter((x) => !x.task).flatMap((x) => x.turns.map((turn) => ({ turn })));
   const inside = new Map<SavedTurn, Turn[]>();
@@ -101,71 +88,47 @@ function replaySteps(sessions: Session[], project: string, outputs: Set<string>,
       else loose.push({ turn, agent: x });
     }
   const byTime = (a: Turn, b: Turn) => time(a.turn.started) - time(b.turn.started);
-  // a version or video shows once: a turn that waited for agents lists theirs among what appeared meanwhile
-  const shown = new Set<string>();
-  let stretch = 0;
-  let label = 0;
+  const shown = new Set<string>(); // a version or video shows once
   const play = ({ turn, agent }: Turn) => {
-    const me = ++label;
-    let at = ++stretch;
-    const add = (item: Item, cut?: string) => steps.push({ turn: at, label: me, item, cut });
     const cut = (v: string) => {
       if (shown.has(v)) return;
       shown.add(v);
-      add({ kind: "notice", text: t("rp_cut", { v }) }, v);
+      out.push({ kind: "cut", v });
     };
-    add(agent ? { kind: "notice", text: t("rp_agent", { title: agent.title || agent.task || "" }) } : { kind: "user", text: turn.request });
+    out.push(agent ? { kind: "notice", text: t("rp_agent", { title: agent.title || agent.task || "" }) } : { kind: "user", text: turn.request });
     const cuts = new Set(turn.made?.cuts ?? []);
     const agents = (inside.get(turn) ?? []).sort(byTime);
     const last = agents.length ? turn.items.map((it) => it.kind === "tool" && /task_start$/.test(it.name ?? "")).lastIndexOf(true) : -1;
     turn.items.forEach((it, k) => {
-      add(
+      out.push(
         it.kind === "text"
           ? { kind: "assistant", text: it.text, streaming: false }
           : it.kind === "user"
             ? { kind: "user", text: it.text, steer: "passed" }
-          : { kind: "tool", id: `rp${steps.length}`, call: it.call, result: it.result, isError: it.error, pending: false },
+            : { kind: "tool", id: `h${out.length}`, call: it.call, result: it.result, isError: it.error, pending: false },
       );
       const v = madeVersion(it);
       if (v && cuts.has(v)) cut(v);
-      if (k === last) {
-        agents.forEach(play);
-        at = ++stretch; // back to this turn: a stretch of its own
-      }
+      if (k === last) agents.forEach(play);
     });
     for (const c of cuts) cut(c); // made some other way: at the end of its turn
     for (const o of turn.made?.outputs ?? []) {
       const name = o.replace(/^output\//, "");
       if (!outputs.has(name) || shown.has(o)) continue;
       shown.add(o);
-      add({ kind: "video", name, url: fileUrl(project, `output/${name}`) });
+      out.push({ kind: "video", name, url: fileUrl(project, `output/${name}`) });
     }
+    if (turn.status === "error" && turn.error) out.push({ kind: "error", text: turn.error });
   };
   [...mine, ...loose].sort(byTime).forEach(play);
-  return { steps, turns: label, i: 0, playing: true, speed: savedSpeed() };
+  return out;
 }
 
-/** The version a saved cut_propose / cut_edit call made ("v3 · 12 segs · …", the first line of its result). */
+/** The version a cut_propose / cut_edit call made ("v3 · 12 segs · …", the first line of its result). */
+const versionIn = (result?: string[]) => /^(v\d+) · /.exec(result?.[0] ?? "")?.[1];
 function madeVersion(it: SavedItem): string | undefined {
   if (it.kind !== "tool" || it.error || !/cut_(propose|edit)$/.test(it.name ?? "")) return undefined;
-  return /^(v\d+) · /.exec(it.result?.[0] ?? "")?.[1];
-}
-
-const WATCH_MS = 2400; // a new version in the replay: its preview plays this long (at 1×) before the replay goes on
-
-// how long a step stays before the next one (ms): reading time for text (a new version waits for its flights)
-function stepDelay(s: ReplayStep | undefined): number {
-  if (!s) return 400;
-  switch (s.item.kind) {
-    case "user":
-      return 1200;
-    case "assistant":
-      return Math.min(4000, 700 + s.item.text.length * 15);
-    case "video":
-      return 2200;
-    default:
-      return 350;
-  }
+  return versionIn(it.result);
 }
 
 function shortTool(name: string) {
@@ -206,9 +169,7 @@ export default function App() {
   // Uploads (button or drag & drop anywhere on the page).
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [dragging, setDragging] = useState(false);
-  // the cut plugin at work: id of the running cut_propose / cut_edit call (the desk shows "Cutting v4…" and watches for
-  // the new version), an export running, and a counter that makes the desk fetch the versions again
-  const [cutting, setCutting] = useState<string | null>(null);
+  // an export running (the Export buttons wait), and a counter that makes the versions load again
   const [exporting, setExporting] = useState(false);
   const [cutsTick, setCutsTick] = useState(0);
   const uploadIds = useRef(0);
@@ -218,9 +179,9 @@ export default function App() {
   const outputSeen = useRef<Map<string, number> | null>(null);
   const projectRef = useRef<string>(new URLSearchParams(location.search).get("p") ?? "");
   const pid = project?.id ?? projectRef.current; // from the URL until the server confirms
-  const desk = useDesk(pid, cutting !== null, cutsTick);
-  // the background agents of this project, live (Crew.tsx): when one cuts, the desk looks again; when one ends,
-  // the files and conversations too (its videos, the director's next turn)
+  const versions = useVersions(pid, cutsTick);
+  // the background agents of this project, live (Crew.tsx): when one cuts, the versions load again; when one ends,
+  // the files too (its videos)
   const crewRefresh = useRef(0);
   const loadFilesRef = useRef<(() => Promise<void>) | null>(null);
   const loadSessionsRef = useRef<(() => Promise<void>) | null>(null);
@@ -239,35 +200,17 @@ export default function App() {
       }
     },
   });
-  // the canvas (Canvas.tsx): the other view of the workspace; saved turns + the one running now
-  // Opening a project lands on the shelf (Shelf.tsx: its finished videos and footage) when it has finished videos
-  // and no request is waiting to be sent; otherwise on the view used last (desk or canvas).
-  const lastView = (): "desk" | "canvas" => (localStorage.getItem("lev.view") === "canvas" ? "canvas" : "desk");
-  const [view, setView] = useState<"shelf" | "desk" | "canvas">(() => {
-    try {
-      if (JSON.parse(sessionStorage.getItem(PENDING_KEY) ?? "null")?.project === pid) return lastView();
-    } catch {
-      /* not JSON */
-    }
-    return "shelf";
-  });
-  const chose = useRef(false); // the user picked a view on this visit
+  // everything the project has made, laid over the conversation (Shelf.tsx); "&work=w3" opens on that video
   const [shelfOpen, setShelfOpen] = useState<ShelfOpen>(() => {
     const w = new URLSearchParams(location.search).get("work");
     return w ? { kind: "work", id: w } : null;
   });
-  const [sessions, setSessions] = useState<Session[] | null>(null);
-  const [liveOpen, setLiveOpen] = useState(false); // a request went out and its turn isn't in sessions yet
-  const liveBase = useRef(0); // newest version number when the running turn began (newer ones are its)
-  const versionsRef = useRef(desk.versions);
-  versionsRef.current = desk.versions;
-  const markLive = () => {
-    liveBase.current = Math.max(0, ...(versionsRef.current ?? []).map((v) => Number(v.id.replace(/^v/, "")) || 0));
-    setLiveOpen(true);
-  };
-
-  // replay of the saved conversation (see replaySteps) and, for a tutorial project, what to try afterwards
-  const [replay, setReplay] = useState<Replay | null>(null);
+  const [shelf, setShelf] = useState(() => !!new URLSearchParams(location.search).get("work"));
+  // the saved conversation as it was when the project opened (shown above what's said on this visit)
+  const [saved, setSaved] = useState<Session[] | null>(null);
+  // the files the project already had when it opened (a row at the top of the conversation)
+  const [had, setHad] = useState<string[] | null>(null);
+  // a tutorial project: lines to try (.lev/tutorial.json)
   const [tryLines, setTryLines] = useState<string[]>([]);
 
   const [modelOpen, setModelOpen] = useState(false);
@@ -302,6 +245,7 @@ export default function App() {
           push({ kind: "video", name: f.name, url: `${fileUrl(pid, `output/${f.name}`)}&v=${f.mtime ?? 0}` });
       }
       outputSeen.current = new Map(outFiles.map((f) => [f.name, f.mtime ?? 0]));
+      setHad((x) => x ?? ((m.files ?? []) as FileInfo[]).map((f) => f.name));
       setMedia(m.files ?? []);
       setOutput(outFiles);
     } catch {
@@ -309,20 +253,24 @@ export default function App() {
     }
   }, []);
 
-  const loadSessions = useCallback(async (turnOver = false) => {
+  const loadSessions = useCallback(async () => {
     const pid = projectRef.current;
     if (!pid) return;
     try {
       const r = await fetch(`/api/sessions?project=${encodeURIComponent(pid)}`).then((r) => r.json());
       if (pid !== projectRef.current) return;
-      setSessions(r.sessions ?? []);
-      if (turnOver) setLiveOpen(false); // the finished turn is in the saved ones now
+      setSaved((x) => x ?? r.sessions ?? []);
     } catch {
       /* server down */
     }
   }, []);
   loadFilesRef.current = () => loadFiles();
-  loadSessionsRef.current = () => loadSessions();
+  const outputNames = output.map((f) => f.name).join("|");
+  const past = useMemo(
+    () => (saved ? historyItems(saved, pid, new Set(outputNames.split("|")), t) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [saved, pid, outputNames, lang],
+  );
 
   // ---- WebSocket with auto-reconnect ----
 
@@ -352,7 +300,6 @@ export default function App() {
           );
           break;
         case "turn_start":
-          setLiveOpen(true);
           setWorking(true);
           setStopping(false);
           setStartedAt(Date.now());
@@ -364,7 +311,6 @@ export default function App() {
           setWorking(false);
           setStopping(false);
           setIndexing(null);
-          setCutting(null);
           setExporting(false);
           setCutsTick((n) => n + 1);
           setItems((xs) =>
@@ -377,7 +323,6 @@ export default function App() {
             ),
           );
           loadFiles(true);
-          loadSessions(true);
           break;
         case "status":
           setStatus(msg);
@@ -407,17 +352,15 @@ export default function App() {
           if (switched) {
             setItems([{ kind: "notice", text: t("projectOpened", { name: msg.name }) }]);
             outputSeen.current = null;
-            setLiveOpen(false);
-            setSessions(null);
+            setSaved(null);
+            setHad(null);
           }
           loadFiles();
           loadSessions();
           break;
         }
         case "reset_done":
-          setItems([{ kind: "notice", text: t("newSessionDone") }]);
-          setLiveOpen(false);
-          loadSessions();
+          push({ kind: "notice", text: t("newSessionDone") });
           break;
         case "lang_done":
           push({ kind: "notice", text: translator(msg.lang)("langSwitched") });
@@ -453,14 +396,11 @@ export default function App() {
         break;
       case "tool_call":
         push({ kind: "tool", id: ev.data?.id ?? "", call: ev.call ?? ev.text, pending: true });
-        if (makesCut(ev.text)) setCutting(ev.data?.id ?? "");
-        else if (isCutTool(ev.text, "cut_export")) setExporting(true);
+        if (isCutTool(ev.text, "cut_export")) setExporting(true);
         break;
       case "tool_result":
-        if (makesCut(ev.data?.name)) {
-          setCutting(null);
-          setCutsTick((n) => n + 1);
-        } else if (isCutTool(ev.data?.name, "cut_export")) {
+        if (makesCut(ev.data?.name)) setCutsTick((n) => n + 1);
+        else if (isCutTool(ev.data?.name, "cut_export")) {
           setExporting(false);
           loadFiles(true); // the finished video shows up in the chat right away
         }
@@ -475,10 +415,13 @@ export default function App() {
             isError: !!ev.data?.is_error,
             pending: false,
           };
-          if (i < 0) return [...xs, done];
+          // a new version of the cut shows right under the call that made it
+          const v = makesCut(ev.data?.name) && !done.isError ? versionIn(done.result) : undefined;
+          const card: Item[] = v && !xs.some((x) => x.kind === "cut" && x.v === v) ? [{ kind: "cut", v }] : [];
+          if (i < 0) return [...xs, done, ...card];
           const copy = xs.slice();
           copy[i] = { ...done, call: (copy[i] as any).call };
-          return copy;
+          return [...copy, ...card];
         });
         break;
       case "steer": // what the user said mid-turn reached 开拍
@@ -516,7 +459,6 @@ export default function App() {
             sessionStorage.removeItem(PENDING_KEY);
             ws.send(JSON.stringify({ type: "user", text: pending.text }));
             push({ kind: "user", text: pending.text });
-            markLive();
           }
         } catch {
           sessionStorage.removeItem(PENDING_KEY);
@@ -533,9 +475,7 @@ export default function App() {
         if (wsRef.current === ws) wsRef.current = null;
         setConn("closed");
         setWorking(false);
-        setCutting(null);
         setExporting(false);
-        setLiveOpen(false);
         setItems((xs) =>
           xs.map((x) => (x.kind === "approval" && x.state === "pending" ? { ...x, state: "cancelled" } : x)),
         );
@@ -577,76 +517,8 @@ export default function App() {
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
-  }, [items, working, replay?.i]);
+  }, [items, working, past.length, versions?.length]);
 
-  // ---- replay ----
-
-  const savedTurns = (sessions ?? []).reduce((n, s) => n + s.turns.length, 0);
-  // the replay step whose version the desk shows (-1: the empty desk it starts from) and when its flights land
-  const replayDesk = useRef<{ step: number; landed: Promise<unknown> }>({ step: -2, landed: Promise.resolve() });
-  const startReplay = () => {
-    if (!sessions || !savedTurns) return;
-    if (view !== "desk") switchView("desk");
-    replayDesk.current = { step: -2, landed: Promise.resolve() };
-    setReplay(replaySteps(sessions, pid, new Set(output.map((f) => f.name)), t));
-    localStorage.setItem(`lev.replayed.${pid}`, "1");
-  };
-  const endReplay = () => {
-    setReplay(null);
-    replayDesk.current = { step: -2, landed: Promise.resolve() };
-    desk.showLatest();
-  };
-  // play: show the next step after the current one's delay
-  useEffect(() => {
-    if (!replay) return;
-    // the desk shows the newest version made up to here (a jump to the next turn can pass several): it flies in
-    // from the one shown before, and its preview plays once everything has landed
-    let j = replay.i - 1;
-    while (j >= 0 && !replay.steps[j].cut) j--;
-    if (j !== replayDesk.current.step) {
-      const id = j >= 0 ? replay.steps[j].cut! : null;
-      const landed = desk.replayTo(id).then((ms) => new Promise((ok) => window.setTimeout(ok, ms)));
-      replayDesk.current = { step: j, landed };
-      void landed.then(() => id && replayDesk.current.step === j && desk.playFromStart());
-    }
-    if (!replay.playing || replay.i >= replay.steps.length) return;
-    const cur = replay.steps[replay.i - 1];
-    const next = () => setReplay((r) => (r ? { ...r, i: r.i + 1, playing: r.i + 1 < r.steps.length } : r));
-    let off = false;
-    let timer = 0;
-    const sp = replay.speed || 1;
-    if (cur?.cut) void replayDesk.current.landed.then(() => !off && (timer = window.setTimeout(next, Math.max(700, WATCH_MS / sp))));
-    else timer = window.setTimeout(next, replay.i === 0 ? 300 : stepDelay(cur) / sp);
-    return () => {
-      off = true;
-      clearTimeout(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [replay?.i, replay?.playing, replay?.speed]);
-  // straight on to the next version: the conversation up to it shows at once, and it flies onto the desk
-  const replayNextCut = () =>
-    setReplay((r) => {
-      if (!r) return r;
-      const k = r.steps.findIndex((x, j) => j >= r.i && !!x.cut);
-      return k < 0 ? r : { ...r, i: k + 1, playing: true };
-    });
-  const replaySpeed = () =>
-    setReplay((r) => {
-      if (!r) return r;
-      const speed = SPEEDS[(SPEEDS.indexOf(r.speed) + 1) % SPEEDS.length];
-      localStorage.setItem("lev.replaySpeed", String(speed));
-      return { ...r, speed };
-    });
-  // to the end of the next stretch of conversation (or of this one, while it's still playing)
-  const replayNext = () =>
-    setReplay((r) => {
-      if (!r) return r;
-      const turn = r.steps[Math.max(0, r.i - 1)]?.turn ?? 1;
-      const want = r.i > 0 && r.steps[r.i] && r.steps[r.i].turn !== turn ? r.steps[r.i].turn : turn;
-      let j = r.i;
-      while (j < r.steps.length && r.steps[j].turn <= want) j++;
-      return { ...r, i: j, playing: false };
-    });
   // a tutorial project: what to try once the replay is over (.lev/tutorial.json)
   useEffect(() => {
     if (!project?.tutorial) return;
@@ -660,9 +532,7 @@ export default function App() {
 
   const say = (text: string) => {
     if (!text || working || conn !== "open" || !send({ type: "user", text })) return false;
-    if (replay) endReplay(); // talking ends the replay: the chat shows the live conversation again
     push({ kind: "user", text });
-    markLive();
     return true;
   };
 
@@ -684,7 +554,7 @@ export default function App() {
     if (working ? steer(text) : say(text)) setInput("");
   };
 
-  // "Export final video" on the desk asks 开拍 in the chat, which exports with the cut plugin
+  // "Export" on a version's card asks 开拍 in the chat, which exports with the cut plugin
   const exportVersion = (v: string) => say(t("deskExportAsk", { v }));
 
   // ---- uploads ----
@@ -697,6 +567,12 @@ export default function App() {
         setUploads((us) => us.map((u) => (u.id === id ? { ...u, loaded } : u))),
       );
       setUploads((us) => us.filter((u) => u.id !== id));
+      // the file shows in the conversation (next to the ones added just before)
+      setItems((xs) => {
+        const last = xs[xs.length - 1];
+        if (last?.kind === "media") return [...xs.slice(0, -1), { kind: "media", names: [...last.names.filter((n) => n !== file.name), file.name] }];
+        return [...xs, { kind: "media", names: [file.name] }];
+      });
       loadFiles();
     } catch {
       setUploads((us) => us.map((u) => (u.id === id ? { ...u, error: tRef.current("uploadFailed") } : u)));
@@ -780,7 +656,7 @@ export default function App() {
     </div>
   );
 
-  // the chat's input box and status line; the canvas floats the same one over its plane
+  // the chat's input box and status line
   const composerBox = (
     <div className="composer-wrap">
       <div className="composer">
@@ -802,6 +678,9 @@ export default function App() {
           }}
         />
         <div className="composer-tools">
+          <button type="button" className="composer-add" onClick={() => fileInputRef.current?.click()} disabled={!pid} aria-label={t("upload")} title={t("tk_add")}>
+            ＋
+          </button>
           <ModelMenu
             t={t}
             lang={lang}
@@ -855,38 +734,26 @@ export default function App() {
     </div>
   );
 
-  // the running turn for the canvas: the last request and everything after it
-  const lastUser = items.findLastIndex((x) => x.kind === "user" && !x.steer);
-  const live: LiveTurn | null =
-    liveOpen && lastUser >= 0
-      ? {
-          request: (items[lastUser] as Extract<Item, { kind: "user" }>).text,
-          body: (
-            <>
-              {items.slice(lastUser + 1).map((it, i) => (
-                <ItemView key={i} item={it} t={t} onAnswer={answer} project={pid} />
-              ))}
-              {workingRow}
-            </>
-          ),
-          cuts: (desk.versions ?? [])
-            .filter((v) => (Number(v.id.replace(/^v/, "")) || 0) > liveBase.current && !v.task)
-            .map((v) => v.id),
-        }
-      : null;
-
   const outputKey = output.map((f) => `${f.name}@${f.mtime ?? 0}`).join("|");
   const finished = useWorks(pid, outputKey);
-  useEffect(() => {
-    // nothing finished yet: the shelf has nothing to show, so the view used last
-    if (finished.loaded && !finished.works.length && view === "shelf" && !chose.current) setView(lastView());
-  }, [finished.loaded, finished.works.length]);
-  const switchView = (next: "shelf" | "desk" | "canvas") => {
-    chose.current = true;
-    setView(next);
-    if (next !== "shelf") localStorage.setItem("lev.view", next);
-    requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
+  const openMedia = (name: string) => (setShelfOpen({ kind: "media", name }), setShelf(true));
+  const mtimes = useMemo(() => new Map(media.map((f) => [f.name, f.mtime ?? 0])), [media]);
+  const ctx: Ctx = {
+    t,
+    project: pid,
+    versions,
+    busy: working || exporting || conn !== "open",
+    mtimes,
+    onAnswer: answer,
+    onExport: exportVersion,
+    onMedia: openMedia,
+    onDetails: (name) => {
+      const w = finished.works.find((x) => x.file === `output/${name}`);
+      if (w) setShelfOpen({ kind: "work", id: w.id });
+      setShelf(true);
+    },
   };
+  const nothing = past.length === 0 && items.length === 0;
 
   return (
     <Shell
@@ -902,26 +769,15 @@ export default function App() {
       }
       actions={
         <>
-          <div className="view-switch" role="group" aria-label={t("viewLabel")}>
-            <button className={view === "shelf" ? "on" : ""} aria-pressed={view === "shelf"} data-guide="view-shelf" onClick={() => switchView("shelf")}>
-              {t("viewShelf")}
-            </button>
-            <button className={view === "desk" ? "on" : ""} aria-pressed={view === "desk"} data-guide="view-desk" onClick={() => switchView("desk")}>
-              {t("viewDesk")}
-            </button>
-            <button
-              className={view === "canvas" ? "on" : ""}
-              aria-pressed={view === "canvas"}
-              onClick={() => switchView("canvas")}
-            >
-              {t("viewCanvas")}
-            </button>
-          </div>
-          {savedTurns > 0 && !replay && (
-            <button className="btn btn-line btn-small bar-replay" onClick={startReplay} title={t("rp_tip")}>
-              ▶ {t("rp_start")}
-            </button>
-          )}
+          <button
+            className="btn btn-line btn-small"
+            data-guide="view-shelf"
+            aria-pressed={shelf}
+            onClick={() => (setShelfOpen(null), setShelf(!shelf))}
+            title={t("tk_shelfTip")}
+          >
+            {t("tk_shelf", { n: finished.works.length })}
+          </button>
           <button
             className="btn btn-line btn-small bar-wf-save"
             data-guide="wf-save"
@@ -937,88 +793,80 @@ export default function App() {
         </>
       }
     >
-      <div className={view === "canvas" ? "work is-canvas" : view === "shelf" ? "work is-shelf" : "work"} {...dropHandlers}>
+      <div className="work is-talk" {...dropHandlers}>
         {dragging && (
           <div className="drop-overlay">
             <div>{t("dropHere")}</div>
           </div>
         )}
-
-        <aside className="files" aria-label={t("files")}>
-          <FileList
-            title={t("media")}
-            files={media}
-            project={pid}
-            folder="media"
-            empty={t("noMedia")}
-            onOpen={(name) => desk.preview({ folder: "media", name })}
-            action={
-              <button className="btn btn-solid btn-small" onClick={() => fileInputRef.current?.click()} disabled={!pid}>
-                ＋ {t("upload")}
-              </button>
-            }
-          >
-            {uploads.map((u) => (
-              <li key={u.id} className={u.error ? "file upload err" : "file upload"}>
-                <div className="file-thumb">
-                  <span className="num">{u.error ? "!" : `${u.total ? Math.floor((u.loaded / u.total) * 100) : 0}%`}</span>
-                </div>
-                <div className="file-info">
-                  <span className="fname" title={u.name}>
-                    {u.name}
-                  </span>
-                  {u.error ? (
-                    <button className="link err-text" onClick={() => setUploads((us) => us.filter((x) => x.id !== u.id))}>
-                      {u.error} ×
-                    </button>
-                  ) : (
-                    <div className="bar-progress">
-                      <div style={{ width: `${u.total ? (u.loaded / u.total) * 100 : 0}%` }} />
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          accept="video/*,audio/*,image/*"
+          hidden
+          onChange={(e) => {
+            uploadFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <main className="chat" data-guide="chat">
+          <div className="messages" ref={listRef}>
+            <div className="thread">
+              {nothing && saved !== null && <p className="chat-empty">{t("chatEmpty")}</p>}
+              {had && had.length > 0 && (
+                <>
+                  <MediaStrip names={had.slice(0, 12)} mtimes={mtimes} project={pid} t={t} onOpen={openMedia} />
+                  {had.length > 12 && (
+                    <div className="up-rows">
+                      <button className="link" onClick={() => (setShelfOpen(null), setShelf(true))}>
+                        {t("tk_allMedia", { n: had.length })}
+                      </button>
                     </div>
                   )}
+                </>
+              )}
+              {past.map((it, i) => (
+                <ItemView key={`h${i}`} item={it} ctx={ctx} />
+              ))}
+              {items.map((it, i) => (
+                <ItemView key={i} item={it} ctx={ctx} />
+              ))}
+              {uploads.length > 0 && (
+                <div className="up-rows">
+                  {uploads.map((u) =>
+                    u.error ? (
+                      <button key={u.id} className="link err-text" onClick={() => setUploads((us) => us.filter((x) => x.id !== u.id))}>
+                        {u.name}: {u.error} ×
+                      </button>
+                    ) : (
+                      <span key={u.id} className="num">
+                        {u.name} · {u.total ? Math.floor((u.loaded / u.total) * 100) : 0}%
+                      </span>
+                    ),
+                  )}
                 </div>
-              </li>
-            ))}
-          </FileList>
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            accept="video/*,audio/*,image/*"
-            hidden
-            onChange={(e) => {
-              uploadFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-          <FileList
-            title={t("output")}
-            files={output}
-            project={pid}
-            folder="output"
-            empty={t("noOutput2")}
-            onOpen={(name) => desk.preview({ folder: "output", name })}
-          />
-        </aside>
-
-        {view === "canvas" ? (
-          <Canvas
-            t={t}
-            project={pid}
-            sessions={sessions}
-            versions={desk.versions}
-            live={live}
-            working={working}
-            composer={composerBox}
-            crew={crew}
-            onOpenVersion={(id) => {
-              switchView("desk");
-              desk.pick(id);
-            }}
-          />
-        ) : (
-          <>
-          {view === "shelf" ? (
+              )}
+              <CrewCards crew={crew} t={t} />
+              {workingRow}
+              {!working && tryLines.length > 0 && (
+                <div className="talk-try">
+                  {tryLines.map((line) => (
+                    <button key={line} className="chip-btn" onClick={() => (setInput(line), inputRef.current?.focus())}>
+                      {line}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+          {composerBox}
+        </main>
+        {shelf && (
+          <div className="talk-drawer">
+            <button className="btn btn-line btn-small talk-drawer-x" onClick={() => setShelf(false)} aria-label={t("close")}>
+              ×
+            </button>
             <Shelf
               t={t}
               project={pid}
@@ -1028,12 +876,9 @@ export default function App() {
               open={shelfOpen}
               onOpen={setShelfOpen}
               onContinue={(w) => {
+                setShelf(false);
                 setInput(t("sh_continueText", { title: w.title, file: w.file }));
                 requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
-              }}
-              onDesk={(w) => {
-                switchView("desk");
-                if (w?.version) desk.pick(w.version);
               }}
               upload={
                 <button className="btn btn-line btn-small" onClick={() => fileInputRef.current?.click()} disabled={!pid}>
@@ -1041,112 +886,7 @@ export default function App() {
                 </button>
               }
             />
-          ) : (
-          <>
-          <Monitor
-            desk={desk}
-            t={t}
-            project={pid}
-            busy={working || conn !== "open"}
-            exporting={exporting}
-            onExport={exportVersion}
-            crew={crew}
-            working={working}
-            lang={lang}
-            outputKey={outputKey}
-          />
-          <Timeline desk={desk} t={t} project={pid} media={media} crew={crew} />
-          </>
-          )}
-
-          <main className="chat" data-guide="chat">
-            {replay && (
-              <div className="replay-bar" role="group" aria-label={t("rp_title")}>
-                <span className="replay-t">
-                  <b>{t("rp_title")}</b>{" "}
-                  <span className="dim num">
-                    {t("rp_turn", { n: replay.steps[Math.max(0, replay.i - 1)]?.label ?? 1, all: replay.turns })}
-                  </span>
-                </span>
-                <button
-                  className="btn btn-line btn-small"
-                  onClick={() =>
-                    setReplay((r) =>
-                      r && (r.i >= r.steps.length ? { ...r, i: 0, playing: true } : { ...r, playing: !r.playing }),
-                    )
-                  }
-                >
-                  {replay.i >= replay.steps.length ? t("rp_again") : replay.playing ? t("rp_pause") : t("rp_play")}
-                </button>
-                <button
-                  className="btn btn-line btn-small"
-                  onClick={replayNextCut}
-                  disabled={!replay.steps.some((x, j) => j >= replay.i && x.cut)}
-                  title={t("rp_nextCutTip")}
-                >
-                  {t("rp_nextCut")}
-                </button>
-                <button className="btn btn-line btn-small" onClick={replayNext} disabled={replay.i >= replay.steps.length}>
-                  {t("rp_next")}
-                </button>
-                <button className="btn btn-line btn-small num" onClick={replaySpeed} title={t("rp_speed")} aria-label={`${t("rp_speed")} ${replay.speed}×`}>
-                  {replay.speed}×
-                </button>
-                <button className="btn btn-line btn-small" onClick={endReplay}>
-                  {t("rp_exit")}
-                </button>
-                <div className="replay-progress" aria-hidden="true">
-                  <div style={{ width: `${(replay.i / Math.max(1, replay.steps.length)) * 100}%` }} />
-                </div>
-              </div>
-            )}
-            <div className="messages" ref={listRef}>
-              <div className="thread">
-                {replay ? (
-                  <>
-                    {replay.steps.slice(0, replay.i).map((s, i) => (
-                      <ItemView key={i} item={s.item} t={t} onAnswer={answer} project={pid} />
-                    ))}
-                    {replay.i >= replay.steps.length && (
-                      <div className="replay-end">
-                        <p>{t("rp_done")}</p>
-                        {tryLines.length > 0 && (
-                          <div className="replay-try">
-                            {tryLines.map((line) => (
-                              <button key={line} className="chip" onClick={() => (setInput(line), endReplay(), inputRef.current?.focus())}>
-                                {line}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {items.length === 0 &&
-                      (project?.tutorial && savedTurns > 0 ? (
-                        <div className="replay-start">
-                          <p>{t("rp_intro", { n: savedTurns })}</p>
-                          <button className="btn btn-solid btn-small" onClick={startReplay}>
-                            ▶ {t("rp_start")}
-                          </button>
-                        </div>
-                      ) : (
-                        <p className="chat-empty">{t("chatEmpty")}</p>
-                      ))}
-                    {items.map((it, i) => (
-                      <ItemView key={i} item={it} t={t} onAnswer={answer} project={pid} />
-                    ))}
-                    {workingRow}
-                  </>
-                )}
-              </div>
-            </div>
-
-            {composerBox}
-          </main>
-          </>
+          </div>
         )}
       </div>
       {modelOpen && (
@@ -1164,102 +904,20 @@ export default function App() {
   );
 }
 
-function FileList({
-  title,
-  files,
-  project,
-  folder,
-  empty,
-  onOpen,
-  action,
-  children,
-}: {
-  title: string;
-  files: FileInfo[];
-  project: string;
-  folder: "media" | "output";
-  empty: string;
-  onOpen: (name: string) => void;
-  action?: ReactNode;
-  children?: ReactNode;
-}) {
-  const hasUploads = Array.isArray(children) ? children.length > 0 : !!children;
-  return (
-    <section className="file-sec">
-      <div className="file-sec-h">
-        <h2 className="display">
-          {title}
-          {files.length > 0 && <b className="num">{files.length}</b>}
-        </h2>
-        {action}
-      </div>
-      {files.length === 0 && !hasUploads ? (
-        <div className="dim small file-empty">{empty}</div>
-      ) : (
-        <ul>
-          {files.map((f) => {
-            const kind = fileKind(f.name);
-            return (
-              <li
-                key={f.name}
-                className="file"
-                data-src={`${folder}/${f.name}`}
-                role="button"
-                tabIndex={0}
-                onClick={() => onOpen(f.name)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    onOpen(f.name);
-                  }
-                }}
-                title={f.summary ? `${f.name}\n${f.summary}` : f.name}
-              >
-                <div className="file-thumb">
-                  {(kind === "video" || kind === "image") && project ? (
-                    <img
-                      src={thumbUrl(project, `${folder}/${f.name}`, f.mtime ?? "")}
-                      alt=""
-                      loading="lazy"
-                      onError={(e) => e.currentTarget.remove()}
-                    />
-                  ) : null}
-                  <span aria-hidden="true">{kind === "audio" ? "♪" : kind === "other" ? "·" : "▶"}</span>
-                </div>
-                <div className="file-info">
-                  <span className="fname">{f.name}</span>
-                  <span className="dim small num file-meta">
-                    {[
-                      f.duration ? fmtDur(f.duration) : "",
-                      f.width && f.height ? `${f.width}×${f.height}` : "",
-                      fmtSize(f.size),
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </span>
-                  {f.summary && <span className="file-sum">{f.summary}</span>}
-                </div>
-              </li>
-            );
-          })}
-          {children}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-function ItemView({
-  item,
-  t,
-  onAnswer,
-  project,
-}: {
-  item: Item;
+type Ctx = {
   t: T;
-  onAnswer: (id: string, allow: boolean) => void;
   project: string;
-}) {
+  versions: Version[] | null;
+  busy: boolean;
+  mtimes: Map<string, number>;
+  onAnswer: (id: string, allow: boolean) => void;
+  onExport: (v: string) => void;
+  onMedia: (name: string) => void;
+  onDetails: (name: string) => void; // a finished video (its file name in output/)
+};
+
+function ItemView({ item, ctx }: { item: Item; ctx: Ctx }) {
+  const { t, project, onAnswer } = ctx;
   switch (item.kind) {
     case "video":
       return (
@@ -1268,13 +926,23 @@ function ItemView({
             <span>
               <span className="rec" aria-hidden="true" /> {t("newOutput")} · <b>output/{item.name}</b>
             </span>
-            <a className="btn btn-line btn-small" data-guide="output" href={fileUrl(project, `output/${item.name}`, true)}>
-              {t("download")}
-            </a>
+            <span className="result-acts">
+              <button className="btn btn-line btn-small" onClick={() => ctx.onDetails(item.name)}>
+                {t("tk_details")}
+              </button>
+              <a className="btn btn-line btn-small" data-guide="output" href={fileUrl(project, `output/${item.name}`, true)}>
+                {t("download")}
+              </a>
+            </span>
           </div>
           <MediaView kind={fileKind(item.name)} src={item.url} />
+          <PublishCopy project={project} video={`output/${item.name}`} t={t} compact />
         </div>
       );
+    case "cut":
+      return <CutCard v={item.v} versions={ctx.versions} project={project} t={t} busy={ctx.busy} onExport={ctx.onExport} />;
+    case "media":
+      return <MediaStrip names={item.names} mtimes={ctx.mtimes} project={project} t={t} onOpen={ctx.onMedia} />;
     case "user":
       return (
         <>

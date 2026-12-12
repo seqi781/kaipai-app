@@ -2,7 +2,7 @@
 
 cut_propose takes a whole cut; cut_edit changes a few things in one by id (the rest stays as it was). Every one
 becomes a new version (.lev/timelines/v1.json, v2.json …) with a quick 540p preview; the
-web page's cutting desk shows each one as it lands. All the logic lives in lev/cut.py (shared with the web
+web page shows each one in the conversation as it lands. All the logic lives in lev/cut.py (shared with the web
 server); this file only exposes it. The project folder is the working directory (开拍 starts the agent there).
 """
 
@@ -45,7 +45,7 @@ async def cut_read(version: str | None = None) -> str:
 
 @mcp.tool(structured_output=False)
 async def cut_propose(cut: dict[str, Any] | str) -> str:
-    """Save a new version of the cut and render a quick 540p preview the user watches on the cutting desk.
+    """Save a new version of the cut and render a quick 540p preview the user plays right in the conversation.
     Pass the whole cut: for a first version, or when most of it changes. To change a few things (segments, the
     music, captions, an overlay), use cut_edit instead: faster, and nothing else moves. It is checked first: on errors nothing is saved and you get
     them back to fix; small problems (values out of range, a segment running past the end of its file) are

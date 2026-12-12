@@ -6,7 +6,7 @@
 
 **Open source (MIT): anyone can rewrite the core.**
 
-Kaipai is an AI video editor that runs on your own computer. Add your videos, photos and music and say what you want: it looks through the footage, picks the shots, cuts, adds captions and music, and exports the video. You watch it come together on the cutting desk, segment by segment; if something's off, just say so.
+Kaipai is an AI video editor that runs on your own computer. Add your videos, photos and music and say what you want: it looks through the footage, picks the shots, cuts, adds captions and music, and exports the video. Every version shows up in the conversation as a preview you can play; if something's off, just say so.
 
 ![Six videos Kaipai made on its own, playing side by side](assets/showcase.gif)
 
@@ -37,13 +37,13 @@ The pictures are AI-generated, with Codex on a ChatGPT subscription (not counted
 
 ## What it does
 
-- **Edits your footage**: add videos, photos and music, and say what you want. The cutting desk shows every version and why each segment is there; say what to change and it changes just that.
+- **Edits your footage**: add videos, photos and music, and say what you want. Every version is in the conversation, ready to play; say what to change and it changes just that.
 - **People talking**: it transcribes the speech, picks by sentence, cuts pauses and slips, and the captions follow the words.
 - **No footage? Fine**: with plugins it finds a public-domain story for a script, then generates pictures, clips and voice-over, and makes a short video.
 - **Save what worked as a workflow**: give it a new topic and it runs again in the background; queue up a batch.
 - **Break down a hit, make your own**: send a link to a video that took off. It takes apart every shot and transition, the pacing, the beat cuts and the hook of the first three seconds, and says why it works. Then it makes one on the same structure with all-new pictures and music, and puts it side by side with the original. Nothing of the original's footage, music or words goes in.
 - **A video craft knowledge base**: nearly 200 notes distilled from over 100 open-source projects: hooks and scripts, shot sizes and camera moves, AI prompts, editing rhythm, sound, captions, motion graphics, colour, each platform. It looks things up before it makes a video. The web app draws them as a clickable map, and Obsidian opens them as they are.
-- **Several agents at once**: watch each one work on the canvas, live.
+- **Several agents at once**: see how far each one has got, live in the conversation.
 - **Replay**: play back the conversation and every cut version, to see how the video was made, step by step.
 - **Plugins**: motion graphics and 3D titles (Remotion), AI images, AI voices and more, one click on the plugins page.
 

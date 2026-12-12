@@ -1,5 +1,21 @@
 [
   {
+    "id": "2026-12-12T10:10",
+    "date": "2026-12-12",
+    "zh": [
+      "项目页只剩对话：剪辑台、画布、左边的素材栏都拿掉了，对话在页面正中间。",
+      "开拍做出来的东西直接出现在对话里：每剪一版是一张能播放的小样卡，上面有「导出成片」；成片卡能播放、下载、复制发布文案；加进来的素材是一排缩略图，点开就能看。",
+      "打开以前的项目，之前的对话、小样和成片都在。右上角的「成片」按钮能一眼看完这个项目的全部成片和素材。加素材点输入框里的「＋」，或者把文件拖到页面上。",
+      "时间线和版本对比没有了，要改哪里直接说。"
+    ],
+    "en": [
+      "A project is now just the conversation: the cutting desk, the canvas and the footage column are gone, and the conversation sits in the middle of the page.",
+      "What 开拍 makes shows up right in the conversation: each version of the cut is a card you can play, with Export on it; finished videos play, download and offer their publishing copy; footage you add is a row of thumbnails that open on a click.",
+      "Opening an older project shows its earlier conversation, previews and videos. Videos at the top right lists everything the project has made and its footage. Add footage with + in the box, or drop files on the page.",
+      "The timeline and side-by-side comparison are gone; just say what to change."
+    ]
+  },
+  {
     "id": "2026-12-12T09:30",
     "date": "2026-12-12",
     "zh": [

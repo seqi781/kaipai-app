@@ -1,0 +1,204 @@
+// What the conversation shows besides words (App.tsx): each version of the cut as a player card with Export,
+// the files added as a row of thumbnails, and the background agents as progress cards. The project page is the
+// conversation alone; everything 开拍 makes appears in it, where it was made.
+import { useEffect, useRef, useState } from "react";
+import { Badge, NowLine, OPEN, elapsed, fmtClock, nowOf, statusKey, useNow, type Crew } from "./Crew";
+import { fileKind, fileUrl, fmtDur, thumbUrl, type T } from "./common";
+import "./talk.css";
+
+// ---- saved conversations (GET /api/sessions) ----
+export type SavedItem =
+  | { kind: "text"; text: string }
+  | { kind: "user"; text: string } // said mid-turn
+  | { kind: "tool"; name: string; call: string; result: string[]; error: boolean };
+export type SavedTurn = {
+  n: number;
+  started: string;
+  ended: string;
+  request: string;
+  items: SavedItem[];
+  made: { cuts: string[]; outputs: string[]; media: string[] };
+  status: "done" | "stopped" | "error" | string;
+  error?: string;
+  cost_usd?: number;
+};
+export type Session = {
+  id: string;
+  created: string | null;
+  lang: string | null;
+  turns: SavedTurn[];
+  task?: string; // a background agent's conversation
+  title?: string; // …and its task's title
+};
+
+// ---- versions of the cut (GET /api/cuts) ----
+export type Version = {
+  id: string;
+  title: string;
+  note: string;
+  aspect?: string;
+  segs: number;
+  duration: number;
+  preview: boolean; // its preview video is made
+  rendering?: boolean; // …or being made
+  task?: string | null;
+};
+const previewPath = (v: string) => `.lev/cache/previews/${v}.mp4`;
+
+/** The project's versions; fetched again when tick changes, and every second while a preview is being made. */
+export function useVersions(project: string, tick: number) {
+  const [versions, setVersions] = useState<Version[] | null>(null);
+  const [n, setN] = useState(0);
+  const waited = useRef(0);
+  useEffect(() => {
+    waited.current = 0;
+  }, [tick]);
+  useEffect(() => {
+    if (!project) return;
+    let off = false;
+    fetch(`/api/cuts?project=${encodeURIComponent(project)}`)
+      .then((r) => r.json())
+      .then((r) => !off && setVersions(r.versions ?? []))
+      .catch(() => {});
+    return () => {
+      off = true;
+    };
+  }, [project, tick, n]);
+  // a preview on its way (or a new version whose render hasn't started yet: looked at for 20 s)
+  const last = versions?.[versions.length - 1];
+  const waiting = !!versions?.some((v) => v.rendering) || (!!last && !last.preview && waited.current < 20);
+  useEffect(() => {
+    if (!waiting) return;
+    const id = window.setTimeout(() => (waited.current++, setN((x) => x + 1)), 1000);
+    return () => clearTimeout(id);
+  }, [waiting, versions]);
+  return versions;
+}
+
+/** One version of the cut in the conversation: its preview to play, and Export. */
+export function CutCard({
+  v,
+  versions,
+  project,
+  t,
+  busy,
+  onExport,
+}: {
+  v: string;
+  versions: Version[] | null;
+  project: string;
+  t: T;
+  busy: boolean;
+  onExport: (v: string) => void;
+}) {
+  const info = versions?.find((x) => x.id === v);
+  const n = v.replace(/^v/, "");
+  return (
+    <div className="result-card cut-card">
+      <div className="result-head">
+        <span>
+          <b>{t("tk_cut", { n })}</b>
+          {info && (
+            <span className="dim num">
+              {" "}
+              · {[info.title, info.aspect, info.duration ? fmtDur(info.duration) : ""].filter(Boolean).join(" · ")}
+            </span>
+          )}
+        </span>
+        {info && (
+          <button className="btn btn-solid btn-small" data-guide="export" disabled={busy} onClick={() => onExport(v)}>
+            {t("deskExport")}
+          </button>
+        )}
+      </div>
+      {!versions ? null : !info ? (
+        <p className="dim small">{t("tk_cutGone")}</p>
+      ) : info.preview ? (
+        <video
+          className="player"
+          data-guide="preview"
+          src={fileUrl(project, previewPath(v))}
+          poster={thumbUrl(project, previewPath(v))}
+          controls
+          playsInline
+          preload="none"
+        />
+      ) : (
+        <p className="cut-wait dim">
+          <span className="rec" aria-hidden="true" /> {t("tk_cutWait")}
+        </p>
+      )}
+      {info?.note && <p className="cut-note dim small">{info.note}</p>}
+    </div>
+  );
+}
+
+/** Files added to the project, as thumbnails; a click opens one. */
+export function MediaStrip({
+  names,
+  mtimes,
+  project,
+  t,
+  onOpen,
+}: {
+  names: string[];
+  mtimes: Map<string, number>;
+  project: string;
+  t: T;
+  onOpen: (name: string) => void;
+}) {
+  return (
+    <div className="media-strip" aria-label={t("media")}>
+      {names.map((name) => {
+        const kind = fileKind(name);
+        return (
+          <button key={name} type="button" className="media-chip" title={name} onClick={() => onOpen(name)}>
+            <span className="media-chip-pic">
+              {kind === "video" || kind === "image" ? (
+                <img src={thumbUrl(project, `media/${name}`, mtimes.get(name) ?? "")} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} />
+              ) : (
+                <span aria-hidden="true">{kind === "audio" ? "♪" : "·"}</span>
+              )}
+            </span>
+            <span className="media-chip-name">{name}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** The background agents at work in this project (and those that ended while the page was open). */
+export function CrewCards({ crew, t }: { crew: Crew; t: T }) {
+  const seen = useRef(new Set<string>());
+  for (const a of crew.agents) if (OPEN(a.task.status)) seen.current.add(a.task.id);
+  const shown = crew.agents.filter((a) => seen.current.has(a.task.id));
+  const now = useNow(shown.some((a) => OPEN(a.task.status)));
+  if (!shown.length) return null;
+  return (
+    <div className="crew-cards">
+      {shown.map((a) => {
+        const open = OPEN(a.task.status);
+        return (
+          <div key={a.task.id} className="crew-card">
+            <Badge letter={a.letter} color={a.color} status={a.task.status} size={30} />
+            <div className="crew-card-main">
+              <div className="crew-card-h">
+                <b>{a.task.title}</b>
+                <span className="dim small num">
+                  {t(statusKey(a.task.status))} · {fmtClock(elapsed(a.task, now))}
+                </span>
+              </div>
+              {open ? <NowLine now={nowOf(a, t)} /> : a.task.error ? <div className="small err-text">{a.task.error}</div> : null}
+            </div>
+            {open && (
+              <button className="btn btn-line btn-small" onClick={() => void crew.stop(a.task.id)}>
+                {t("stop")}
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

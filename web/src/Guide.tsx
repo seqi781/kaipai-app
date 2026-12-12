@@ -21,7 +21,6 @@ const lastOf = (name: string) => {
   return all.length ? all[all.length - 1] : null;
 };
 const modalOpen = () => !!document.querySelector(".modal-bg");
-const deskOff = () => q("view-desk")?.getAttribute("aria-pressed") === "false";
 const shelfOn = () => q("view-shelf")?.getAttribute("aria-pressed") === "true";
 const onIdeas = () => new URLSearchParams(location.search).get("page") === "ideas";
 const count = (url: string, key: string) =>
@@ -84,28 +83,28 @@ const STEPS: Step[] = [
   {
     id: "work",
     page: "work",
-    text: () => (deskOff() ? "g_toDesk" : "g_work"),
-    target: () => (deskOff() ? q("view-desk") : q("chat")),
+    text: () => "g_work",
+    target: () => q("composer"),
     done: () => (q("export") ? "play" : null),
   },
   {
     id: "play",
     page: "work",
-    text: () => (deskOff() ? "g_toDesk" : "g_play"),
-    target: () => (deskOff() ? q("view-desk") : q("preview")),
+    text: () => "g_play",
+    target: () => lastOf("preview") ?? lastOf("export"),
     button: ["g_next", "tweak"],
-    done: () => ((q("preview") as HTMLVideoElement | null)?.paused === false ? "tweak" : null),
+    done: () => ((lastOf("preview") as HTMLVideoElement | null)?.paused === false ? "tweak" : null),
   },
   { id: "tweak", page: "work", text: () => "g_tweak", target: () => q("composer"), button: ["g_next", "export"] },
   {
     id: "export",
     page: "work",
-    text: () => (deskOff() ? "g_toDesk" : "g_export"),
-    target: () => (deskOff() ? q("view-desk") : q("export")),
+    text: () => "g_export",
+    target: () => lastOf("export"),
     click: ["export", "exporting"],
     done: () => (lastOf("output") ? "download" : null),
   },
-  { id: "exporting", page: "work", text: () => "g_exporting", target: () => q("chat"), done: () => (lastOf("output") ? "download" : null) },
+  { id: "exporting", page: "work", text: () => "g_exporting", target: () => q("composer"), done: () => (lastOf("output") ? "download" : null) },
   { id: "download", page: "work", text: () => "g_download", target: () => lastOf("output"), button: ["g_next", "shelf"], click: ["output", "shelf"] },
   // the rest of 开拍, once each
   { id: "shelf", page: "work", text: () => (shelfOn() ? "g_shelfOpen" : "g_shelf"), target: () => (shelfOn() ? null : q("view-shelf")), button: ["g_next", "remember"] },

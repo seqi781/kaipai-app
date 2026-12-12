@@ -1,8 +1,7 @@
-// The shelf: what a project has made, at a glance (the first view of a project that has finished videos, App.tsx).
+// The shelf: what a project has made, at a glance (laid over the conversation by "Videos · n", App.tsx).
 // Finished videos as covers in their groups (playing muted under the pointer), then the footage as thumbnails.
 // A click opens the details in place: a big player, title, aspect, length, the publishing copy (to copy), download,
-// "Keep working on this" (puts a line naming the video in the chat box) and "Open the cutting desk" (the timeline,
-// on the cut version it was exported from). Footage opens in the same player.
+// "Keep working on this" (puts a line naming the video in the chat box). Footage opens in the same player.
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { coverUrl } from "./Stage";
 import type { ProjectWork } from "./Works";
@@ -30,7 +29,6 @@ export default function Shelf({
   open,
   onOpen,
   onContinue,
-  onDesk,
   upload,
 }: {
   t: T;
@@ -41,7 +39,6 @@ export default function Shelf({
   open: ShelfOpen;
   onOpen: (o: ShelfOpen) => void;
   onContinue: (w: ProjectWork) => void;
-  onDesk: (w?: ProjectWork) => void;
   upload: ReactNode;
 }) {
   const work = open?.kind === "work" ? works.find((w) => w.id === open.id) : undefined;
@@ -103,9 +100,6 @@ export default function Shelf({
               <button type="button" className="btn btn-solid btn-small" onClick={() => onContinue(work)}>
                 {t("sh_continue")}
               </button>
-              <button type="button" className="btn btn-line btn-small" onClick={() => onDesk(work)}>
-                {t("sh_openDesk")}
-              </button>
             </>
           )}
           <a className="btn btn-line btn-small" href={work ? fileUrl(project, work.file, true) : fileUrl(project, `media/${file!.name}`, true)}>
@@ -150,9 +144,6 @@ export default function Shelf({
           {t("output")}
           {works.length > 0 && <b className="num">{works.length}</b>}
         </h2>
-        <button type="button" className="btn btn-line btn-small" onClick={() => onDesk()}>
-          {t("sh_openDesk")}
-        </button>
       </div>
       {!loaded ? (
         <p className="dim">{t("loading")}</p>
