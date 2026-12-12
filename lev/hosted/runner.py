@@ -111,8 +111,9 @@ class DockerRunner:
     LABEL = "kaipai.hosted"
 
     def __init__(self, image: str = "kaipai-user:latest", memory: str = "3g", cpus: str = "2",
-                 network: str = "kaipai", user: int = 1000, pids: int = 1024):
+                 network: str = "kaipai", user: int = 1000, pids: int = 1024, env_file: str = ""):
         self.image, self.memory, self.cpus, self.network, self.user, self.pids = image, memory, cpus, network, user, pids
+        self.env_file = env_file  # the server's shared model keys (LEV_<PROVIDER>_API_KEY …), given to every user
         self.running: set[str] = set()
 
     @staticmethod
@@ -151,6 +152,8 @@ class DockerRunner:
                 "--pids-limit", str(self.pids), "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--user", f"{self.user}:{self.user}", "-v", f"{home}:/data/lev",
                 "-e", "LEV_HOME=/data/lev", "-e", "LEV_HOSTED=1"]
+        if self.env_file:
+            args += ["--env-file", self.env_file]
         shared = accounts.HOME / "plugins"  # market plugins everyone shares, installed by the server's owner
         if shared.is_dir():
             args += ["-v", f"{shared}:/data/lev/plugins:ro"]

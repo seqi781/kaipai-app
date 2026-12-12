@@ -13,6 +13,10 @@ Only what differs from the presets is stored. Version 1 files ({core, model, bas
 read and upgraded. A file from a newer 开拍 (version > 2) is read as far as possible, never rewritten.
 
 Environment overrides for one run: LEV_PROVIDER, LEV_MODEL.
+Keys from the environment (a server's shared keys, e.g. hosted 开拍): LEV_<PROVIDER>_API_KEY (LEV_OPENROUTER_API_KEY,
+LEV_CLAUDE_API_KEY …) is used when the user hasn't given that provider a key of their own.
+Claude: with a key (and optionally an Anthropic-compatible address) core A uses it; without, the SDK's own login or
+ANTHROPIC_API_KEY. On hosted 开拍 there is no login, so Claude needs a key.
 API keys never leave this module except to the provider itself: listings show them masked.
 """
 
@@ -115,7 +119,13 @@ def _merged(data: dict, pid: str) -> dict | None:
     if isinstance(p["name"], str):
         p["name"] = {"zh": p["name"], "en": p["name"]}
     p["models"] = [m if isinstance(m, dict) else {"id": str(m)} for m in p.get("models") or []]
+    if not p.get("api_key") and _env_key(pid):
+        p["api_key"], p["shared_key"] = _env_key(pid), True
     return p
+
+
+def _env_key(pid: str) -> str:
+    return os.environ.get(f"LEV_{re.sub(r'[^A-Z0-9]', '_', pid.upper())}_API_KEY", "").strip()
 
 
 def _mask(key: str) -> str:
@@ -123,7 +133,21 @@ def _mask(key: str) -> str:
 
 
 def _ready(p: dict) -> bool:
-    return p["type"] == "claude" or bool(p.get("api_key") and p.get("base_url"))
+    if p["type"] == "claude":  # without a key: the SDK's login, which hosted 开拍 doesn't have
+        return bool(p.get("api_key") or os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("CLAUDE_CODE_OAUTH_TOKEN")
+                    or os.environ.get("LEV_HOSTED") != "1")
+    return bool(p.get("api_key") and p.get("base_url"))
+
+
+def claude_env() -> dict:
+    """Environment for core A (agent and side calls): the key and address the user gave Claude, if any."""
+    p = _merged(_load(), "claude") or {}
+    env = {}
+    if p.get("api_key"):
+        env["ANTHROPIC_API_KEY"] = p["api_key"]
+    if p.get("base_url"):
+        env["ANTHROPIC_BASE_URL"] = p["base_url"]
+    return env
 
 
 def list_providers() -> list[dict]:
@@ -134,8 +158,8 @@ def list_providers() -> list[dict]:
     for pid in ids:
         p = _merged(data, pid)
         out.append({"id": pid, "type": p["type"], "name": p["name"], "base_url": p.get("base_url", ""),
-                    "key": _mask(p.get("api_key", "")), "ready": _ready(p), "builtin": pid in PRESETS,
-                    "models": p["models"]})
+                    "key": "" if p.get("shared_key") else _mask(p.get("api_key", "")), "ready": _ready(p),
+                    "shared_key": bool(p.get("shared_key")), "builtin": pid in PRESETS, "models": p["models"]})
     return out
 
 
@@ -193,8 +217,6 @@ def save_provider(pid: str, *, name: str | None = None, base_url: str | None = N
     Only the given fields change; api_key "" removes the key."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,31}", pid or ""):
         raise ProviderError("Provider id: lowercase letters, digits, - and _ (up to 32).")
-    if pid in PRESETS and PRESETS[pid]["type"] == "claude" and (base_url or api_key):
-        raise ProviderError("Claude uses the Claude Agent SDK's own login; nothing to set here.")
     data = _load()
     p = data.setdefault("providers", {}).setdefault(pid, {})
     if pid not in PRESETS:
@@ -255,6 +277,16 @@ def test(pid: str, model: str = "") -> dict:
     try:
         r = resolve(pid, model)
         if r["type"] == "claude":
+            if not r["api_key"]:  # the SDK's own login: assumed fine
+                return {"ok": True}
+            url = (r["base_url"] or "https://api.anthropic.com").rstrip("/") + "/v1/models?limit=1"
+            req = urllib.request.Request(url, headers={"x-api-key": r["api_key"], "anthropic-version": "2023-06-01"})
+            try:
+                urllib.request.urlopen(req, timeout=30).read()
+            except urllib.error.HTTPError as e:
+                return {"ok": False, "error": f"HTTP {e.code}: {e.read()[:300].decode('utf-8', 'replace')}"}
+            except (urllib.error.URLError, OSError) as e:
+                return {"ok": False, "error": str(e)[:300]}
             return {"ok": True}
         _request(r, "/chat/completions", {"model": r["model"], "max_tokens": 5,
                                           "messages": [{"role": "user", "content": "hi"}]}, timeout=60)

@@ -201,15 +201,25 @@ def create_agent(workdir: str, ask: AskFn | None = None, lang: str = "en",
     error_max_budget_usd）；核心 B 一样，按模型价格算（不知道价格时按一个保守的替代价估）。"""
     import sys
 
-    from .providers import ProviderError, resolve
+    from .providers import ProviderError, list_providers, resolve
 
     try:
         choice = resolve(provider, model)
     except ProviderError as e:
         if provider:  # asked for explicitly: let the caller say what's wrong
             raise
-        print(f"lev: {e} Using Claude instead.", file=sys.stderr)  # the saved choice broke: still start
-        choice = resolve("claude", "")
+        # the saved choice broke (or, on hosted 开拍, Claude has no key yet): still start, with the first provider
+        # that works, else Claude, whose first reply then says it needs signing in or a key
+        choice = None
+        for p in list_providers():
+            if p["ready"]:
+                try:
+                    choice = resolve(p["id"], None)
+                    break
+                except ProviderError:
+                    continue
+        choice = choice or {"provider": "claude", "type": "claude", "model": ""}
+        print(f"lev: {e} Using {choice['provider']} instead.", file=sys.stderr)
     if choice["type"] == "claude":
         from .claude_sdk import ClaudeSdkAgent
 

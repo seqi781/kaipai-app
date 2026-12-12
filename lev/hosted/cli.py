@@ -3,6 +3,7 @@
     lev hosted serve [--host 127.0.0.1] [--port 8791] [--max-running N] [--idle MINUTES]
                      [--no-signup] [--max-users N] [--signups-per-day N]
                      [--runner process|docker] [--image kaipai-user:latest] [--memory 3g] [--cpus 2]
+                     [--env-file FILE]
     lev hosted user list
     lev hosted user add NAME [--password P]
     lev hosted user passwd NAME [--password P]
@@ -55,7 +56,7 @@ def serve(a) -> None:
     from .runner import DockerRunner, Pool, ProcessRunner
 
     if a.runner == "docker":
-        runner = DockerRunner(image=a.image, memory=a.memory, cpus=a.cpus)
+        runner = DockerRunner(image=a.image, memory=a.memory, cpus=a.cpus, env_file=a.env_file)
     else:
         runner = ProcessRunner()
     if a.runner == "process" and a.host not in LOOPBACK and not a.allow_unisolated:
@@ -110,6 +111,8 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--image", default="kaipai-user:latest", help="docker: the users' image")
     s.add_argument("--memory", default="3g", help="docker: memory per user")
     s.add_argument("--cpus", default="2", help="docker: cores per user")
+    s.add_argument("--env-file", default="", help="docker: shared model keys for every user (LEV_CLAUDE_API_KEY=…, "
+                   "LEV_OPENROUTER_API_KEY=…); the agent can read them")
     s.add_argument("--allow-unisolated", action="store_true", help=argparse.SUPPRESS)
     u = sub.add_parser("user", help="accounts")
     usub = u.add_subparsers(dest="cmd", required=True)

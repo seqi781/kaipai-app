@@ -29,6 +29,7 @@ from claude_agent_sdk import (
 
 from . import ASKER, ASKER_DESCRIPTION, ASKER_SCHEMA, LOADER, AskFn, Event, background_denied, background_job, confirm_reason, handover, loader_description, plugin_request, user_question
 from .. import machine
+from .providers import claude_env
 from ..plugins import confirm_tools, plan as plugin_plan
 
 # 只读工具和插件工具本来就是故意免审批的，不需要这条提醒
@@ -76,7 +77,7 @@ class ClaudeSdkAgent:
             system_prompt=system_prompt(lang),
             model=model or None,  # opus / sonnet / haiku / a full id; None = the SDK's default
             cwd=workdir,
-            env=machine.agent_env(),  # low-priority ffmpeg / ffprobe wrappers first on PATH
+            env={**machine.agent_env(), **claude_env()},  # ffmpeg wrappers first on PATH; the user's Claude key
             mcp_servers=servers,
             tools=["Read", "Glob", "Bash"],
             # 只读工具和插件工具直接放行；Bash 交给 auto 模式判断
@@ -407,6 +408,7 @@ async def name_project(request: str, files: list[str], lang: str = "en") -> dict
         tools=[],
         max_turns=1,
         setting_sources=[],
+        env=claude_env(),
     )
     prompt = (f"<request>\n{request[:2000]}\n</request>\n\nMedia files:\n" + ("\n".join(files[:40]) or "(none)")
               + '\n\nReply with the JSON only.')
@@ -453,6 +455,7 @@ async def describe_media(header: str, frames: list[tuple[float, str]], lang: str
         tools=[],
         max_turns=3,
         setting_sources=[],
+        env=claude_env(),
         output_format={"type": "json_schema", "schema": DESCRIBE_SCHEMA},  # always valid JSON
     )
     data, cost = {}, None
