@@ -44,7 +44,6 @@ The pictures are AI-generated, with Codex on a ChatGPT subscription (not counted
 - **Break down a hit, make your own**: send a link to a video that took off. It takes apart every shot and transition, the pacing, the beat cuts and the hook of the first three seconds, and says why it works. Then it makes one on the same structure with all-new pictures and music, and puts it side by side with the original. Nothing of the original's footage, music or words goes in.
 - **A video craft knowledge base**: nearly 200 notes distilled from over 100 open-source projects: hooks and scripts, shot sizes and camera moves, AI prompts, editing rhythm, sound, captions, motion graphics, colour, each platform. It looks things up before it makes a video. The web app draws them as a clickable map, and Obsidian opens them as they are.
 - **Several agents at once**: see how far each one has got, live in the conversation.
-- **Replay**: play back the conversation and every cut version, to see how the video was made, step by step.
 - **Plugins**: motion graphics and 3D titles (Remotion), AI images, AI voices and more, one click on the plugins page.
 
 ![The video craft knowledge base: 196 notes drawn as a map, "The first 3 seconds" open with the openings that work](assets/knowledge-en.jpg)
@@ -90,39 +89,25 @@ kaipai
 
 Supports macOS (Apple Silicon, Intel), Windows 10 / 11 64-bit, Linux x86-64 / arm64. Needs 4 GB RAM or more (8 GB recommended) and 3 GB of disk. On an Intel Mac, `brew install ffmpeg` first.
 
-## First run
+## Docs
 
-The first time you open it, a guide walks you through making one video with a set of sample photos and music.
+How to use it, what it costs and what leaves your computer are in the [manual](manual/en/README.md) (the same pages on the website: https://seqi.usehooo.com/en/docs/ ):
 
-Kaipai needs an AI model. If you've signed in to [Claude Code](https://claude.com/claude-code) on this computer, it just works; or enter an API key for a model (Anthropic, OpenAI, DeepSeek, OpenRouter …) in Kaipai. The plugins page finds the tools and keys already on your computer and sets them up in one click.
+- [Kaipai Web or Kaipai Local](manual/en/choose.md): The two ways to use Kaipai side by side: who each is for, what each has and leaves out.
+- [Install, update, uninstall](manual/en/install.md): Kaipai Local: hand one sentence to your AI assistant, or install it yourself with npm; requirements and troubleshooting.
+- [Kaipai Web](manual/en/web.md): Signing up, entering a key, storage, and what Kaipai Web leaves out.
+- [First steps](manual/en/start.md): Finding your way around, the guided tour, connecting an AI model, your first video, memory, where projects live.
+- [Workflows, ideas and background tasks](manual/en/workflows.md): Save what worked as a workflow and it makes the next ones in the background; try a ready-made idea once and keep it.
+- [Plugins](manual/en/plugins.md): The built-in plugins and the plugin market: voice-over, images, motion graphics, web sources …
+- [Cost and privacy](manual/en/cost-privacy.md): What you pay for and how to cap it; what leaves your computer on Kaipai Local and on Kaipai Web.
+- [Command line](manual/en/cli.md): Kaipai Local's kaipai and lev commands, and the slash commands in a session.
 
-Projects and settings live in `lev/` in your home folder; upgrading or reinstalling leaves them alone.
+A few things up front:
 
-## What it costs
-
-Kaipai uses your own AI model, and that's where the money goes:
-
-- signed in to Claude Code on this computer, it uses your Claude subscription;
-- or enter an API key (Anthropic, OpenAI, DeepSeek, OpenRouter …) and pay the provider for what you use.
-
-For reference: the demo above cost $0.11, and the 35 videos averaged about $0.30 each (Claude Sonnet). Every turn shows what it cost, and workflows and background tasks can have a spending limit.
-
-## Privacy
-
-- Your media files stay on your computer. To understand them, Kaipai sends frames and text from them to the AI model you chose.
-- Installed Kaipai sends anonymous usage data once a day to help improve it: version, system, how each turn went, how long it took and what it cost, which tools were used. No conversations, file names, media or keys. Under Plugins → This computer in the web page you can see exactly what is sent and turn it off any time; `kaipai telemetry off` in a terminal turns it off too.
-
-## Upgrade
-
-Click "Update now" when the web page shows "Update available", or run `kaipai update` in a terminal.
-
-## Uninstall
-
-```sh
-npm uninstall -g kaipai
-```
-
-Then delete `lev/runtime/` (the runtime) in your home folder. Delete all of `lev/` to remove your projects too.
+- **Model**: Kaipai uses your own AI model. If [Claude Code](https://claude.com/claude-code) is signed in on your computer it just works, or enter an API key (Anthropic, OpenAI, DeepSeek, OpenRouter …). Kaipai itself is free; the 35 videos above averaged about $0.30 each (Claude Sonnet).
+- **Privacy**: your media stays on your computer; to understand it, Kaipai sends frames and text from it to the model you chose. Kaipai Local sends anonymous usage data once a day (no conversations, file names, media or keys); see exactly what under Plugins → This computer and turn it off there, or run `kaipai telemetry off`.
+- **Updating and uninstalling**: `kaipai update`; `npm uninstall -g kaipai`, then delete `lev/runtime/` in your home folder. Projects and settings live in `lev/` and are left alone by updates and reinstalls.
+- **Rather not install?** Kaipai Web (sign up and use it) is getting ready to open; see [Kaipai Web or Kaipai Local](manual/en/choose.md).
 
 ## Notes
 

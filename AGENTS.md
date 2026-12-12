@@ -22,6 +22,7 @@
   - `lev/changelog.json`：给用户看的更新日志，中英两份。
 - `web/`：网页前端（React + Vite）。界面文字在 `web/src/i18n/zh.json` 和 `en.json`。
 - `deploy/`：npm 包（`deploy/npm/`）、桌面版、更新脚本。
+- `manual/`：用户手册，中英各一份（`zh/`、`en/`，目录在 `index.json`），官网的文档页从这里取。功能、命令、界面文字变了，在同一次提交里改它。
 - `tests/smoke.py`：冒烟测试，不用账号和 Key。
 
 ### 从源码跑起来
@@ -84,6 +85,7 @@ You are in Kaipai's source repository. Kaipai is an AI video-editing agent: the 
   - `lev/changelog.json`: the changelog users see, in Chinese and English.
 - `web/`: the web front end (React + Vite). Interface text is in `web/src/i18n/zh.json` and `en.json`.
 - `deploy/`: the npm package (`deploy/npm/`), the desktop build, update scripts.
+- `manual/`: the user manual in Chinese and English (`zh/`, `en/`, contents in `index.json`); the website's docs pages are built from it. When a feature, command or label changes, change it in the same commit.
 - `tests/smoke.py`: a smoke test that needs no account or key.
 
 ### Running it from source

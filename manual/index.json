@@ -1,0 +1,90 @@
+[
+ {
+  "slug": "choose",
+  "zh": [
+   "网页版和本地版怎么选",
+   "两种用法的对照：谁适合哪个，各有什么、没有什么。"
+  ],
+  "en": [
+   "Kaipai Web or Kaipai Local",
+   "The two ways to use Kaipai side by side: who each is for, what each has and leaves out."
+  ]
+ },
+ {
+  "slug": "install",
+  "zh": [
+   "安装、升级和卸载",
+   "本地版：一句话交给 AI 助手装，或者自己用 npm 装；系统要求，出问题怎么办。"
+  ],
+  "en": [
+   "Install, update, uninstall",
+   "Kaipai Local: hand one sentence to your AI assistant, or install it yourself with npm; requirements and troubleshooting."
+  ]
+ },
+ {
+  "slug": "web",
+  "zh": [
+   "网页版",
+   "注册登录、填 Key、存储空间，网页版没有什么。"
+  ],
+  "en": [
+   "Kaipai Web",
+   "Signing up, entering a key, storage, and what Kaipai Web leaves out."
+  ]
+ },
+ {
+  "slug": "start",
+  "zh": [
+   "第一次用",
+   "界面、新手引导、连接 AI 模型、做第一条片、记忆、项目放在哪。"
+  ],
+  "en": [
+   "First steps",
+   "Finding your way around, the guided tour, connecting an AI model, your first video, memory, where projects live."
+  ]
+ },
+ {
+  "slug": "workflows",
+  "zh": [
+   "工作流、玩法和后台任务",
+   "做满意了存成工作流，换个题目它在后台再做一遍；现成的玩法试一次、收下。"
+  ],
+  "en": [
+   "Workflows, ideas and background tasks",
+   "Save what worked as a workflow and it makes the next ones in the background; try a ready-made idea once and keep it."
+  ]
+ },
+ {
+  "slug": "plugins",
+  "zh": [
+   "插件",
+   "内置插件和插件市场：配音、生图、动效、网页资料……"
+  ],
+  "en": [
+   "Plugins",
+   "The built-in plugins and the plugin market: voice-over, images, motion graphics, web sources …"
+  ]
+ },
+ {
+  "slug": "cost-privacy",
+  "zh": [
+   "花费和隐私",
+   "钱花在哪、怎么设上限；本地版和网页版各有哪些东西会离开你的电脑。"
+  ],
+  "en": [
+   "Cost and privacy",
+   "What you pay for and how to cap it; what leaves your computer on Kaipai Local and on Kaipai Web."
+  ]
+ },
+ {
+  "slug": "cli",
+  "zh": [
+   "命令行",
+   "本地版的 kaipai 和 lev 命令，以及对话里的斜杠命令。"
+  ],
+  "en": [
+   "Command line",
+   "Kaipai Local's kaipai and lev commands, and the slash commands in a session."
+  ]
+ }
+]
