@@ -315,7 +315,7 @@
   "wel_setModel": "Pick a model / add a key",
   "wel_changeModel": "Change model",
   "wel_failed": "That didn't work; try again.",
-  "wel_later": "Come back any time from Settings, bottom left, then Environment and models.",
+  "wel_later": "Come back any time from Settings, bottom left, then Setup and models.",
   "wel_skip": "Skip for now",
   "wel_done": "Done",
   "rp_agent": "Background agent “{title}” starts",
