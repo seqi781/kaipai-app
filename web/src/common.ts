@@ -87,3 +87,6 @@ export function uploadFile(project: string, file: File, onProgress: (loaded: num
 
 /** First message typed on the home page, sent by the workspace once it connects. */
 export const PENDING_KEY = "lev.pending";
+
+// the open-source repository: where people who can use a command line run 开拍 on their own computer
+export const GITHUB = "https://github.com/seqi781/kaipai-app";

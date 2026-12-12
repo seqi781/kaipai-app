@@ -201,10 +201,10 @@ export default function ModelPanel({
               <button key={x.id} className={x.id === sel ? "on" : ""} aria-current={x.id === sel} onClick={() => setSel(x.id)}>
                 <span className={"mp-dot" + (x.id === using.provider ? " use" : x.ready ? "" : " warn")} aria-hidden="true" />
                 <span className="mp-pname">{name(x)}</span>
-                {x.id === using.provider ? (
-                  <small>{t("modelInUse")}</small>
+                {!x.ready ? (
+                  <small className="warn">{t("modelNeedsKey")}</small>
                 ) : (
-                  !x.ready && <small className="warn">{t("modelNeedsKey")}</small>
+                  x.id === using.provider && <small>{t("modelInUse")}</small>
                 )}
               </button>
             ))}

@@ -2,13 +2,14 @@
 // the first-run guide (Guide.tsx), which a new install starts by itself.
 import { useEffect, useRef, useState } from "react";
 import type { Lang } from "./i18n";
-import type { T } from "./common";
+import { GITHUB, type T } from "./common";
 import ModelPanel from "./ModelPanel";
 
 type Sys = {
   hardware: { cores: number; ram_mb: number };
   tools: Record<string, { found: boolean; missing?: string[] | null }>;
   accounts: { claude: { logged_in: boolean } };
+  hosted?: boolean; // the web version: no computer to check; Claude needs a key
 };
 type Provider = { id: string; type: string; name: Record<Lang, string>; ready: boolean };
 type Providers = { current: { provider: string; model: string }; providers: Provider[] };
@@ -74,10 +75,11 @@ export default function Welcome({ t, lang, onClose, onGuide }: { t: T; lang: Lan
 
   // step 1: ffmpeg is the one thing 开拍 can't work without
   const ff = sys?.tools.ffmpeg;
-  const ffOk = sys ? !!ff?.found && !(ff.missing ?? []).length : null;
+  const hosted = !!sys?.hosted;
+  const ffOk = sys ? hosted || (!!ff?.found && !(ff.missing ?? []).length) : null;
   // step 2: the chosen provider can run (Claude: logged in on this computer; others: key + address)
   const cur = prov?.providers.find((p) => p.id === prov.current.provider);
-  const modelOk = !prov || !sys ? null : cur ? (cur.type === "claude" ? sys.accounts.claude.logged_in : cur.ready) : false;
+  const modelOk = !prov || !sys ? null : cur ? (cur.type === "claude" && !hosted ? sys.accounts.claude.logged_in : cur.ready) : false;
 
   return (
     <div className="modal-bg" onClick={onClose}>
@@ -95,6 +97,7 @@ export default function Welcome({ t, lang, onClose, onGuide }: { t: T; lang: Lan
         <p className="dim small">{t("wel_intro")}</p>
 
         <div className="modal-body wel-steps">
+          {!hosted && (
           <Step n={1} title={t("wel_computer")} ok={ffOk}>
             {!sys ? (
               <p className="dim small">{t("wel_checking")}</p>
@@ -110,13 +113,14 @@ export default function Welcome({ t, lang, onClose, onGuide }: { t: T; lang: Lan
               </p>
             )}
           </Step>
+          )}
 
-          <Step n={2} title={t("wel_model")} ok={modelOk}>
+          <Step n={hosted ? 1 : 2} title={t("wel_model")} ok={modelOk}>
             {cur && (
               <p className="small">
                 {t("wel_using", { name: cur.name[lang] ?? cur.id, model: prov?.current.model || t("modelDefault") })}{" "}
                 {modelOk === false && (
-                  <span className="wel-warn">{cur.type === "claude" ? t("wel_claudeLogin") : t("wel_needKey")}</span>
+                  <span className="wel-warn">{cur.type === "claude" && !hosted ? t("wel_claudeLogin") : t("wel_needKey")}</span>
                 )}
               </p>
             )}
@@ -125,7 +129,7 @@ export default function Welcome({ t, lang, onClose, onGuide }: { t: T; lang: Lan
             </button>
           </Step>
 
-          <Step n={3} title={t("wel_guide")} ok={null}>
+          <Step n={hosted ? 2 : 3} title={t("wel_guide")} ok={null}>
             <p className="small">{t("wel_guideAbout")}</p>
             <button className="btn btn-solid btn-small" onClick={onGuide}>
               {t("wel_guideStart")}
@@ -133,6 +137,14 @@ export default function Welcome({ t, lang, onClose, onGuide }: { t: T; lang: Lan
           </Step>
         </div>
 
+        {hosted && (
+          <p className="dim small">
+            {t("wel_selfHost")}{" "}
+            <a href={GITHUB} target="_blank" rel="noreferrer">
+              GitHub ↗
+            </a>
+          </p>
+        )}
         <div className="wel-foot">
           <span className="dim small">{t("wel_later")}</span>
           <button className="btn btn-line btn-small" onClick={onClose}>

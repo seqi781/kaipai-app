@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Shell from "./Shell";
 import "./plugins.css";
 import { initialLang, translator, type Key, type Lang } from "./i18n";
-import type { T } from "./common";
+import { GITHUB, type T } from "./common";
 
 type I18n = Partial<Record<Lang, { name?: string; description?: string }>>;
 type EnvItem = {
@@ -47,6 +47,7 @@ type Data = { installed: Installed[]; market: MarketItem[]; jobs: Record<string,
 type Tool = { found: boolean; path: string | null; on_path: boolean; version: string };
 type Suggestion = { id: string; kind: "plugin_key" | "provider_key" | "install"; plugin?: string; provider?: string; var: string; from: string; masked: string };
 type SystemInfo = {
+  hosted?: boolean; // the web version (lev/hosted): plugins come from the server; nothing to set up here
   hardware: {
     cores: number; cpu: string; ram_mb: number | null; ram_free_mb: number | null; disk_free_mb: number | null;
     gpus: { name: string; vram_mb: number }[];
@@ -173,6 +174,8 @@ export default function Plugins() {
   };
 
   const sys = useSystem(running, load, t);
+  const hosted = !!sys.info?.hosted;
+  const tabs: Tab[] = hosted ? ["installed"] : TABS;
 
   // cards that need something from you first, then the ones on, then the ones switched off
   const installed = useMemo(() => {
@@ -200,6 +203,14 @@ export default function Plugins() {
           <h1 className="display">{t("plugins")}</h1>
           <p className="pl-lead">{t("pl_lead")}</p>
           <p className="dim small">{t("pl_effect")}</p>
+          {hosted && (
+            <p className="dim small">
+              {t("pl_hostedMore")}{" "}
+              <a href={GITHUB} target="_blank" rel="noreferrer">
+                GitHub ↗
+              </a>
+            </p>
+          )}
           {error && (
             <p className="err-text" role="alert">
               {t("pl_error", { msg: error })}
@@ -207,11 +218,11 @@ export default function Plugins() {
           )}
         </header>
 
-        <SysStrip sys={sys} t={t} onMore={() => setTab("computer")} busy={running} />
+        {!hosted && <SysStrip sys={sys} t={t} onMore={() => setTab("computer")} busy={running} />}
 
         <section className="pl-body">
           <div className="pl-tabs" role="tablist" aria-label={t("plugins")}>
-            {TABS.map((x) => (
+            {tabs.map((x) => (
               <button
                 key={x}
                 type="button"
@@ -223,7 +234,7 @@ export default function Plugins() {
                 onClick={() => setTab(x)}
                 onKeyDown={(e) => {
                   if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-                  const next = TABS[(TABS.indexOf(x) + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+                  const next = tabs[(tabs.indexOf(x) + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
                   setTab(next);
                   document.getElementById(`pl-tab-${next}`)?.focus();
                 }}
@@ -251,7 +262,9 @@ export default function Plugins() {
           </div>
 
           <div id="pl-panel" role="tabpanel" aria-labelledby={`pl-tab-${tab}`}>
-            {tab === "computer" ? (
+            {hosted && tab !== "installed" ? (
+              <p className="dim">{t("pl_hostedMore")}</p>
+            ) : tab === "computer" ? (
               <SysDetail sys={sys} t={t} />
             ) : !data ? (
               <p className="dim">{t("loading")}</p>
@@ -261,7 +274,7 @@ export default function Plugins() {
               ) : (
                 <ul className="pl-list">
                   {installed.map((p) => (
-                    <InstalledCard key={p.name} p={p} t={t} lang={lang} act={act} />
+                    <InstalledCard key={p.name} p={p} t={t} lang={lang} act={act} hosted={hosted} />
                   ))}
                 </ul>
               )
@@ -286,11 +299,13 @@ function InstalledCard({
   t,
   lang,
   act,
+  hosted,
 }: {
   p: Installed;
   t: T;
   lang: Lang;
   act: (fn: () => Promise<void>) => Promise<void>;
+  hosted: boolean; // the server's plugins: can't be removed from here
 }) {
   const name = title(p, lang);
   const statusKey: Key = p.status === "ready" ? "pl_ready" : p.status === "needs_key" ? "pl_needsKey" : "pl_off";
@@ -323,7 +338,7 @@ function InstalledCard({
           {p.name}
           {p.version && ` · v${p.version}`}
         </span>
-        {p.source === "user" && (
+        {p.source === "user" && !hosted && (
           <button
             className="btn btn-line btn-small pl-remove"
             onClick={() =>

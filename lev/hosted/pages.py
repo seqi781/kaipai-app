@@ -16,6 +16,7 @@ TEXT = {
         "signup_closed": "现在不开放注册。", "full": "注册名额已满。",
         "too_many": "尝试太多次了，请过一会儿再试。",
         "privacy": "隐私说明",
+        "selfhost": "会用命令行？开拍是开源的，可以在自己电脑上免费运行 →",
         "privacy_body": [
             "我们保存：你的用户名、密码（只存加盐哈希，看不到原文）、登录用的 cookie，以及你在开拍里上传的素材、做的项目、设置和填的 Key。",
             "这些只用来让你使用开拍，不卖给、不分享给任何人。你的项目只有你自己能看到。",
@@ -39,6 +40,7 @@ TEXT = {
         "signup_closed": "Sign-ups are closed for now.", "full": "No more accounts can be made right now.",
         "too_many": "Too many tries. Please wait a while.",
         "privacy": "Privacy",
+        "selfhost": "Comfortable with a command line? Kaipai is open source: run it free on your own computer →",
         "privacy_body": [
             "We keep: your username, your password (only a salted hash, never the password itself), the sign-in "
             "cookie, and what you put into Kaipai: uploaded media, projects, settings and the keys you add.",
@@ -53,6 +55,8 @@ TEXT = {
     },
 }
 
+GITHUB = "https://github.com/seqi781/kaipai-app"
+
 STYLE = """
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
 font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f6f6f4;color:#1d1d1b}
@@ -65,6 +69,8 @@ button,.btn{display:block;width:100%;margin-top:22px;padding:12px;font-size:15px
 background:#1d1d1b;color:#fff;cursor:pointer;text-align:center;text-decoration:none}
 .err{background:#fdecea;color:#a12a1f;border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:4px}
 .foot{display:flex;justify-content:space-between;margin-top:18px;font-size:13px}.foot a{color:#6b6b66}
+.self{margin-top:16px;padding-top:14px;border-top:1px solid #eee;font-size:12px;color:#8a8a84;line-height:1.6}
+.self a{color:#8a8a84}
 """
 
 
@@ -97,7 +103,8 @@ def form(kind: str, lang: str, *, error: str = "", name: str = "", next_: str = 
             f'<label>{t["password"]}</label><input name="password" type="password" required '
             f'autocomplete="{"new-password" if kind == "signup" else "current-password"}">{again}'
             f'<button type="submit">{t[kind]}</button></form>'
-            f'<div class="foot">{switch or "<span></span>"}<a href="/{kind}{q}&lang={other}">{t["other"]}</a></div>')
+            f'<div class="foot">{switch or "<span></span>"}<a href="/{kind}{q}&lang={other}">{t["other"]}</a></div>'
+            f'<div class="self"><a href="{GITHUB}" target="_blank" rel="noreferrer">{t["selfhost"]} GitHub</a></div>')
     return _page(lang, body)
 
 

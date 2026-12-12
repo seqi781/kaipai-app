@@ -733,7 +733,7 @@ def create_app() -> FastAPI:
     @app.get("/api/system")
     def system_info(fresh: bool = False):
         info = system.detect() if fresh else system.cached()
-        return {**info, "suggestions": system.suggestions(info)}
+        return {**info, "suggestions": system.suggestions(info), "hosted": hosted.ON}
 
     @app.post("/api/system/apply")
     def system_apply(body: dict):
