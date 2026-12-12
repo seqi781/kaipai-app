@@ -58,6 +58,7 @@ def main() -> None:
     app = pkg / "app"
 
     shutil.copytree(REPO / "lev", app / "lev", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.rmtree(app / "lev" / "hosted" / "static" / "wall", ignore_errors=True)  # the web version's video wall (~1.1 MB): servers run from the repository
     keep = {p for g in KEEP_SOURCE for p in (app / "lev").glob(g)}
     if not compileall.compile_dir(app / "lev", quiet=1, legacy=True, workers=0):
         sys.exit("compile failed")
