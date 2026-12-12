@@ -16,6 +16,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev import ideas as I
 from lev import machine
@@ -38,6 +39,7 @@ def _instructions() -> str | None:
             "fix for one particular thing in this one video (a wrong word in one caption) stays here.")
 
 
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("workflow", instructions=_instructions())
 
 
@@ -88,7 +90,7 @@ async def workflow_save(workflow: dict[str, Any] | str) -> str:
             + _how_to_run(wf))
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def workflow_list(name: str | None = None) -> str:
     """The saved workflows (one line each), or one workflow in full (name: …) to read or change it."""
     if name:
@@ -170,7 +172,7 @@ async def workflow_export(name: str, to: str = "") -> str:
     return out + "\nOthers add it with workflow_import, or `lev workflow import FILE`."
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def idea_list() -> str:
     """The ideas: kinds of video to try, shared by 开拍, its plugins and other people (lev/ideas.py). An idea and a
     workflow are the same thing used two ways: an idea is shared, to try once in a conversation; a workflow is the
@@ -370,7 +372,7 @@ def _line(rec: dict) -> str:
     return s
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def workflow_runs(run: str | None = None, last: int = 10) -> str:
     """How the workflow runs are going: the last ones (one line each), or one run in full (run: its id) with its
     project (open its files to see what happened) and, when it failed, the end of its log."""

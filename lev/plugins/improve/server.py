@@ -22,11 +22,13 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev.projects import LEV_HOME
 
 # Server instructions go into the agent's system prompt (Claude core); the tool description alone wasn't enough:
 # in a test the agent worked around a missing ability with ffmpeg, said so, and never proposed it.
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("improve", instructions=(
     "Whenever 开拍's own tools can't do what the user asked and you work around it (Bash, ffmpeg, a script), or one "
     "of 开拍's tools fails or gets it wrong, call improve_propose in the same turn, before your final answer, without "
@@ -155,7 +157,7 @@ async def improve_propose(title: str, problem: str, evidence: str, suggestion: s
     return f"Sent: {p['pr']} (also kept in {DIR / (pid + '.json')}). Tell the user, with the link."
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def improve_list() -> str:
     """The improvement proposals already made (on GitHub: open, merged or closed; and ones kept only on this
     computer). Check it before improve_propose so the same problem isn't sent twice."""

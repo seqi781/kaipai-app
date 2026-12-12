@@ -56,6 +56,7 @@
 有转场就用 xfade；有叠加层或字幕，就再过一遍把它们一次烧上去；最后混声音（原声、旁白音效、配乐，
 配乐可以给人声让路），用 loudnorm 统一响度。照片只解码一次再 loop；有运镜的照片按两倍大做 zoompan，
 免得抖；模糊背景先缩小再糊。文字用 ASS 字幕（libass）。ffmpeg 都走 machine.run()（低优先级）。
+剪好的段、接好的画面、烧好字幕的画面都留一份（lev/render_cache.py）：下一版只重做改了的那几步。
 """
 
 import json
@@ -71,7 +72,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from . import machine, media_index, motion, transcript
+from . import machine, media_index, motion, render_cache, transcript
 
 FORMAT = "lev.cut@1"  # 只用到第 1 版字段的剪辑单仍存成 @1，旧版开拍也能出片
 FORMAT_V2 = "lev.cut@2"
@@ -1074,6 +1075,19 @@ def _ff(args: list[str], cwd: Path, timeout: float = 3600) -> None:
         raise CutError("ffmpeg failed: " + " | ".join(lines[-4:])[-600:])
 
 
+def _made(out: Path, parts: list, run, used: list[str]) -> str:
+    """做出 out 这个中间文件：同样的东西以前做过（parts 完全一样）就直接拿来（记进 used），不然跑 run() 并留一份。
+    返回它的哈希，给后面用到它的步骤算自己的哈希。"""
+    k = render_cache.key(*parts)
+    out.unlink(missing_ok=True)  # 可能是缓存里那份的硬链接：先断开，免得 ffmpeg 直接写进缓存
+    if render_cache.take(k, out):
+        used.append(k)
+    else:
+        run()
+        render_cache.keep(k, out)
+    return k
+
+
 def _lerp(points: list[tuple[float, float]]) -> str:
     """随时间（这一段里的秒数 t）线性变化的数，写成 ffmpeg 表达式：[(t, 值), …]，t 从小到大。"""
     if not points:
@@ -1088,10 +1102,10 @@ def _lerp(points: list[tuple[float, float]]) -> str:
 
 
 def _render_seg(tmp: Path, i: int, s: dict, src: Path, info: dict, frames: int, tail: int, last: bool,
-                keep: float, W: int, H: int, enc: list[str], look: str = "", lut: Path | None = None) -> Path:
+                keep: float, W: int, H: int, enc: list[str], look: str, lut: Path | None, used: list[str]) -> tuple[Path, str]:
     """剪一段：统一成 W×H、30 帧、48k 立体声（后面才能接起来）。frames = 这一段在片子里的帧数，
     tail = 给转场多剪的尾巴帧数。中间文件用 mkv + PCM 声音，接的时候不会有声音缝隙。
-    look = 调色预设名；lut = 查色表文件（look 是 media/….cube 时）。"""
+    look = 调色预设名；lut = 查色表文件（look 是 media/….cube 时）。返回 (文件, 哈希)；以前剪过一样的就直接用。"""
     img = info.get("kind") == "image"
     n = frames + tail + (1 if tail else 0)  # 尾巴多一帧，xfade 不会因为差一帧把画面丢掉
     length = n / FPS
@@ -1127,8 +1141,10 @@ def _render_seg(tmp: Path, i: int, s: dict, src: Path, info: dict, frames: int, 
     elif lut:  # 查色表拷进临时文件夹，滤镜里只写文件名，路径里的特殊字符不用转义
         shutil.copyfile(lut, tmp / f"lut{i}.cube")
         post.append(f"lut3d=file=lut{i}.cube")
+    ass = None
     if s.get("text"):
-        (tmp / f"t{i}.ass").write_text(_ass(s["text"], s.get("text_style") or "caption", main, W, H), encoding="utf-8")
+        ass = _ass(s["text"], s.get("text_style") or "caption", main, W, H)
+        (tmp / f"t{i}.ass").write_text(ass, encoding="utf-8")
         post.append(f"subtitles=t{i}.ass")
     if last and s.get("trans") in ("fade", "black", "white"):  # 片尾渐黑 / 渐白
         d = min(float(s.get("trans_dur") or 0.5), main)
@@ -1152,19 +1168,22 @@ def _render_seg(tmp: Path, i: int, s: dict, src: Path, info: dict, frames: int, 
     out = tmp / f"s{i}.mkv"
     args += ["-filter_complex", ";".join(graph), "-map", "[v]", "-map", amap, "-frames:v", str(n),
              "-r", str(FPS), *enc, "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", "-t", f"{length:.4f}", out.name]
-    _ff(args, tmp)
-    return out
+    # 临时文件名里的序号不算进哈希：前面加一段、挪了位置，这一段照样能用
+    plain = [a.replace(f"t{i}.ass", "t.ass").replace(f"lut{i}.cube", "lut.cube") for a in args[:-1]]
+    parts = ["seg", plain, render_cache.stamp(src), ass, render_cache.stamp(lut) if lut else None]
+    return out, _made(out, parts, lambda: _ff(args, tmp), used)
 
 
 def _join(tmp: Path, files: list[Path], segs: list[dict], frames: list[int], tails: list[int], plain: bool,
-          enc: list[str]) -> Path:
-    """接起来：全是直接切就用 concat（不重新编码）；有转场就用 xfade 一段段叠上去。"""
+          enc: list[str], keys: list[str], used: list[str]) -> tuple[Path, str]:
+    """接起来：全是直接切就用 concat（不重新编码）；有转场就用 xfade 一段段叠上去。
+    keys：各段的哈希。返回 (文件, 哈希)。"""
     out = tmp / "joined.mkv"
     if plain:
         (tmp / "list.txt").write_text("".join(f"file '{f.name}'\n" for f in files), encoding="utf-8")
         _ff(["ffmpeg", "-v", "error", "-y", "-nostdin", "-f", "concat", "-safe", "0", "-i", "list.txt",
              "-c", "copy", out.name], tmp)
-        return out
+        return out, render_cache.key("concat", keys)  # 很快，不用留
     g = []
     for i in range(len(files)):
         g.append(f"[{i}:v]settb=AVTB,setpts=PTS-STARTPTS[v{i}]")
@@ -1179,9 +1198,9 @@ def _join(tmp: Path, files: list[Path], segs: list[dict], frames: list[int], tai
         prev = f"x{i}"
     g.append("".join(f"[a{i}]" for i in range(len(files))) + f"concat=n={len(files)}:v=0:a=1[a]")
     inputs = [x for f in files for x in ("-i", f.name)]
-    _ff(["ffmpeg", "-v", "error", "-y", "-nostdin", *inputs, "-filter_complex", ";".join(g), "-map", f"[{prev}]",
-         "-map", "[a]", "-r", str(FPS), *enc, "-c:a", "pcm_s16le", "-frames:v", str(sum(frames)), out.name], tmp)
-    return out
+    args = ["ffmpeg", "-v", "error", "-y", "-nostdin", *inputs, "-filter_complex", ";".join(g), "-map", f"[{prev}]",
+            "-map", "[a]", "-r", str(FPS), *enc, "-c:a", "pcm_s16le", "-frames:v", str(sum(frames)), out.name]
+    return out, _made(out, ["join", args, keys], lambda: _ff(args, tmp), used)
 
 
 _CJK = "⺀-鿿가-힯"
@@ -1445,9 +1464,9 @@ def _overlay_ass(cut: dict, W: int, H: int) -> str | None:
 
 
 def _overlay(tmp: Path, picture: Path, cut: dict, layers: list[tuple[dict, Path]], W: int, H: int,
-             nframes: int, enc: list[str]) -> Path:
+             nframes: int, enc: list[str], key: str, used: list[str]) -> Path:
     """叠加层和字幕一次烧上去：图片、视频按时间叠在画面上（后面的在上面），文字和字幕写进一份 ASS。
-    什么都没有就原样返回（第 1 版的剪辑单不多花这一遍）。"""
+    什么都没有就原样返回（第 1 版的剪辑单不多花这一遍）。key：picture 的哈希。"""
     ass = _overlay_ass(cut, W, H)
     if not layers and not ass:
         return picture
@@ -1481,8 +1500,9 @@ def _overlay(tmp: Path, picture: Path, cut: dict, layers: list[tuple[dict, Path]
         prev = "t"
     g.append(f"[{prev}]format=yuv420p[vout]")
     out = tmp / "overlaid.mkv"
-    _ff([*args, "-filter_complex", ";".join(g), "-map", "[vout]", "-an", "-frames:v", str(nframes),
-         "-r", str(FPS), *enc, out.name], tmp)
+    args += ["-filter_complex", ";".join(g), "-map", "[vout]", "-an", "-frames:v", str(nframes),
+             "-r", str(FPS), *enc, out.name]
+    _made(out, ["overlay", args, key, ass, [render_cache.stamp(src) for _, src in layers]], lambda: _ff(args, tmp), used)
     return out
 
 
@@ -1662,23 +1682,29 @@ def render(workdir, version: str | None = None, quality: str = "preview") -> dic
     tmp_root.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix=f"{'final' if final else 'preview'}-{cut['id']}-", dir=tmp_root))
     try:
-        with ThreadPoolExecutor(max(1, machine.profile().get("jobs") or 1)) as pool:
-            futs = [pool.submit(_render_seg, tmp, i, s, src, info, frames[i], tails[i], i == last, keep, W, H, enc,
-                                look, lut)
-                    for i, (s, src, info, look, lut) in enumerate(items)]
-            try:
-                files = [f.result() for f in futs]
-            except BaseException:
-                for f in futs:
-                    f.cancel()
-                raise
-        joined = _join(tmp, files, segs, frames, tails, plain, enc)
-        got = _video_frames(joined)
-        if got is not None and got < sum(frames) - 3:  # 不交出一条后半截没画面的片子
-            raise CutError(f"The joined picture is only {got / FPS:.1f}s long, but the cut is {total:.1f}s.")
+        used: list[str] = []  # 这次用到的旧画面（render_cache）
+        while True:
+            with ThreadPoolExecutor(max(1, machine.profile().get("jobs") or 1)) as pool:
+                futs = [pool.submit(_render_seg, tmp, i, s, src, info, frames[i], tails[i], i == last, keep, W, H, enc,
+                                    look, lut, used)
+                        for i, (s, src, info, look, lut) in enumerate(items)]
+                try:
+                    done = [f.result() for f in futs]
+                except BaseException:
+                    for f in futs:
+                        f.cancel()
+                    raise
+            joined, key = _join(tmp, [f for f, _ in done], segs, frames, tails, plain, enc, [k for _, k in done], used)
+            got = _video_frames(joined)
+            if got is None or got >= sum(frames) - 3:
+                break
+            if not used:  # 不交出一条后半截没画面的片子
+                raise CutError(f"The joined picture is only {got / FPS:.1f}s long, but the cut is {total:.1f}s.")
+            render_cache.drop(used)  # 也许是哪份旧画面坏了：扔掉，全部重做一次
+            used.clear()
         if cut.get("captions") == "auto":  # 按转写现算，重新剪过也对得上
             cut = {**cut, "captions": auto_captions(workdir, cut)}
-        picture = _overlay(tmp, joined, cut, layers, W, H, sum(frames), enc)
+        picture = _overlay(tmp, joined, cut, layers, W, H, sum(frames), enc, key, used)
         sound = any(info.get("kind") != "image" and info.get("audio") for _, _, info, _, _ in items)
         mixed = _mix(tmp, joined, cut, music, total, sound, sounds, picture)
         if final:
@@ -1689,6 +1715,7 @@ def render(workdir, version: str | None = None, quality: str = "preview") -> dic
             os.replace(mixed, dst)  # 整个换上去：网页不会读到写了一半的小样
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+        render_cache.prune()
     return {"version": cut["id"], "file": dst.relative_to(workdir).as_posix(), "duration": _r2(total)}
 
 

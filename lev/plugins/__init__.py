@@ -93,6 +93,17 @@ def _mask(value: str) -> str:
 
 # ---------- 清单 ----------
 
+def _shipped_tools() -> dict[str, list]:
+    """市场插件里代码随开拍发布的（${LEV_PLUGINS}/market/…）现在有哪些工具。装的时候清单是抄下来的一份，开拍更新后代码
+    多了工具，抄的那份里没有；以市场里现在写的为准。"""
+    try:
+        entries = json.loads(MARKET.read_text(encoding="utf-8")).get("plugins") or []
+        return {e["name"]: t for e in entries if "${LEV_PLUGINS}" in json.dumps(e.get("mcpServers") or {})
+                and (t := ((e.get("metadata") or {}).get("lev") or {}).get("tools"))}
+    except (OSError, ValueError, KeyError):
+        return {}
+
+
 def _read_manifests() -> list[tuple[dict, Path, str]]:
     """所有合法清单：(清单, 插件目录, "builtin"/"user")。不合法的打警告跳过，不让开拍起不来。"""
     found, names = [], set()
@@ -103,6 +114,8 @@ def _read_manifests() -> list[tuple[dict, Path, str]]:
                 name = m["name"]
                 servers = m.get("mcpServers") or {}
                 lev = (m.get("metadata") or {}).get("lev") or {}
+                if source == "user" and "${LEV_PLUGINS}" in json.dumps(servers) and name in (now := _shipped_tools()):
+                    lev["tools"] = now[name]
                 tools = lev.get("tools") or []
                 if not isinstance(servers, dict) or not isinstance(tools, list):
                     raise ValueError("mcpServers must be an object, metadata.lev.tools a list")

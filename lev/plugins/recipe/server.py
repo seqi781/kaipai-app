@@ -14,9 +14,11 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev import recipes as R
 
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("recipe")
 
 
@@ -168,7 +170,7 @@ async def recipe_run(name: str, urls: list[str] | str | None = None) -> str:
     return json.dumps(out, ensure_ascii=False, indent=1)
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def recipe_list(name: str | None = None) -> str:
     """The saved recipes (one line each), or one recipe in full (name: …) with its rules and the result the user
     checked."""

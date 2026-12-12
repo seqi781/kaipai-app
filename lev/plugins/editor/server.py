@@ -5,9 +5,11 @@ import subprocess
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
 
 from lev import machine
 
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("editor")
 
 
@@ -18,7 +20,7 @@ def _run(cmd: list[str]) -> str:
     return r.stdout
 
 
-@mcp.tool()
+@mcp.tool(annotations=READ)
 def probe(path: str) -> str:
     """Get video info: duration, resolution, frame rate, audio tracks."""
     out = _run(["ffprobe", "-v", "error", "-print_format", "json",

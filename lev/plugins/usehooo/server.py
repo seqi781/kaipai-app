@@ -19,13 +19,15 @@ import time
 import uuid
 import wave
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import httpx
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev import bible as project_bible
+from lev import jobs as project_jobs
 from lev import shots as project_shots
 
 BASE = os.environ.get("USEHOOO_BASE_URL", "https://api.usehooo.com/v1").rstrip("/")
@@ -33,9 +35,12 @@ RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9
 TTS_MAX = 600  # characters per speech request
 VIDEO_BATCH = 12  # clips per ai_videos call
 IMAGE_BATCH = 12  # images per ai_images call
-AT_ONCE = 8  # images or clips of one batch generating at the same time (the account's limit; past it: 429, wait)
+AT_ONCE = 8  # images and clips generating at the same time, over all calls (the account's limit; past it: 429, wait)
 API_AT_ONCE = 3  # requests with the key in flight at the same time (the docs' limit per key)
 _api_slots: asyncio.Semaphore | None = None
+_gen_slots: asyncio.Semaphore | None = None
+_taken: set[Path] = set()  # names given to files still being made (several calls may be at work at once)
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 
 mcp = MCPServer("usehooo")
 
@@ -48,6 +53,14 @@ def _api() -> asyncio.Semaphore:
     return _api_slots
 
 
+def _making() -> asyncio.Semaphore:
+    """A place among the images and clips generating right now."""
+    global _gen_slots
+    if _gen_slots is None:
+        _gen_slots = asyncio.Semaphore(AT_ONCE)
+    return _gen_slots
+
+
 def _retry_after(r: httpx.Response, default: float) -> float:
     try:
         return max(float(r.headers.get("retry-after") or 0), default)
@@ -57,6 +70,9 @@ def _retry_after(r: httpx.Response, default: float) -> float:
 
 def _out(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False, indent=1)
+
+
+Note = Callable[[dict], None]  # lev/jobs.py: keeps what is needed to fetch the result later
 
 
 def _headers() -> dict:
@@ -108,19 +124,18 @@ async def _post(c: httpx.AsyncClient, path: str, body: dict, idempotent: bool = 
     return r
 
 
-def _name(name: str | None, kind: str, ext: str, taken: set | None = None) -> Path:
-    """media/<name>.<ext>, never overwriting: ai-image-1.webp, my-shot-2.mp4 … (taken: names already given to
-    other clips of the same batch)."""
+def _name(name: str | None, kind: str, ext: str) -> Path:
+    """media/<name>.<ext>, never overwriting: ai-image-1.webp, my-shot-2.mp4 …, nor a name given to a file still
+    being made (_taken: give it back with _taken.discard once the file is there, or won't come)."""
     stem = re.sub(r"[^\w\-]+", "-", (name or "").strip(), flags=re.UNICODE).strip("-")[:60] or f"ai-{kind}"
     media = Path.cwd() / "media"
     media.mkdir(exist_ok=True)
-    taken = taken if taken is not None else set()
     p = media / f"{stem}.{ext}"
     i = 2
-    while p.exists() or p in taken:
+    while p.exists() or p in _taken:
         p = media / f"{stem}-{i}.{ext}"
         i += 1
-    taken.add(p)
+    _taken.add(p)
     return p
 
 
@@ -250,6 +265,7 @@ async def ai_image(
     model: str = "muse-image",
     bible: list[str] | None = None,
     shot: str | None = None,
+    background: bool = False,
 ) -> str:
     """Generate one AI image and save it into media/ (takes 30 s to 2 min; costs money, ¥0.03 per image with
     muse-image). Use it for shots the user has no footage for: illustrations, backgrounds, covers, scenes.
@@ -268,10 +284,13 @@ async def ai_image(
     add their look and their reference pictures (after yours). bible: more entries to add by name, or [] for none
     (a shot where someone must look different on purpose). The result's "bible" lists what was used.
     shot: the shot on the project's shot list this image is for ("s3"): the file is recorded as a take of it, and
-    the shot's cast comes from the bible."""
+    the shot's cast comes from the bible.
+    background: true returns right away with a job id and you go on with other work; get the file with ai_wait."""
     body, meta = _image_body(prompt, aspect_ratio, reference_images, model, bible, shot)
+    if background:
+        return _background("1 image", [(name or "image 1", lambda c, note: _image(c, body, name, meta, note))])
     async with httpx.AsyncClient() as c:
-        return _out(await _image(c, body, name, meta=meta))
+        return _out(await _image(c, body, name, meta))
 
 
 def _image_body(prompt: Any, aspect_ratio: Any = "9:16", reference_images: Any = None, model: Any = "muse-image",
@@ -292,31 +311,44 @@ def _image_body(prompt: Any, aspect_ratio: Any = "9:16", reference_images: Any =
     return body, {"bible": used, "shot": sh and sh["id"]}
 
 
-async def _image(c: httpx.AsyncClient, body: dict, name: str | None, taken: set | None = None,
-                 meta: dict | None = None) -> dict:
+async def _image(c: httpx.AsyncClient, body: dict, name: str | None, meta: dict | None = None,
+                 note: Note | None = None) -> dict:
     """Generate one image and save it into media/. While usehooo's queue or the account is full (429
     capacity_full / too_many_tasks: other images of a batch, other agents), it waits its turn (up to 10 min)."""
-    start = time.monotonic()
-    while True:
-        r = await _post(c, "/images/generations", body)
-        if r.status_code in (200, 202):
-            break
-        if r.status_code != 429 or time.monotonic() - start > 10 * 60:
-            raise _error(r)
-        await asyncio.sleep(_retry_after(r, 15))
-    task = r.json()
-    if task.get("status") != "completed" or not task.get("data"):
-        task = await _poll(c, f"{BASE}/images/tasks/{task['id']}", 10 * 60)
+    async with _making():
+        start = time.monotonic()
+        while True:
+            r = await _post(c, "/images/generations", body)
+            if r.status_code in (200, 202):
+                break
+            if r.status_code != 429 or time.monotonic() - start > 10 * 60:
+                raise _error(r)
+            await asyncio.sleep(_retry_after(r, 15))
+        task = r.json()
+        data = {"kind": "image", "id": task.get("id"), "name": name, "meta": meta, "model": body.get("model"),
+                "prompt": body.get("prompt")}
+        if note and data["id"]:
+            note(data)  # paid from here on: a job can fetch it later even if this process ends
+        return await _image_made(c, data, task)
+
+
+async def _image_made(c: httpx.AsyncClient, data: dict, task: dict | None = None) -> dict:
+    """Wait for an image usehooo is making and save it into media/."""
+    if not task or task.get("status") != "completed" or not task.get("data"):
+        task = await _poll(c, f"{BASE}/images/tasks/{data['id']}", 10 * 60)
     url = (task.get("data") or [{}])[0].get("url") or task.get("url")
     ext = Path(url.split("?")[0]).suffix.lstrip(".") or "png"
-    dest = _name(name, "image", ext, taken)
-    await _download(c, url, dest)
+    dest = _name(data.get("name"), "image", ext)
+    try:
+        await _download(c, url, dest)
+    finally:
+        _taken.discard(dest)
     out = {"path": str(dest.relative_to(Path.cwd())), "model": task.get("model"), "cost": _cost(task)}
-    return _record(meta, out, body.get("model") or "ai_image", body.get("prompt") or "")
+    return _record(data.get("meta"), out, data.get("model") or "ai_image", data.get("prompt") or "")
 
 
 @mcp.tool(structured_output=False)
-async def ai_images(images: list[dict[str, Any]]) -> str:
+async def ai_images(images: list[dict[str, Any]], background: bool = False) -> str:
     """Generate several AI images at the same time and save them into media/: up to 12 per call (8 generating at
     once; past the account's limit an image waits its turn), so a set (the starting frames of a video's clips,
     covers to choose from) takes about as long as its slowest images instead of a minute each, one after another. images: a list of {"prompt", "aspect_ratio" (default "9:16"),
@@ -324,7 +356,9 @@ async def ai_images(images: list[dict[str, Any]]) -> str:
     followed too) (¥0.03 per image with muse-image). Every
     image gets its own result (path, cost, or its error); one failing doesn't stop the others. An image that
     needs another as its reference (a product shot made first, then the scenes with it) has to exist first:
-    make that one with ai_image, then the rest here."""
+    make that one with ai_image, then the rest here.
+    background: true returns right away with a job id; get the files with ai_wait. Use it whenever there is other
+    work to do meanwhile (the voice-over, transcripts, music, the cut list)."""
     if not images:
         raise ToolError("No images.")
     if len(images) > IMAGE_BATCH:
@@ -339,16 +373,16 @@ async def ai_images(images: list[dict[str, Any]]) -> str:
             todo.append((body, x.get("name") if isinstance(x.get("name"), str) else None, meta))
         except ToolError as e:
             raise ToolError(f"Image {i}: {e}") from None
-    taken: set = set()
-
-    slots = asyncio.Semaphore(AT_ONCE)
+    if background:
+        return _background(f"{len(todo)} images", [
+            (name or f"image {i}", lambda c, note, b=body, n=name, m=meta: _image(c, b, n, m, note))
+            for i, (body, name, meta) in enumerate(todo, 1)])
 
     async def one(c: httpx.AsyncClient, i: int, body: dict, name: str | None, meta: dict) -> dict:
-        async with slots:
-            try:
-                return {"image": i, **await _image(c, body, name, taken, meta)}
-            except Exception as e:  # noqa: BLE001  one image's trouble mustn't lose the others
-                return {"image": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
+        try:
+            return {"image": i, **await _image(c, body, name, meta)}
+        except Exception as e:  # noqa: BLE001  one image's trouble mustn't lose the others
+            return {"image": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
 
     async with httpx.AsyncClient() as c:
         results = await asyncio.gather(*(one(c, i, body, name, meta) for i, (body, name, meta) in enumerate(todo, 1)))
@@ -396,27 +430,64 @@ def _clip(prompt: Any, duration: Any = 5, aspect_ratio: Any = "9:16", images: An
     return {"body": body, "name": name if isinstance(name, str) else None, "meta": {"bible": used, "shot": sh and sh["id"]}}
 
 
-async def _video(c: httpx.AsyncClient, clip: dict, taken: set | None = None) -> dict:
+async def _video(c: httpx.AsyncClient, clip: dict, note: Note | None = None) -> dict:
     """Generate one clip and save it into media/. While the account already has as many clips generating as it
     may (429 too_many_tasks: other clips of a batch, other agents), it waits for one to finish (up to 20 min)."""
-    start = time.monotonic()
-    while True:
-        r = await _post(c, "/videos", clip["body"])
-        if r.status_code in (200, 201, 202):
-            break
-        if r.status_code != 429 or time.monotonic() - start > 20 * 60:
-            raise _error(r)
-        await asyncio.sleep(_retry_after(r, 20))
-    task = await _poll(c, f"{BASE}/videos/{r.json()['id']}", 30 * 60)
-    dest = _name(clip["name"], "video", "mp4", taken)
-    await _download(c, task["url"], dest)
+    async with _making():
+        start = time.monotonic()
+        while True:
+            r = await _post(c, "/videos", clip["body"])
+            if r.status_code in (200, 201, 202):
+                break
+            if r.status_code != 429 or time.monotonic() - start > 20 * 60:
+                raise _error(r)
+            await asyncio.sleep(_retry_after(r, 20))
+        data = {"kind": "video", "id": r.json()["id"], "name": clip["name"], "meta": clip.get("meta"),
+                "model": clip["body"].get("model"), "prompt": clip["body"].get("prompt")}
+        if note:
+            note(data)  # paid from here on: a job can fetch it later even if this process ends
+        return await _video_made(c, data)
+
+
+async def _video_made(c: httpx.AsyncClient, data: dict) -> dict:
+    """Wait for a clip usehooo is making and save it into media/."""
+    task = await _poll(c, f"{BASE}/videos/{data['id']}", 30 * 60)
+    dest = _name(data.get("name"), "video", "mp4")
+    try:
+        await _download(c, task["url"], dest)
+    finally:
+        _taken.discard(dest)
     out = {"path": str(dest.relative_to(Path.cwd())), "seconds": task.get("duration_seconds"),
            "size": task.get("aspect_ratio"), "cost": _cost(task)}
-    _record(clip.get("meta"), out, clip["body"].get("model") or "ai_video", clip["body"].get("prompt") or "")
+    _record(data.get("meta"), out, data.get("model") or "ai_video", data.get("prompt") or "")
     if await asyncio.to_thread(_sound, dest) is False:
         out["sound"] = False
         out["note"] = "This clip came without sound: add sound in the cut, or make it again if it needs its own."
     return out
+
+
+async def _resume(data: dict) -> dict:
+    """A job left by an earlier process (the conversation was closed): fetch what usehooo was already making."""
+    async with httpx.AsyncClient() as c:
+        return await (_video_made if data.get("kind") == "video" else _image_made)(c, data)
+
+
+_jobs = project_jobs.Jobs("usehooo", _resume)
+
+
+def _background(what: str, todo: list[tuple[str, Callable[[httpx.AsyncClient, Note], Any]]]) -> str:
+    """Start a job (lev/jobs.py) for background=true. todo: (label, make), make(client, note) -> a result."""
+    _headers()  # no key: say so now
+    _jobs.adopt()
+
+    def runner(make):
+        async def run(note: Note) -> dict:
+            async with httpx.AsyncClient() as c:
+                return await make(c, note)
+        return run
+
+    return _out(project_jobs.started(_jobs.start(what, [(label, runner(make)) for label, make in todo]), len(todo),
+                                     "ai_wait"))
 
 
 @mcp.tool(structured_output=False)
@@ -429,6 +500,7 @@ async def ai_video(
     model: str = "muse-video",
     bible: list[str] | None = None,
     shot: str | None = None,
+    background: bool = False,
 ) -> str:
     """Generate one AI video clip (720p MP4, 24 fps, usually with sound) and save it into media/. Takes about
     1 to 3 minutes; costs ¥0.05 per second. Several clips: ai_videos makes them at the same time.
@@ -453,14 +525,17 @@ async def ai_video(
     their look to the prompt and, when there is a starting frame, their reference pictures after it. bible: more
     entries by name, or [] for none. The result's "bible" lists what was used.
     shot: the shot on the project's shot list this clip is for ("s3"): the file is recorded as a take of it, and
-    the shot's cast comes from the bible."""
+    the shot's cast comes from the bible.
+    background: true returns right away with a job id and you go on with other work; get the clip with ai_wait."""
     clip = _clip(prompt, duration, aspect_ratio, images, name, model, bible, shot)
+    if background:
+        return _background("1 video", [(name or "clip 1", lambda c, note: _video(c, clip, note))])
     async with httpx.AsyncClient() as c:
         return _out(await _video(c, clip))
 
 
 @mcp.tool(structured_output=False)
-async def ai_videos(clips: list[dict[str, Any]]) -> str:
+async def ai_videos(clips: list[dict[str, Any]], background: bool = False) -> str:
     """Generate several AI video clips at the same time and save them into media/: up to 12 per call, 8
     generating at once, so a batch takes about as long as its slowest clip instead of one after another (several
     minutes; with more than 8, or other agents generating too, some wait their turn). clips: a list of
@@ -468,7 +543,9 @@ async def ai_videos(clips: list[dict[str, Any]]) -> str:
     same as in ai_video (read its notes on how the generator behaves; the project's bible is followed too). Costs ¥0.05 per second of every clip made; before
     a big batch, check ai_balance and tell the user what it may cost. Every clip gets its own result (path,
     seconds, cost, or its error); one failing doesn't stop the others. Make the starting frames first, then send
-    all the clips here."""
+    all the clips here.
+    background: true returns right away with a job id; get the clips with ai_wait. Use it whenever there is other
+    work to do meanwhile (the voice-over, transcripts, music, the cut list): clips take minutes."""
     if not clips:
         raise ToolError("No clips.")
     if len(clips) > VIDEO_BATCH:
@@ -483,15 +560,15 @@ async def ai_videos(clips: list[dict[str, Any]]) -> str:
                               x.get("shot")))
         except ToolError as e:
             raise ToolError(f"Clip {i}: {e}") from None
-    slots = asyncio.Semaphore(AT_ONCE)
-    taken: set = set()
+    if background:
+        return _background(f"{len(todo)} videos", [
+            (clip["name"] or f"clip {i}", lambda c, note, clip=clip: _video(c, clip, note)) for i, clip in enumerate(todo, 1)])
 
     async def one(c: httpx.AsyncClient, i: int, clip: dict) -> dict:
-        async with slots:
-            try:
-                return {"clip": i, **await _video(c, clip, taken)}
-            except Exception as e:  # noqa: BLE001  one clip's trouble mustn't lose the others
-                return {"clip": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
+        try:
+            return {"clip": i, **await _video(c, clip)}
+        except Exception as e:  # noqa: BLE001  one clip's trouble mustn't lose the others
+            return {"clip": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
 
     async with httpx.AsyncClient() as c:
         results = await asyncio.gather(*(one(c, i, clip) for i, clip in enumerate(todo, 1)))
@@ -499,6 +576,19 @@ async def ai_videos(clips: list[dict[str, Any]]) -> str:
     made = sum(1 for r in results if "path" in r)
     return _out({"made": made, "failed": len(results) - made, "cost": f"¥{total:.2f}" if total else None,
                  "clips": results})
+
+
+@mcp.tool(structured_output=False, annotations=READ)
+async def ai_wait(jobs: list[str] | None = None, max_wait_s: int = 300) -> str:
+    """Get the images and clips started with background=true: waits until they are made, at most max_wait_s seconds
+    (0: only look; at most 600), and returns the path and cost (or the error) of each one that is there. jobs: the
+    job ids (default: all not collected yet, also ones left from an earlier conversation in this project). Call it when
+    the rest of the work is done and you need the files; if "running" isn't 0, use what is there and call it again."""
+    try:
+        r = await _jobs.wait(jobs, max_wait_s)
+    except project_jobs.JobError as e:
+        raise ToolError(str(e)) from None
+    return _out(r) if r["jobs"] else "Nothing is being made in the background."
 
 
 def _chunks(text: str) -> list[str]:
@@ -557,10 +647,13 @@ async def ai_voice(text: str, voice: str = "Cherry", name: str | None = None, sh
                     params = w.getparams()
                 frames.append(w.readframes(w.getnframes()))
     dest = _name(name, "voice", "wav")
-    with wave.open(str(dest), "wb") as w:
-        w.setparams(params)
-        for f in frames:
-            w.writeframes(f)
+    try:
+        with wave.open(str(dest), "wb") as w:
+            w.setparams(params)
+            for f in frames:
+                w.writeframes(f)
+    finally:
+        _taken.discard(dest)
     with wave.open(str(dest)) as w:
         seconds = round(w.getnframes() / w.getframerate(), 2)
     out = {"path": str(dest.relative_to(Path.cwd())), "seconds": seconds, "pieces": len(parts),
@@ -568,7 +661,7 @@ async def ai_voice(text: str, voice: str = "Cherry", name: str | None = None, sh
     return _out(_record({"shot": sh and sh["id"]}, out, f"qwen-tts {voice}", text))
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def ai_balance() -> str:
     """How much money is left on the usehooo account (CNY). Check it before a big batch of images or
     videos, and tell the user the estimated cost first."""

@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-12T16:08",
+    "date": "2026-12-12",
+    "zh": [
+      "改片更快：小样和导出会直接用上一版没改的画面，只重做改了的部分。只改音量、配乐时不用重新渲染画面。",
+      "生图、生视频不用干等：开拍可以先让它们开始做，同时去配音、转写、写剪辑单，再回来取。对话中途关了，usehooo 已经开始做的也能接着取回来。",
+      "查资料更快：一次查几样东西时会同时查，Claude 和其他模型都一样。"
+    ],
+    "en": [
+      "Faster revisions: previews and exports reuse the picture that didn't change since the last version and only redo what did. Changing just the volume or the music no longer renders the picture again.",
+      "No more idle waiting for AI images and clips: 开拍 can start them, do the voice-over, transcripts and cut list meanwhile, then collect them. If the conversation is closed halfway, what usehooo was already making can still be collected later.",
+      "Faster lookups: several things looked up at once now run at the same time, with Claude and with other models."
+    ]
+  },
+  {
     "id": "2026-12-12T15:36",
     "date": "2026-12-12",
     "zh": [

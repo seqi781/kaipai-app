@@ -21,8 +21,10 @@ from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev import bible as project_bible
+from lev import jobs as project_jobs
 from lev import shots as project_shots
 from lev.system import which
 
@@ -55,6 +57,7 @@ Image description:
 {prompt}"""
 
 _slots: asyncio.Semaphore | None = None
+_taken: set[Path] = set()  # names given to images still being made
 
 
 def _out(data) -> str:
@@ -62,13 +65,15 @@ def _out(data) -> str:
 
 
 def _dest(name: str | None, ext: str) -> Path:
-    """media/<name>.<ext>, never overwriting: codex-image.jpg, codex-image-2.jpg …"""
+    """media/<name>.<ext>, never overwriting: codex-image.jpg, codex-image-2.jpg … The name is kept for this image
+    (the images finish in any order) until _taken.discard."""
     stem = re.sub(r"[^\w\-]+", "-", (name or "").strip(), flags=re.UNICODE).strip("-")[:60] or "codex-image"
     media = Path.cwd() / "media"
     media.mkdir(exist_ok=True)
     p, i = media / f"{stem}.{ext}", 2
-    while p.exists():
+    while p.exists() or p in _taken:
         p, i = media / f"{stem}-{i}.{ext}", i + 1
+    _taken.add(p)
     return p
 
 
@@ -173,6 +178,7 @@ async def codex_image(
     transparent: bool = False,
     bible: list[str] | None = None,
     shot: str | list[str] | None = None,
+    background: bool = False,
 ) -> str:
     """Make AI images with the Codex CLI on this computer (OpenAI's image model, through the ChatGPT plan Codex is
     logged in with: free here, no key). About 45-90 s per image; give up to 8 prompts in one call and 3 are made at
@@ -194,7 +200,9 @@ async def codex_image(
     is recorded as a take of its shot, and the shot's cast comes from the bible.
     Returns the saved paths in media/ and, for any image that failed, why (a refusal: change the wording; Codex not
     logged in or its plan's limit reached: use another image tool if you have one). Never put real people into fake
-    news-like scenes."""
+    news-like scenes.
+    background: true returns right away with a job id; get the files with codex_wait. Use it whenever there is other
+    work to do meanwhile (the voice-over, transcripts, music, the cut list)."""
     prompts = [p for p in (prompts or []) if str(p).strip()]
     if not prompts:
         raise ToolError("Give at least one prompt.")
@@ -225,27 +233,51 @@ async def codex_image(
     ext = "png" if transparent else "jpg"
     base = name or "codex-image"
     dests = [_dest(base if len(prompts) == 1 else f"{base}-{i + 1}", ext) for i in range(len(prompts))]
-    for d in dests:  # reserve the names now: the images finish in any order
-        d.touch()
-    jobs = [_one(codex, p, aspect_ratio, r, transparent, d) for (p, r, _, _), d in zip(plans, dests)]
-    results = await asyncio.gather(*jobs, return_exceptions=True)
-    out = []
-    for p, (_, _, used, sid), d, r in zip(prompts, plans, dests, results):
-        if isinstance(r, BaseException):
+
+    async def make(i: int) -> dict:
+        (p, r, used, sid), d = plans[i], dests[i]
+        try:
+            out = await _one(codex, p, aspect_ratio, r, transparent, d)
+        except BaseException:
             d.unlink(missing_ok=True)
-            out.append({"prompt": p[:80], "error": str(r)})
-            continue
-        r = {**r, "bible": used} if used else r
+            raise
+        finally:
+            _taken.discard(d)
+        if used:
+            out["bible"] = used
         if sid:
             try:  # the image is made: trouble with the record is only reported
-                t = project_shots.add_take(Path.cwd(), sid, r["path"], "codex-image", p)
-                r["shot"], r["take"] = t["shot"], t["take"]
+                t = project_shots.add_take(Path.cwd(), sid, out["path"], "codex-image", prompts[i])
+                out["shot"], out["take"] = t["shot"], t["take"]
             except Exception as e:  # noqa: BLE001
-                r["shot_note"] = f"Not recorded on shot {sid}: {e}"
-        out.append(r)
+                out["shot_note"] = f"Not recorded on shot {sid}: {e}"
+        return out
+
+    if background:
+        _jobs.adopt()
+        jid = _jobs.start(f"{len(prompts)} images", [(d.stem, lambda note, i=i: make(i)) for i, d in enumerate(dests)])
+        return _out(project_jobs.started(jid, len(prompts), "codex_wait"))
+    results = await asyncio.gather(*(make(i) for i in range(len(prompts))), return_exceptions=True)
+    out = [{"prompt": p[:80], "error": str(r)} if isinstance(r, BaseException) else r for p, r in zip(prompts, results)]
     if all("error" in r for r in out):
         raise ToolError(_out(out))
     return _out(out)
+
+
+_jobs = project_jobs.Jobs("codex")  # nothing to resume: Codex runs on this computer and ends with this process
+
+
+@mcp.tool(structured_output=False, annotations=ToolAnnotations(readOnlyHint=True))
+async def codex_wait(jobs: list[str] | None = None, max_wait_s: int = 300) -> str:
+    """Get the images started with codex_image background=true: waits until they are made, at most max_wait_s seconds
+    (0: only look; at most 600), and returns the path (or the error) of each one that is there. jobs: the job ids
+    (default: all not collected yet). Call it when the rest of the work is done and you need the files; if "running"
+    isn't 0, use what is there and call it again."""
+    try:
+        r = await _jobs.wait(jobs, max_wait_s)
+    except project_jobs.JobError as e:
+        raise ToolError(str(e)) from None
+    return _out(r) if r["jobs"] else "Nothing is being made in the background."
 
 
 if __name__ == "__main__":

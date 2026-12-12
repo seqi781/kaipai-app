@@ -14,10 +14,12 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev import cut as cutlib
 from lev import ideas, works
 
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("cut")
 
 
@@ -35,7 +37,7 @@ async def _call(fn, *args):
         raise ToolError(f"{type(e).__name__}: {e}") from None
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def cut_read(version: str | None = None) -> str:
     """Read a version of the cut (default: the latest) with a summary of every source file it uses and the
     list of all versions. Read it before revising, then change what was asked with cut_edit (by id: the rest
@@ -150,7 +152,7 @@ async def cut_export(version: str | None = None) -> str:
     return out
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def works_list(all: bool = False) -> str:
     """This project's finished videos, newest first: what the user takes away (cut versions are the drafts).
     Each: id, file, title, aspect, duration, group, idea (the kind of video it is), copy (its publishing-copy .md),

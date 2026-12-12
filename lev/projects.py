@@ -20,6 +20,7 @@ cache/ 可以随时删，index/、timelines/、sessions/ 是要保留的工作�
     state.json          上次打开的项目、第一次用的引导做到哪了（onboarding）
     samples/            教程用的下载（lev/tutorial）
     history             命令行输入历史
+    cache/render/       出片的中间画面（lev/render_cache.py，有总量上限，随时可以删）
     machine.json        这台机器的 ffmpeg 配置（核心数、编码器，lev/machine.py 自动探测）
     bin/                低优先级的 ffmpeg / ffprobe 包装脚本，智能体的 PATH 里排第一
 """

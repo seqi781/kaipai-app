@@ -216,6 +216,8 @@ class LiteLLMAgent:
         self.tools = list(TOOLS)
         self.mcp: dict[str, object] = {}  # tool name → (session, plugin tool name)
         self._server_of: dict[str, str] = {}  # tool name → plugin (MCP server) name
+        self._reads: set[str] = {"Read", "Glob"}  # tools that change nothing (a plugin's readOnlyHint): _side_by_side
+        self._restarting = asyncio.Lock()
         self._failed: set[str] = set()
         self._retried: set[str] = set()
         self.confirm: set[str] = set()
@@ -423,6 +425,9 @@ class LiteLLMAgent:
                     entries.append(({"type": "function", "function": {
                         "name": name, "description": t.description or "",
                         "parameters": schema or {"type": "object", "properties": {}}}}, (session, t.name)))
+                    hints = getattr(t, "annotations", None)
+                    if getattr(hints, "read_only_hint", None) or getattr(hints, "readOnlyHint", None):
+                        self._reads.add(name)
                 found[sname] = entries
                 ready.set()
                 await self._closing.wait()
@@ -592,33 +597,32 @@ class LiteLLMAgent:
 
             images: list[tuple[str, str]] = []
             stopped = False
-            for c in calls:
-                bad = ""  # arguments that aren't a JSON object (often a long text cut off or not escaped)
-                try:
-                    args = json.loads(c["args"] or "{}")
-                except ValueError as e:
-                    args, bad = {}, str(e)
-                if not isinstance(args, dict):
-                    args, bad = {}, "not a JSON object"
-                if stopped:  # every call needs a result, or the next request is refused
-                    self.messages.append({"role": "tool", "tool_call_id": c["id"], "content": STOPPED_NOTE})
-                    continue
-                yield Event("tool_call", c["name"], {"input": args, "id": c["id"]})
-                if bad:  # don't run it with no arguments: the model would only hear "field required"
-                    out = (f"Not run: the arguments weren't a valid JSON object ({bad}; {len(c['args'])} characters "
-                           "came through). Send the call again with valid JSON: quotes, backslashes and line breaks "
-                           "inside strings escaped; a very long text may be cut off, so split it or write it to a "
-                           "file first.")
-                    err, image = True, None
-                else:
+            for group in self._side_by_side(calls):
+                todo = []  # (call, arguments, what's wrong with them)
+                for c in group:
+                    bad = ""  # arguments that aren't a JSON object (often a long text cut off or not escaped)
                     try:
-                        out, err, image = await self._or_stop(self._call(c["name"], args))
-                    except _Stopped:
-                        stopped, (out, err, image) = True, (STOPPED_NOTE, True, None)
-                if image:
-                    images.append(image)
-                yield Event("tool_result", out, {"is_error": err, "id": c["id"], "name": c["name"]})
-                self.messages.append({"role": "tool", "tool_call_id": c["id"], "content": out[:MAX_OUT]})
+                        args = json.loads(c["args"] or "{}")
+                    except ValueError as e:
+                        args, bad = {}, str(e)
+                    if not isinstance(args, dict):
+                        args, bad = {}, "not a JSON object"
+                    if stopped:  # every call needs a result, or the next request is refused
+                        self.messages.append({"role": "tool", "tool_call_id": c["id"], "content": STOPPED_NOTE})
+                        continue
+                    yield Event("tool_call", c["name"], {"input": args, "id": c["id"]})
+                    todo.append((c, args, bad))
+                if not todo:
+                    continue
+                try:
+                    results = await self._or_stop(asyncio.gather(*(self._checked(*x) for x in todo)))
+                except _Stopped:
+                    stopped, results = True, [(STOPPED_NOTE, True, None)] * len(todo)
+                for (c, _, _), (out, err, image) in zip(todo, results):
+                    if image:
+                        images.append(image)
+                    yield Event("tool_result", out, {"is_error": err, "id": c["id"], "name": c["name"]})
+                    self.messages.append({"role": "tool", "tool_call_id": c["id"], "content": out[:MAX_OUT]})
             if images:  # tool results can't carry pictures in this format: show them in a user message,
                 # labelled without words (no English "user" line in someone else's conversation: a model may
                 # take it as the user switching language; seen twice in a long Chinese run)
@@ -711,6 +715,26 @@ class LiteLLMAgent:
         q = Path(p).expanduser()
         return q if q.is_absolute() else self.workdir / q
 
+    def _side_by_side(self, calls: list[dict]) -> list[list[dict]]:
+        """The calls of one answer in groups that run at the same time, as core A does: neighbours that change
+        nothing (Read, Glob, plugin tools with readOnlyHint) together, every other call by itself, in order."""
+        groups: list[list[dict]] = []
+        for c in calls:
+            if groups and c["name"] in self._reads and groups[-1][-1]["name"] in self._reads:
+                groups[-1].append(c)
+            else:
+                groups.append([c])
+        return groups
+
+    async def _checked(self, c: dict, args: dict, bad: str) -> tuple[str, bool, tuple[str, str] | None]:
+        """_call, unless its arguments came through broken: without them the model would only hear "field required"."""
+        if bad:
+            return (f"Not run: the arguments weren't a valid JSON object ({bad}; {len(c['args'])} characters "
+                    "came through). Send the call again with valid JSON: quotes, backslashes and line breaks "
+                    "inside strings escaped; a very long text may be cut off, so split it or write it to a "
+                    "file first."), True, None
+        return await self._call(c["name"], args)
+
     async def _call(self, name: str, args: dict) -> tuple[str, bool, tuple[str, str] | None]:
         """Run one tool: (output text, is_error, (path, data url) if an image was read)."""
         try:
@@ -732,7 +756,11 @@ class LiteLLMAgent:
                     r = await session.call_tool(tool, args)
                 except Exception:  # noqa: BLE001 — the plugin's process died or the connection broke
                     sname = self._server_of.get(name)
-                    if not sname or sname in self._retried or not await self._restart(sname) or name not in self.mcp:
+                    async with self._restarting:  # of several calls side by side, the first one restarts it
+                        if self.mcp.get(name, (session,))[0] is session and (
+                                not sname or sname in self._retried or not await self._restart(sname)):
+                            raise
+                    if name not in self.mcp:
                         raise
                     session, tool = self.mcp[name]
                     r = await session.call_tool(tool, args)

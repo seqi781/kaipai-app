@@ -391,6 +391,10 @@
             {
               "name": "codex_image",
               "side_effect": "write"
+            },
+            {
+              "name": "codex_wait",
+              "side_effect": "read"
             }
           ],
           "requires": [

@@ -19,6 +19,7 @@
         { "name": "ai_images", "side_effect": "write" },
         { "name": "ai_video", "side_effect": "write" },
         { "name": "ai_videos", "side_effect": "write" },
+        { "name": "ai_wait", "side_effect": "read" },
         { "name": "ai_voice", "side_effect": "write" },
         { "name": "ai_balance", "side_effect": "read" }
       ],

@@ -15,10 +15,12 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev import bible as B
 from lev import shots as S
 
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("production", instructions=(
     "Production records: what every agent working in this project shares. Read them before you plan or generate "
     "shots in a project that has them: other agents may have written to them.\n"
@@ -50,7 +52,7 @@ def _call(fn, *args, **kw):
 
 # ---------- the bible ----------
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def bible_list() -> str:
     """The project's bible: every entry with its look, what never changes, its reference pictures ("MISSING": the
     file is gone, attach another) and notes. Read it before planning shots, writing prompts for generated pictures
@@ -104,7 +106,7 @@ async def bible_remove(name: str) -> str:
 
 # ---------- the shot list ----------
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def shots_list(all: bool = False) -> str:
     """The shot list: every shot in the order of the video with its status (todo, doing: who is making it, done,
     redo: needs another take, dropped), length, cast, what it shows, camera, its line, its takes (✓ chosen, ✂ used

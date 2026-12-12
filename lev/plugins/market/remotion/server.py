@@ -21,10 +21,12 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev import cut as cutlib
 from lev import motion
 
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("remotion")
 
 TEMPLATES = {
@@ -264,7 +266,7 @@ def _library() -> dict:
     return out
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def remotion_templates() -> str:
     """List the motion templates — built in (opening title, name strap, ending card, tech title, key points, data
     bars, compare card, chapter card, 3D title text, 3D logo, 3D product showcase, 3D chart) and the user's template

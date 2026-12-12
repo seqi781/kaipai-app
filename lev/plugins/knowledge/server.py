@@ -9,9 +9,11 @@ own (metadata.lev.knowledge in their manifest); they all land in one knowledge b
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
 from lev import knowledge as K
 
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("knowledge", instructions=(
     "The knowledge plugin holds video craft: hooks, scripts, shots, camera moves, prompts for AI images and video, "
     "editing rhythm, sound, captions, motion graphics, color, platforms, viral formats. Before you plan a video, "
@@ -25,7 +27,7 @@ def _lang(lang: str) -> str:
     return "zh" if str(lang or "").lower().startswith("zh") else "en"
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def kb_search(query: str, lang: str = "en", topic: str = "", where: str = "all", limit: int = 8) -> str:
     """Search the video craft knowledge base: our notes (techniques written for making videos with 开拍) and the
     open-source prompt libraries and skills downloaded beside them. query: a few words in any language, e.g.
@@ -49,7 +51,7 @@ async def kb_search(query: str, lang: str = "en", topic: str = "", where: str = 
     return "\n".join(out)
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def kb_read(ref: str, lang: str = "en") -> str:
     """Read a note by its id (e.g. "hook-first-3-seconds"), or a downloaded source file by the path kb_search
     gave (owner/repo/path/file.md). lang: "zh" or "en". A note lists the notes it links to: read those too when
@@ -69,7 +71,7 @@ async def kb_read(ref: str, lang: str = "en") -> str:
     return "\n".join(lines)
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def kb_map(topic: str = "", lang: str = "en") -> str:
     """All the notes by topic (id and title), to browse when you don't know what to search for. topic: only that
     one (story, camera, prompt, edit, sound, text, motion, color, platform, format, workflow, viral)."""

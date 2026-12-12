@@ -15,7 +15,9 @@ from urllib.parse import quote, urlparse
 import httpx
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
 
+READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 mcp = MCPServer("web")
 
 UA = "Kaipai/0.3 (video-making agent; +https://github.com/seqi781/kaipai-app)"
@@ -158,7 +160,7 @@ def _check_url(url: str) -> str:
     return url
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def wiki_search(query: str, site: str = "wikisource", lang: str = "zh", count: int = 8) -> str:
     """Search Wikisource (public-domain texts: classical Chinese tales such as 聊斋志异, 搜神记, 世说新语, 太平广记,
     fables, fairy tales, old novels and poems) or Wikipedia (facts, history, people, places) — no key needed.
@@ -182,7 +184,7 @@ async def wiki_search(query: str, site: str = "wikisource", lang: str = "zh", co
                 or "Nothing found: try other words (Wikisource titles are often in traditional characters).")
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def web_read(url: str, start: int = 0, max_chars: int = 6000, find: str | None = None) -> str:
     """Read a web page (or a plain-text file) as plain text: the page's main part without menus and scripts.
     Long pages come in pieces: call again with start = the "next" number to go on. find: jump straight to the
@@ -234,7 +236,7 @@ async def web_read(url: str, start: int = 0, max_chars: int = 6000, find: str | 
     return _out(out)
 
 
-@mcp.tool(structured_output=False)
+@mcp.tool(structured_output=False, annotations=READ)
 async def news_feed(feed: str = "zh-top", count: int = 15) -> str:
     """Latest news from publishers' own RSS feeds: headline, link, time and summary. feed is one of
     zh-top (中国新闻网 要闻), zh-latest (中国新闻网 滚动), zh-society (中国新闻网 社会 — human stories),
