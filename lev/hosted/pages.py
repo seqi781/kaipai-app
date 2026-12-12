@@ -1,5 +1,6 @@
 """The gateway's own pages (sign in, sign up, busy, error), in Chinese and English. Plain HTML, no scripts."""
 
+import json
 from html import escape
 from urllib.parse import quote
 
@@ -10,6 +11,8 @@ TEXT = {
         "password2": "再输一次密码", "to_signup": "还没有账号？注册", "to_login": "已有账号？登录",
         "other": "English", "busy_title": "人有点多", "busy": "现在用的人比较多，稍等一会儿，页面会自动刷新。",
         "error_title": "出了点问题", "error": "你的开拍没能启动，请过一会儿再试。", "retry": "重试",
+        "starting_title": "正在准备你的开拍", "starting": "第一次打开要几秒钟，好了会自动进入。",
+        "starting_busy": "现在用的人比较多，正在排队，有空位就自动进入。",
         "bad_login": "用户名或密码不对。", "name_taken": "这个用户名已经有人用了。",
         "bad_name": "用户名 3～64 个字符，可以用字母、数字和 . _ @ + -（邮箱也行）。",
         "short_password": "密码至少 8 位。", "mismatch": "两次输入的密码不一样。",
@@ -34,6 +37,9 @@ TEXT = {
         "This page refreshes by itself in a moment.",
         "error_title": "Something went wrong", "error": "Your Kaipai didn't start. Please try again in a while.",
         "retry": "Try again",
+        "starting_title": "Getting your Kaipai ready", "starting": "This takes a few seconds the first time; "
+        "you'll go in by yourself when it's ready.",
+        "starting_busy": "Many people are using Kaipai right now. You're in line and will go in as soon as there's room.",
         "bad_login": "Wrong username or password.", "name_taken": "That username is taken.",
         "bad_name": "A username is 3-64 letters, digits or . _ @ + - (an email works).",
         "short_password": "A password has at least 8 characters.", "mismatch": "The passwords don't match.",
@@ -71,6 +77,9 @@ background:#1d1d1b;color:#fff;cursor:pointer;text-align:center;text-decoration:n
 .foot{display:flex;justify-content:space-between;margin-top:18px;font-size:13px}.foot a{color:#6b6b66}
 .self{margin-top:16px;padding-top:14px;border-top:1px solid #eee;font-size:12px;color:#8a8a84;line-height:1.6}
 .self a{color:#8a8a84}
+.spin{width:22px;height:22px;border:2.5px solid #e4e4e0;border-top-color:#1d1d1b;border-radius:50%;
+animation:spin .8s linear infinite;margin:6px 0 4px}@keyframes spin{to{transform:rotate(360deg)}}
+.hide{display:none}
 """
 
 
@@ -111,6 +120,26 @@ def form(kind: str, lang: str, *, error: str = "", name: str = "", next_: str = 
 def busy(lang: str) -> str:
     t = TEXT[lang]
     return _page(lang, f'<h1>{t["busy_title"]}</h1><p>{t["busy"]}</p>', refresh=15)
+
+
+def starting(lang: str) -> str:
+    """Shown at once while the user's 开拍 starts; asks /api/hosted/status and goes on when it's ready."""
+    t = TEXT[lang]
+    script = ("<script>(()=>{const T=" + json.dumps({k: t[k] for k in ("starting", "starting_busy", "error")})
+              + ";const msg=document.getElementById('msg'),spin=document.getElementById('spin'),"
+              "again=document.getElementById('again');let wait=400,retry='';"
+              "async function tick(){let s='starting';try{const r=await fetch('/api/hosted/status'+retry,"
+              "{cache:'no-store'});if(r.status===401){location.href='/login';return}s=(await r.json()).state}catch(e){}"
+              "retry='';if(s==='ready'){location.reload();return}"
+              "if(s==='error'){msg.textContent=T.error;spin.classList.add('hide');again.classList.remove('hide');return}"
+              "msg.textContent=s==='busy'?T.starting_busy:T.starting;"
+              "setTimeout(tick,s==='busy'?5000:(wait=Math.min(wait*1.3,1500)))}"
+              "again.onclick=e=>{e.preventDefault();retry='?retry=1';again.classList.add('hide');"
+              "spin.classList.remove('hide');msg.textContent=T.starting;tick()};tick()})()</script>")
+    body = (f'<h1>{t["starting_title"]}</h1><div class="spin" id="spin"></div><p id="msg">{t["starting"]}</p>'
+            f'<a class="btn hide" id="again" href="#">{t["retry"]}</a><noscript><a class="btn" href="">{t["retry"]}'
+            f'</a></noscript>{script}')
+    return _page(lang, body)
 
 
 def error(lang: str) -> str:

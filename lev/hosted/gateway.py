@@ -5,10 +5,14 @@
     GET  /logout                  sign out
     GET  /privacy                 what is kept and how to have it deleted (GDPR)
     GET  /admin …                 the admin pages (lev/hosted/admin.py), for admins only
+    GET  /api/hosted/status       {state: ready | starting | busy | error} of the user's 开拍, starting it when it
+                                  isn't running (?retry=1 after an error); the waiting page polls it
     GET  /api/hosted/me           {name, admin} of who is signed in (the web app shows it with "Sign out"; 401 if nobody)
     GET  /healthz                 {ok, running}
     anything else (pages, /api/*, files with Range, event streams, the /ws websocket): passed on unchanged to the
     signed-in user's 开拍 (lev/hosted/runner.py). Not signed in: pages go to /login, the rest gets 401.
+    A page asked for while their 开拍 isn't running yet gets a waiting page at once (it starts meanwhile, and the
+    page goes on by itself when it's ready); signing in starts it already.
 
 Abuse limits for open sign-ups: sign-ups per address per day, a cap on accounts, failed sign-ins per address.
 Behind a reverse proxy on this computer (Caddy), the visitor's address is the last X-Forwarded-For entry.
@@ -116,7 +120,31 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
 
     app = FastAPI(title="开拍 hosted", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 
+    starting: dict[str, asyncio.Task] = {}  # uid -> starting their 开拍 in the background
+
+    def warm(uid: str) -> None:
+        """Start the user's 开拍 in the background (signing in, the waiting page) unless it is already on its way."""
+        t = starting.get(uid)
+        if t is None or t.done():
+            t = starting[uid] = asyncio.create_task(pool.get(uid))
+            t.add_done_callback(lambda t: t.cancelled() or t.exception())  # an error is read by state(), not logged
+
+    def ready(uid: str) -> bool:
+        return uid in pool.live and pool.runner.alive(uid)
+
+    def state(uid: str) -> str:
+        if ready(uid):
+            return "ready"
+        t = starting.get(uid)
+        if t is None or t.cancelled():
+            return "stopped"
+        if not t.done():
+            return "starting"
+        e = t.exception()
+        return "stopped" if e is None else "busy" if isinstance(e, Busy) else "error"
+
     def signed_in(response: Response, request: Request, uid: str) -> Response:
+        warm(uid)  # their 开拍 starts while the browser follows the redirect
         response.set_cookie(COOKIE, accounts.login(uid), max_age=accounts.SESSION_DAYS * 86400, httponly=True,
                             samesite="lax", secure=_https(request), path="/")
         return response
@@ -193,6 +221,17 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
             return JSONResponse({"detail": "Sign in first."}, 401)
         return {"name": accounts.name_of(uid), "admin": accounts.is_admin(uid)}
 
+    @app.get("/api/hosted/status")
+    async def status(request: Request, retry: str = ""):
+        uid = accounts.session_user(request.cookies.get(COOKIE))
+        if not uid:
+            return JSONResponse({"detail": "Sign in first."}, 401)
+        now = state(uid)
+        if now in ("stopped", "busy") or (now == "error" and retry):
+            warm(uid)  # busy: try again for a place; error: only when asked
+            now = state(uid) if now != "busy" else now
+        return JSONResponse({"state": now}, headers={"Cache-Control": "no-store"})
+
     @app.get("/healthz")
     def healthz():
         return {"ok": True, "running": len(pool.live)}
@@ -215,6 +254,9 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
             return JSONResponse({"detail": "Sign in first."}, 401)
         if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
             return JSONResponse({"detail": "Cross-site request refused."}, 403)
+        if page and not ready(uid):
+            warm(uid)
+            return HTMLResponse(pages.starting(lang), headers={"Cache-Control": "no-store"})
         try:
             inst = await pool.get(uid)
         except Busy:

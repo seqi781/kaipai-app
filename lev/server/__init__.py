@@ -91,6 +91,18 @@ from . import update
 from ..core import ASKER, create_agent, providers
 from ..display import format_call, format_result
 
+class Web(StaticFiles):
+    """The built web app. assets/ have their content's hash in their names: kept a year; fonts a week; the page
+    itself is checked every time, so an update shows at once."""
+
+    async def get_response(self, path, scope):
+        r = await super().get_response(path, scope)
+        if r.status_code in (200, 304):
+            r.headers["Cache-Control"] = ("public, max-age=31536000, immutable" if path.startswith("assets/")
+                                          else "public, max-age=604800" if path.startswith("fonts/") else "no-cache")
+        return r
+
+
 DIST = Path(os.environ.get("LEV_WEB_DIST") or Path(__file__).resolve().parents[2] / "web" / "dist")  # set by the desktop build
 CHANGELOG = Path(__file__).resolve().parents[1] / "changelog.json"
 LANGS = ("zh", "en")
@@ -1244,7 +1256,7 @@ def create_app() -> FastAPI:
         await Connection(ws, project, ws.query_params.get("lang", "en")).serve()
 
     if DIST.is_dir():
-        app.mount("/", StaticFiles(directory=DIST, html=True), name="web")
+        app.mount("/", Web(directory=DIST, html=True), name="web")
     else:
         @app.get("/")
         def no_build():
