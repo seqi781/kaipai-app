@@ -42,7 +42,11 @@ def system_prompt(lang: str = "en") -> str:
     """System prompt for the language mode: system.md (en) or system.zh.md (zh)."""
     name = "system.zh.md" if lang == "zh" else "system.md"
     note = machine.prompt_note(lang)  # how to use ffmpeg on this machine
-    return (PROMPTS_DIR / name).read_text(encoding="utf-8").rstrip("\n") + ("\n" + note + "\n" if note else "\n")
+    from .. import memory  # what the user asked 开拍 to remember (both cores build their prompt here)
+
+    remembered = memory.prompt(lang)
+    return ((PROMPTS_DIR / name).read_text(encoding="utf-8").rstrip("\n") + ("\n" + note + "\n" if note else "\n")
+            + ("\n" + remembered if remembered else ""))
 
 
 class ClaudeSdkAgent:

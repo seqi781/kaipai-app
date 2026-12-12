@@ -1,0 +1,26 @@
+{
+  "name": "memory",
+  "version": "0.1.0",
+  "description": "Long-term memory: what the user asked 开拍 to remember (preferences, standing requirements, facts used again and again), kept for every project and every conversation. Saved only when the user asks; each memory is a small text file the user can read and edit.",
+  "mcpServers": {
+    "memory": {
+      "type": "stdio",
+      "command": "${LEV_PYTHON}",
+      "args": ["-m", "lev.plugins.memory.server"]
+    }
+  },
+  "metadata": {
+    "lev": {
+      "type": "capability",
+      "tools": [
+        { "name": "memory_list", "side_effect": "read" },
+        { "name": "memory_save", "side_effect": "write" },
+        { "name": "memory_remove", "side_effect": "write" }
+      ],
+      "i18n": {
+        "en": { "name": "Memory", "description": "Tell 开拍 \"remember …\" or \"from now on always …\" and it keeps that for every project and every conversation: your preferences, standing requirements, things you use again and again. It only saves when you ask. Each memory is a small text file in ~/lev/memory that you can read, edit or delete." },
+        "zh": { "name": "记忆", "description": "对开拍说「记住……」「以后都……」，它就会一直记着，每个项目、每次对话都带上：你的偏好、固定要求、常用的信息。只有你提到时才保存。每条记忆是 ~/lev/memory 里的一个小文本文件，你可以自己看、改、删。" }
+      }
+    }
+  }
+}

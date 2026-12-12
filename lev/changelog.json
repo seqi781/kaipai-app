@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T05:20",
+    "date": "2026-12-12",
+    "zh": [
+      "开拍有了长期记忆：对它说「记住……」「以后都……」，它会一直记着，每个项目、每次对话都照着做。只有你提到时才保存，它不会自己往里记。",
+      "每条记忆是 ~/lev/memory 里的一个小文本文件，可以自己看、改、删；命令行用 lev memory 查看。网页上的记忆页面随后加在设置里。"
+    ],
+    "en": [
+      "开拍 now has long-term memory: tell it \"remember …\" or \"from now on always …\" and it keeps that for every project and every conversation. It saves only when you ask, never on its own.",
+      "Each memory is a small text file in ~/lev/memory that you can read, edit or delete; lev memory lists them. A Memory page in the web settings comes next."
+    ]
+  },
+  {
     "id": "2026-12-11T18:48",
     "date": "2026-12-11",
     "zh": [

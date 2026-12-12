@@ -1,6 +1,7 @@
 """Video craft knowledge plugin (MCP server): the agent looks up how to make the video good (lev/knowledge.py) before
 it plans, writes prompts for AI images and videos, picks shots, cuts, adds captions, music or motion graphics, and
-keeps what it learns (breakdowns of viral videos, lessons from projects) as notes of its own.
+keeps the breakdowns of viral videos it makes as notes. What the user wants remembered is not a note: that is
+long-term memory (lev/memory.py), saved only when the user asks.
 
 A built-in general plugin: every kind of video uses shots, cuts and sound. Domain plugins can bring notes of their
 own (metadata.lev.knowledge in their manifest); they all land in one knowledge base.
@@ -16,8 +17,8 @@ mcp = MCPServer("knowledge", instructions=(
     "editing rhythm, sound, captions, motion graphics, color, platforms, viral formats. Before you plan a video, "
     "write prompts for generated shots, or decide how to cut, caption or score it, look up the techniques that fit "
     "(kb_search, then kb_read the best notes) and use them, unless the user asked for something else. Don't quote "
-    "them at the user; just make the video better. After a breakdown of a viral video or a lesson worth keeping, "
-    "save it with kb_save."))
+    "them at the user; just make the video better. After a breakdown of a viral video, save it with kb_save. Don't "
+    "save anything else here on your own: what the user asks you to remember goes to memory_save."))
 
 
 def _lang(lang: str) -> str:
@@ -79,8 +80,9 @@ async def kb_map(topic: str = "", lang: str = "en") -> str:
 async def kb_save(title: str, text: str, topic: str = "viral", title_en: str = "", text_en: str = "",
                   tags: list[str] | None = None, sources: list[str] | None = None, id: str = "") -> str:
     """Save a note into the knowledge base (the user's own notes in ~/lev/knowledge/notes): a breakdown of a viral
-    video (what happens second by second, why it works, how to remake it), or a lesson from a project that will
-    help next time. Write it as a technique someone can apply, in Markdown; link other notes as [[id]].
+    video (what happens second by second, why it works, how to remake it), or a note the user asked you to write
+    here. Not for the user's preferences or things to remember (that is memory_save), and not for lessons you
+    picked up yourself. Write it as a technique someone can apply, in Markdown; link other notes as [[id]].
     title / text in the user's language; title_en / text_en an English version if you can (else left empty).
     topic: story, camera, prompt, edit, sound, text, motion, color, platform, format, workflow or viral.
     sources: where it comes from (a URL, a project, owner/repo). id: to replace a note of your own (same id)."""

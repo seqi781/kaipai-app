@@ -57,6 +57,7 @@ COMMANDS = {
     "/output": "List finished videos in output/",
     "/bible": "The project's bible: people, products, places and look that stay the same in every shot",
     "/shots": "The shot list: every shot, who is making it, its takes, the one chosen · /shots all",
+    "/memory": "What 开拍 remembers for every project (say \"remember …\" to add one; files in ~/lev/memory)",
     "/sessions": "Conversations saved in this project · /sessions ID shows one",
     "/plugins": "List plugins · market · install|remove|on|off NAME · key NAME VAR",
     "/setup": "What this computer has (hardware, tools, logins, keys) · /setup apply [ID…] uses what it found",
@@ -480,6 +481,8 @@ class Session:
             show_bible(self.workdir)
         elif cmd == "/shots":
             show_shots(self.workdir, line.split()[1:2] == ["all"])
+        elif cmd == "/memory":
+            show_memory()
         elif cmd == "/sessions":
             show_sessions(self.workdir, line.split()[1] if len(line.split()) > 1 else "")
         elif cmd == "/new":
@@ -1184,6 +1187,7 @@ USAGE = """Usage:
   lev shots [PROJECT] [--all]      a project's shot list: every shot, who is making it, its takes, the one chosen
   lev ideas                        the kinds of video 开拍 can make (start one: lev ideas start ID …)
   lev telemetry [show|on|off|send] usage data: show what is sent once a day, turn it on or off, send now
+  lev memory [add TEXT [--name NAME] | rm NAME]    what 开拍 remembers for every project (saved only when you ask)
   lev knowledge [search|show|sources|fetch|index]  the video craft knowledge base: notes and downloaded sources
   lev -h, --help                   show this help
 In a session, /help lists the commands. Projects are in {projects}"""
@@ -1702,6 +1706,54 @@ def telemetry_main(args: list[str]) -> None:
         sys.exit(2)
 
 
+def show_memory() -> None:
+    """What 开拍 remembers (lev/memory.py), one memory after another."""
+    from . import memory
+
+    es = memory.entries()
+    if not es:
+        print(f"{DIM}Nothing remembered yet. Tell 开拍 \"remember …\" in a conversation, use lev memory add TEXT, "
+              f"or put a .md file in {memory.DIR}{RESET}")
+        return
+    for e in es:
+        head, *rest = e["text"].split("\n")
+        print(f"{BOLD}{e['name']}{RESET} {DIM}({e['updated'][:10]}){RESET}  {head}")
+        for line in rest:
+            print(f"  {line}")
+    print(f"{DIM}{len(es)} in {memory.DIR}: one .md file each, edit them with any editor{RESET}")
+
+
+def memory_main(args: list[str]) -> None:
+    """lev memory …: long-term memory (lev/memory.py)."""
+    from . import memory
+
+    try:
+        if not args:
+            show_memory()
+            return
+        if args[0] == "add" and len(args) >= 2:
+            name = ""
+            rest = args[1:]
+            if "--name" in rest[:-1]:
+                i = rest.index("--name")
+                name = rest[i + 1]
+                rest = rest[:i] + rest[i + 2:]
+            e, new = memory.save(" ".join(rest), name)
+            print(f"{'Remembered' if new else 'Changed'}: {BOLD}{e['name']}{RESET}  {e['text']}\n{DIM}{e['path']}{RESET}")
+            return
+        if args[0] in ("rm", "remove") and len(args) == 2:
+            e = memory.remove(args[1])
+            print(f"Forgotten: {e['name']}")
+            return
+    except memory.MemoryError_ as e:
+        print(f"{RED}{e}{RESET}", file=sys.stderr)
+        sys.exit(1)
+    print("Usage: lev memory                          list what 开拍 remembers\n"
+          "       lev memory add TEXT [--name NAME]   remember something (the same name replaces the old one)\n"
+          "       lev memory rm NAME                  forget one", file=sys.stderr)
+    sys.exit(2)
+
+
 def knowledge_main(args: list[str]) -> None:
     """lev knowledge …: the video craft knowledge base (lev/knowledge.py)."""
     from . import knowledge as K
@@ -1798,6 +1850,9 @@ def main() -> None:
         return
     if args[:1] == ["shots"]:  # a request that starts with "shots" needs quotes
         shots_main(args[1:])
+        return
+    if args[:1] == ["memory"]:  # a request that starts with "memory" needs quotes
+        memory_main(args[1:])
         return
     if args[:1] in (["knowledge"], ["kb"]):  # a request that starts with "knowledge" needs quotes
         knowledge_main(args[1:])
