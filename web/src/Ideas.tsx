@@ -5,6 +5,7 @@
 // to change and run again; the card then says which workflow. An idea is shared, a workflow is yours.
 import { useEffect, useState } from "react";
 import { fileUrl, thumbUrl, type T } from "./common";
+import { useLimited } from "./SelfHost";
 import "./ideas.css";
 
 export type Idea = {
@@ -36,6 +37,7 @@ export function useIdeas() {
 const plugName = (s: string) => s.replace(/\s*\(.*$/, "");
 
 export function IdeaCards({ ideas, t, lang, onPick }: { ideas: Idea[] | null; t: T; lang: string; onPick: (i: Idea) => void }) {
+  const limited = useLimited(); // hosted, not an admin: no workflows or plugins (SelfHost.tsx)
   // kept just now, or why it couldn't be: idea id -> workflow name / the error
   const [kept, setKept] = useState<Record<string, string>>({});
   const [failed, setFailed] = useState<Record<string, string>>({});
@@ -98,7 +100,7 @@ export function IdeaCards({ ideas, t, lang, onPick }: { ideas: Idea[] | null; t:
                 {i.missing.length > 0 && (
                   <p className="idea-missing small">
                     {t("id_missing", { x: i.missing.map(plugName).join(", ") })}{" "}
-                    <a href="/?page=plugins#market">{t("id_getPlugins")}</a>
+                    {!limited && <a href="/?page=plugins#market">{t("id_getPlugins")}</a>}
                   </p>
                 )}
               </div>
@@ -106,7 +108,7 @@ export function IdeaCards({ ideas, t, lang, onPick }: { ideas: Idea[] | null; t:
                 <button type="button" className="btn btn-solid btn-small" onClick={() => onPick(i)}>
                   {t("id_same")}
                 </button>
-                {i.workflow ? (
+                {limited ? null : i.workflow ? (
                   <a className="btn btn-line btn-small" href="/?page=workflows">
                     {t("id_run")}
                   </a>
@@ -115,7 +117,7 @@ export function IdeaCards({ ideas, t, lang, onPick }: { ideas: Idea[] | null; t:
                     {busy === i.id ? t("id_keeping") : t("id_keep")}
                   </button>
                 )}
-                {(kept[i.id] || (i.kept ?? []).length > 0) && (
+                {!limited && (kept[i.id] || (i.kept ?? []).length > 0) && (
                   <p className="idea-kept dim small">
                     {t("id_kept", { x: [...new Set([...(i.kept ?? []), ...(kept[i.id] ? [kept[i.id]] : [])])].join(", ") })}{" "}
                     <a href="/?page=workflows">{t("id_toWorkflows")}</a>

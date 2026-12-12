@@ -4,6 +4,8 @@ import Home from "./Home";
 import Knowledge from "./Knowledge";
 import { IdeasPage, WorksPage } from "./Pages";
 import Plugins from "./Plugins";
+import SelfHost, { useLimited } from "./SelfHost";
+import { navigate } from "./nav";
 import Workflows from "./Workflows";
 import { useRoute } from "./nav";
 import "./style.css";
@@ -31,7 +33,21 @@ function Root() {
             : page === "ideas"
               ? IdeasPage
               : Home;
+  if (Page === Plugins || Page === Workflows) return <OnlyFull key={search} Page={Page} />;
   return <Page key={search} />;
+}
+
+// hosted 开拍 offers plugins and workflows to admins only; others get the home page and a note (SelfHost.tsx)
+function OnlyFull({ Page }: { Page: () => React.ReactElement }) {
+  const limited = useLimited();
+  if (limited === undefined) return null;
+  if (!limited) return <Page />;
+  return (
+    <>
+      <Home />
+      <SelfHost onClose={() => navigate("/")} />
+    </>
+  );
 }
 
 createRoot(document.getElementById("root")!).render(<Root />);

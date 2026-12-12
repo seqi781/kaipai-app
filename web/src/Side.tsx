@@ -3,6 +3,7 @@
 // and models, changelog, theme, language) with the update notice above it. It folds to a rail of icons; inside a
 // project it starts folded so the cutting desk keeps its room (remembered per kind of page, localStorage).
 // The projects stay where they are: newest made first, under the day they were made (opening one doesn't move it).
+import SelfHost from "./SelfHost";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Lang } from "./i18n";
 import type { Project, T } from "./common";
@@ -81,6 +82,7 @@ export default function Side({
   const [menu, setMenu] = useState(false);
   const [me, setMe] = useState(""); // hosted 开拍: who is signed in (the gateway answers /api/hosted/me)
   const [admin, setAdmin] = useState(false); // … and whether they manage the site (/admin)
+  const [selfHost, setSelfHost] = useState(false); // hosted, not an admin: plugins and workflows aren't offered
   const [storage, setStorage] = useState<{ used_mb: number | null; limit_mb: number } | null>(null); // hosted: the cap
   const foot = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
@@ -164,12 +166,18 @@ export default function Side({
     };
   }, [menu]);
 
-  const link = (id: string, href: string, label: string, d: string) => (
-    <a className="side-item" href={href} data-guide={`nav-${id}`} aria-current={where === id ? "page" : undefined} title={open ? undefined : label}>
-      <Icon d={d} />
-      <span className="side-t">{label}</span>
-    </a>
-  );
+  const link = (id: string, href: string, label: string, d: string) =>
+    me && !admin && (id === "workflows" || id === "plugins") ? (
+      <button type="button" className="side-item" data-guide={`nav-${id}`} title={open ? undefined : label} onClick={() => setSelfHost(true)}>
+        <Icon d={d} />
+        <span className="side-t">{label}</span>
+      </button>
+    ) : (
+      <a className="side-item" href={href} data-guide={`nav-${id}`} aria-current={where === id ? "page" : undefined} title={open ? undefined : label}>
+        <Icon d={d} />
+        <span className="side-t">{label}</span>
+      </a>
+    );
   const words = q.trim().toLowerCase();
   const shown = (list ?? []).filter((p) => !words || p.name.toLowerCase().includes(words)).slice(0, words ? 200 : 60);
   const days: [string, Project[]][] = [];
@@ -185,6 +193,7 @@ export default function Side({
 
   return (
     <aside className={"side" + (open ? "" : " is-closed")} aria-label={t("navLabel")}>
+      {selfHost && <SelfHost onClose={() => setSelfHost(false)} />}
       <div className="side-top">
         <a className="side-brand" href="/" aria-label={t("home")}>
           <span className="rec" aria-hidden="true" />
