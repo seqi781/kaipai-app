@@ -903,7 +903,7 @@ export default function App() {
       actions={
         <>
           <div className="view-switch" role="group" aria-label={t("viewLabel")}>
-            <button className={view === "shelf" ? "on" : ""} aria-pressed={view === "shelf"} onClick={() => switchView("shelf")}>
+            <button className={view === "shelf" ? "on" : ""} aria-pressed={view === "shelf"} data-guide="view-shelf" onClick={() => switchView("shelf")}>
               {t("viewShelf")}
             </button>
             <button className={view === "desk" ? "on" : ""} aria-pressed={view === "desk"} data-guide="view-desk" onClick={() => switchView("desk")}>
@@ -924,6 +924,7 @@ export default function App() {
           )}
           <button
             className="btn btn-line btn-small bar-wf-save"
+            data-guide="wf-save"
             onClick={() => say(t("wf_saveAsk"))}
             disabled={conn !== "open" || working}
             title={t("wf_saveTip")}
@@ -1299,7 +1300,7 @@ function ItemView({
             <div className="approval-ask">{item.reason}</div>
             {item.state === "pending" ? (
               <div className="approval-actions">
-                <button className="btn btn-solid btn-small" onClick={() => onAnswer(item.id, true)}>
+                <button className="btn btn-solid btn-small" data-guide="plugin-yes" onClick={() => onAnswer(item.id, true)}>
                   {t("pl_askYes")}
                 </button>
                 <button className="btn btn-line btn-small" onClick={() => onAnswer(item.id, false)}>

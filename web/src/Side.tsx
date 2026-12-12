@@ -92,7 +92,7 @@ export default function Side({
   }, [menu]);
 
   const link = (id: string, href: string, label: string, d: string) => (
-    <a className="side-item" href={href} aria-current={where === id ? "page" : undefined} title={open ? undefined : label}>
+    <a className="side-item" href={href} data-guide={`nav-${id}`} aria-current={where === id ? "page" : undefined} title={open ? undefined : label}>
       <Icon d={d} />
       <span className="side-t">{label}</span>
     </a>
@@ -185,7 +185,7 @@ export default function Side({
         {menu && (
           <div className="side-menu">
             {onMemory && (
-              <button type="button" onClick={act(onMemory)}>
+              <button type="button" data-guide="menu-memory" onClick={act(onMemory)}>
                 <Icon d={D.memory} />
                 {t("side_memory")}
               </button>

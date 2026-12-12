@@ -2,8 +2,11 @@
 // the bottom says what the step is for. You click; the guide moves on. One whole creation, start to finish:
 // (connect a model) → the sample media, 7 photos and a song (lev/guide.py; if it can't download within 20 s, your
 // own media instead) → a request → Start → the agent works → play the preview → ask for a change → Export →
-// Download. The state lives in localStorage (guideState.ts), so it carries from the home page into the project.
-// It starts by itself on a new install (Shell.tsx, /api/onboarding) and again from Setup in the top bar.
+// Download. Then the rest of 开拍, once each: the shelf (the project's finished videos) → "remember …" and Memory
+// in the settings → plugins load when needed and ask once (saving the method as a workflow needs the workflow
+// plugin) → ideas (try once, keep). The state lives in localStorage (guideState.ts), so it carries from the home
+// page into the project. It starts by itself on a new install (Shell.tsx, /api/onboarding) and again from
+// Settings → Setup and models at the bottom left.
 import { useEffect, useRef, useState } from "react";
 import type { Key, Lang } from "./i18n";
 import type { T } from "./common";
@@ -19,6 +22,26 @@ const lastOf = (name: string) => {
 };
 const modalOpen = () => !!document.querySelector(".modal-bg");
 const deskOff = () => q("view-desk")?.getAttribute("aria-pressed") === "false";
+const shelfOn = () => q("view-shelf")?.getAttribute("aria-pressed") === "true";
+const onIdeas = () => new URLSearchParams(location.search).get("page") === "ideas";
+const count = (url: string, key: string) =>
+  fetch(url)
+    .then((r) => r.json())
+    .then((r) => (r[key] ?? []).length as number);
+// more of something than when the step began (memories, workflows): the step to go to
+const grew = (url: string, key: string, next: string) => async (base: { n?: number }) => {
+  const n = await count(url, key);
+  if (base.n === undefined) base.n = n;
+  return n > base.n ? next : null;
+};
+// put a sentence in the chat box (a controlled textarea: set it the way typing does)
+const fillComposer = (text: string) => {
+  const ta = q("composer");
+  if (!(ta instanceof HTMLTextAreaElement)) return;
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(ta, text);
+  ta.dispatchEvent(new Event("input", { bubbles: true }));
+  ta.focus();
+};
 
 type Step = {
   id: string;
@@ -28,12 +51,14 @@ type Step = {
   button?: [Key, string]; // a button in the subtitle bar: its label and the step it goes to ("" = the end)
   click?: [string, string]; // clicking data-guide=<name> goes to this step
   done?: (g: GuideState) => string | null; // checked a few times a second: the step to go to now
+  poll?: (base: { n?: number }) => Promise<string | null>; // asked of the server every 3 s: the step to go to now
+  fill?: Key; // a "Fill it in" button: this sentence goes into the chat box
 };
 
 const STEPS: Step[] = [
   { id: "intro", page: "home", text: () => "g_intro", button: ["g_start", "env"] },
   // skipped when the model already works (checked as it starts)
-  { id: "env", page: "any", text: () => (modalOpen() ? "g_envOpen" : "g_env"), target: () => q("nav-env"), button: ["g_skipStep", "samples"] },
+  { id: "env", page: "any", text: () => (modalOpen() ? "g_envOpen" : "g_env"), target: () => q("menu-env") ?? q("nav-env"), button: ["g_skipStep", "samples"] },
   {
     id: "samples",
     page: "home",
@@ -81,7 +106,36 @@ const STEPS: Step[] = [
     done: () => (lastOf("output") ? "download" : null),
   },
   { id: "exporting", page: "work", text: () => "g_exporting", target: () => q("chat"), done: () => (lastOf("output") ? "download" : null) },
-  { id: "download", page: "work", text: () => "g_download", target: () => lastOf("output"), button: ["g_next", "end"], click: ["output", "end"] },
+  { id: "download", page: "work", text: () => "g_download", target: () => lastOf("output"), button: ["g_next", "shelf"], click: ["output", "shelf"] },
+  // the rest of 开拍, once each
+  { id: "shelf", page: "work", text: () => (shelfOn() ? "g_shelfOpen" : "g_shelf"), target: () => (shelfOn() ? null : q("view-shelf")), button: ["g_next", "remember"] },
+  {
+    id: "remember",
+    page: "work",
+    text: () => "g_remember",
+    target: () => q("composer"),
+    fill: "g_rememberText",
+    button: ["g_next", "memory"],
+    poll: grew("/api/memory", "memories", "memory"),
+  },
+  {
+    id: "memory",
+    page: "any",
+    text: () => (document.querySelector(".mem") ? "g_memoryOpen" : "g_memory"),
+    target: () => q("menu-memory") ?? q("nav-env"),
+    button: ["g_next", "plugin"],
+  },
+  {
+    id: "plugin",
+    page: "work",
+    text: () => (q("plugin-yes") ? "g_pluginYes" : "g_plugin"),
+    target: () => q("plugin-yes") ?? q("wf-save") ?? q("composer"),
+    button: ["g_next", "ideas"],
+    click: ["plugin-yes", "saving"],
+    poll: grew("/api/workflows", "workflows", "ideas"),
+  },
+  { id: "saving", page: "work", text: () => "g_saving", target: () => q("composer"), button: ["g_next", "ideas"], poll: grew("/api/workflows", "workflows", "ideas") },
+  { id: "ideas", page: "any", text: () => (onIdeas() ? "g_ideasOpen" : "g_ideas"), target: () => (onIdeas() ? null : q("nav-ideas")), button: ["g_next", "end"] },
   { id: "end", page: "any", text: () => "g_end", button: ["g_finish", ""] },
 ];
 
@@ -130,6 +184,23 @@ export default function Guide({ t, lang, onLang, page }: { t: T; lang: Lang; onL
       clearInterval(id);
     };
   }, [g?.step]);
+
+  // steps that wait for something on the server (a memory saved, a workflow saved)
+  useEffect(() => {
+    if (!step?.poll) return;
+    const base: { n?: number } = {};
+    let off = false;
+    const check = () =>
+      step.poll!(base)
+        .then((next) => next && !off && readGuide()?.step === step.id && go(next))
+        .catch(() => {});
+    void check();
+    const id = window.setInterval(check, 3000);
+    return () => {
+      off = true;
+      clearInterval(id);
+    };
+  }, [step?.id]);
 
   const elsewhere =
     !!step &&
@@ -215,11 +286,18 @@ export default function Guide({ t, lang, onLang, page }: { t: T; lang: Lang; onL
               {t("g_back")}
             </a>
           ) : (
-            step.button && (
-              <button className="btn btn-solid btn-small" onClick={() => go(step.button![1])}>
-                {t(step.button[0])}
-              </button>
-            )
+            <>
+              {step.fill && (
+                <button className="btn btn-solid btn-small" onClick={() => fillComposer(t(step.fill!))}>
+                  {t("g_fill")}
+                </button>
+              )}
+              {step.button && (
+                <button className={step.fill ? "btn btn-line btn-small" : "btn btn-solid btn-small"} onClick={() => go(step.button![1])}>
+                  {t(step.button[0])}
+                </button>
+              )}
+            </>
           )}
           {step.id !== "end" && (
             <button className="guide-skip" onClick={() => writeGuide(null)}>
