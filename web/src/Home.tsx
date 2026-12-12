@@ -21,16 +21,24 @@ const SAMPLE_WAIT = 20; // seconds the server tries to download the sample media
 
 const TRIES: Record<Lang, string[]> = {
   zh: [
-    "把这些素材剪成 30 秒的旅行 vlog，节奏轻快，结尾停在日落",
-    "只留下我说话的部分，去掉停顿和口误",
-    "剪一条 15 秒的竖屏短视频，挑最好看的镜头",
-    "把视频压到 50MB 以内，方便发微信",
+    "用这些旅行素材剪一条 30 秒的 vlog，节奏轻快，结尾停在日落",
+    "把这段口播剪干净：去掉停顿和口误，配上字幕",
+    "给这款产品做一条 15 秒的带货短视频，开头三秒要抓人",
+    "不用素材，做一条 20 秒的动效讲解片：为什么天是蓝的",
+    "把这条长视频拆成三条竖屏短片，每条配一份发布文案",
+    "照这条爆款的节奏，用我的素材翻拍一条",
+    "用这些照片和一首歌，做一条生日祝福短片",
+    "给这条片子加一个片头和片尾，再出横版、竖版各一条",
   ],
   en: [
-    "Cut these clips into a 30-second travel vlog, upbeat, ending on the sunset",
-    "Keep only the parts where I'm talking; remove pauses and flubs",
-    "Make a 15-second vertical short from the best shots",
-    "Compress the video under 50 MB so I can send it",
+    "Cut this travel footage into a 30-second vlog, upbeat, ending on the sunset",
+    "Clean up this talking-head clip: remove pauses and flubs, add captions",
+    "Make a 15-second product short for this item, with a hook in the first three seconds",
+    "No footage: make a 20-second animated explainer on why the sky is blue",
+    "Split this long video into three vertical shorts, each with its own caption to post",
+    "Follow the pacing of this viral video and remake it with my footage",
+    "Turn these photos and a song into a short birthday video",
+    "Add an intro and an outro to this video, then export a wide and a vertical version",
   ],
 };
 
@@ -67,7 +75,7 @@ export default function Home() {
   const aborts = useRef(new Map<number, AbortController>());
   const textRef = useRef<HTMLTextAreaElement>(null);
   // the suggestion in the empty box; Tab takes it (touch screens have no Tab, so they just see it)
-  const [tip, setTip] = useState(() => Math.floor(Math.random() * 4));
+  const [tip, setTip] = useState(() => Math.floor(Math.random() * TRIES.zh.length));
   const touch = useMemo(() => matchMedia("(pointer: coarse)").matches, []);
   const suggestion = TRIES[lang][tip % TRIES[lang].length];
   // the first-run guide (Guide.tsx): at its media step it offers the sample media, then a request that fits them
