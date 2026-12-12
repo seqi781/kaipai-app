@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T15:17",
+    "date": "2026-12-12",
+    "zh": [
+      "开拍可以开成网站了：在服务器上运行 lev hosted serve，别人打开网址、注册登录就能用，不用安装。每个人有自己的一套开拍，项目互相看不到；用到时启动，闲着自动停。",
+      "在容器里运行时，开拍按容器分到的内存和 CPU 来安排同时干活的智能体和导出，不再按整台机器算。"
+    ],
+    "en": [
+      "开拍 can now run as a website: run lev hosted serve on a server, and people open the address, sign up and use it with nothing to install. Everyone has their own 开拍 and can't see each other's projects; it starts when they come and stops when idle.",
+      "Inside a container, 开拍 plans its agents and exports by the memory and cores the container has, not the whole machine's."
+    ]
+  },
+  {
     "id": "2026-12-12T11:20",
     "date": "2026-12-12",
     "zh": [

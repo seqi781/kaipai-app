@@ -38,11 +38,40 @@ HW_ENCODERS = {
 }
 
 
+CGROUP = Path("/sys/fs/cgroup")  # inside a container (cgroup v2): this container's own limits
+
+
 def cpu_count() -> int:
+    """Cores this process may use: its CPU affinity, and inside a container its CPU quota (docker --cpus)."""
     try:
-        return len(os.sched_getaffinity(0))
+        n = len(os.sched_getaffinity(0))
     except AttributeError:
-        return os.cpu_count() or 1
+        n = os.cpu_count() or 1
+    try:
+        quota, period = (CGROUP / "cpu.max").read_text(encoding="utf-8").split()
+        if quota != "max":
+            n = min(n, max(1, -(-int(quota) // int(period))))
+    except (OSError, ValueError):
+        pass
+    return n
+
+
+def _cgroup_memory() -> tuple[int | None, int | None]:
+    """(limit, free) in MB inside a container with a memory limit (docker --memory); (None, None) elsewhere.
+    Free counts the page cache the kernel can drop (inactive files) as free, like MemAvailable."""
+    try:
+        raw = (CGROUP / "memory.max").read_text(encoding="utf-8").strip()
+        if raw == "max":
+            return None, None
+        limit = int(raw)
+        used = int((CGROUP / "memory.current").read_text(encoding="utf-8"))
+        for line in (CGROUP / "memory.stat").read_text(encoding="utf-8").splitlines():
+            if line.startswith("inactive_file "):
+                used -= int(line.split()[1])
+                break
+        return limit // 2**20, max(0, limit - used) // 2**20
+    except (OSError, ValueError):
+        return None, None
 
 
 def _prefix() -> list[str]:
@@ -129,7 +158,12 @@ def memory() -> tuple[int | None, int | None]:
 
     if sys.platform.startswith("linux"):
         m = system._meminfo()  # noqa: SLF001
-        return m.get("MemTotal"), m.get("MemAvailable")
+        total, free = m.get("MemTotal"), m.get("MemAvailable")
+        limit, room = _cgroup_memory()  # a container sees the whole machine in /proc/meminfo
+        if limit and (not total or limit < total):
+            frees = [x for x in (room, free) if x is not None]
+            return limit, min(frees) if frees else None
+        return total, free
     if sys.platform == "darwin":
         total = int(system._sysctl("hw.memsize") or 0) // 2**20 or None  # noqa: SLF001
         try:  # free + inactive + speculative pages are what a new process can have

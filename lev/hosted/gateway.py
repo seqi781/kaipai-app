@@ -88,19 +88,22 @@ async def _form(request: Request) -> dict[str, str]:
     return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
 
 
-def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups_per_day: int = 3) -> FastAPI:
+def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups_per_day: int = 3,
+               keep_running: bool = False) -> FastAPI:
+    """keep_running: leave users' 开拍 running when the gateway stops (containers; taken over on the next start)."""
     proxy = httpx.AsyncClient(timeout=httpx.Timeout(10, read=None, write=None, pool=None), follow_redirects=False)
     sign_ups = Limiter(signups_per_day, 86400)
     fails = Limiter(20, 900)
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
+        await pool.adopt()
         reaper = asyncio.create_task(pool.reap_forever())
         try:
             yield
         finally:
             reaper.cancel()
-            await pool.close()
+            await pool.close(stop=not keep_running)
             await proxy.aclose()
 
     app = FastAPI(title="开拍 hosted", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -193,17 +196,28 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
             return HTMLResponse(pages.busy(lang), 503) if page else JSONResponse({"detail": "busy"}, 503)
         except StartError:
             return HTMLResponse(pages.error(lang), 502) if page else JSONResponse({"detail": "not started"}, 502)
-        url = f"http://{inst.addr}/{path}" + (f"?{request.url.query}" if request.url.query else "")
+        query = f"?{request.url.query}" if request.url.query else ""
         headers = [(k, v) for k, v in request.headers.items() if k.lower() not in HOP and k.lower() != "cookie"]
         cookies = "; ".join(f"{k}={v}" for k, v in request.cookies.items() if k != COOKIE)
         if cookies:
             headers.append(("cookie", cookies))
-        body = request.stream() if request.method in ("POST", "PUT", "PATCH", "DELETE") else None
-        try:
-            upstream = await proxy.send(proxy.build_request(request.method, url, headers=headers, content=body),
-                                        stream=True)
-        except httpx.HTTPError:
-            await pool.stop(uid)  # it died; the next request starts it again
+        has_body = request.method in ("POST", "PUT", "PATCH", "DELETE")
+        upstream = None
+        for attempt in (1, 2):  # it died (killed, out of memory): start it again; a body can only be sent once
+            try:
+                upstream = await proxy.send(proxy.build_request(
+                    request.method, f"http://{inst.addr}/{path}{query}", headers=headers,
+                    content=request.stream() if has_body else None), stream=True)
+                break
+            except httpx.HTTPError:
+                await pool.stop(uid)
+                if has_body or attempt == 2:
+                    break
+                try:
+                    inst = await pool.get(uid)
+                except (Busy, StartError):
+                    break
+        if upstream is None:
             return HTMLResponse(pages.error(lang), 502) if page else JSONResponse({"detail": "unreachable"}, 502)
         pool.touch(uid, +1)
 

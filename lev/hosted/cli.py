@@ -2,6 +2,7 @@
 
     lev hosted serve [--host 127.0.0.1] [--port 8791] [--max-running N] [--idle MINUTES]
                      [--no-signup] [--max-users N] [--signups-per-day N]
+                     [--runner process|docker] [--image kaipai-user:latest] [--memory 3g] [--cpus 2]
     lev hosted user list
     lev hosted user add NAME [--password P]
     lev hosted user passwd NAME [--password P]
@@ -21,13 +22,21 @@ from . import accounts
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 
 
-def _default_running() -> int:
-    """One user's 开拍 at work takes ~2 GB (the web side, an agent and its plugins, an export); keep 1.5 GB."""
+def _mb(size: str) -> int:
+    """'3g' / '2048m' -> MB."""
+    size = size.strip().lower()
+    unit = {"g": 1024, "m": 1}.get(size[-1:], 0)
+    return int(float(size[:-1]) * unit) if unit else int(size) // 2**20
+
+
+def _default_running(per_mb: int = 2048) -> int:
+    """By memory: one user's 开拍 at work takes ~2 GB (the web side, an agent and its plugins, an export), or a
+    container's cap; keep 1.5 GB for the system and the gateway."""
     try:
         total_mb = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2**20
     except (ValueError, OSError, AttributeError):
         return 2
-    return max(1, (total_mb - 1536) // 2048)
+    return max(1, (total_mb - 1536) // per_mb)
 
 
 def _password(given: str | None) -> str:
@@ -43,16 +52,22 @@ def serve(a) -> None:
     import uvicorn
 
     from .gateway import create_app
-    from .runner import Pool, ProcessRunner
+    from .runner import DockerRunner, Pool, ProcessRunner
 
-    if a.host not in LOOPBACK and not a.allow_unisolated:
+    if a.runner == "docker":
+        runner = DockerRunner(image=a.image, memory=a.memory, cpus=a.cpus)
+    else:
+        runner = ProcessRunner()
+    if a.runner == "process" and a.host not in LOOPBACK and not a.allow_unisolated:
         sys.exit("Users' 开拍 run as plain processes here, not isolated from each other: the agent runs shell "
                  "commands and could read every user's files. Serve on 127.0.0.1 to try it out, or pass "
                  "--allow-unisolated if everyone who can reach it is trusted.")
-    pool = Pool(ProcessRunner(), max_running=a.max_running or _default_running(), idle=a.idle * 60)
-    print(f"开拍 hosted: http://{a.host}:{a.port}  data {accounts.HOME}  "
+    per_mb = _mb(a.memory) if a.runner == "docker" else 2048
+    pool = Pool(runner, max_running=a.max_running or _default_running(per_mb), idle=a.idle * 60)
+    print(f"开拍 hosted: http://{a.host}:{a.port}  data {accounts.HOME}  {a.runner}, "
           f"at most {pool.max_running} running, sign-ups {'open' if a.signup else 'closed'}", flush=True)
-    app = create_app(pool, signup=a.signup, max_users=a.max_users, signups_per_day=a.signups_per_day)
+    app = create_app(pool, signup=a.signup, max_users=a.max_users, signups_per_day=a.signups_per_day,
+                     keep_running=a.runner == "docker")
     uvicorn.run(app, host=a.host, port=a.port, timeout_graceful_shutdown=3, proxy_headers=False)
 
 
@@ -90,6 +105,11 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--no-signup", dest="signup", action="store_false", help="only accounts made with `user add`")
     s.add_argument("--max-users", type=int, default=200, help="no more sign-ups past this many accounts (0: no cap)")
     s.add_argument("--signups-per-day", type=int, default=3, help="sign-ups per address per day")
+    s.add_argument("--runner", choices=("process", "docker"), default="process",
+                   help="process: plain local processes, not isolated (trying it out); docker: a container per user")
+    s.add_argument("--image", default="kaipai-user:latest", help="docker: the users' image")
+    s.add_argument("--memory", default="3g", help="docker: memory per user")
+    s.add_argument("--cpus", default="2", help="docker: cores per user")
     s.add_argument("--allow-unisolated", action="store_true", help=argparse.SUPPRESS)
     u = sub.add_parser("user", help="accounts")
     usub = u.add_subparsers(dest="cmd", required=True)
