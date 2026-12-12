@@ -13,7 +13,7 @@ records (each plugin is a process per agent, about 30 MB). The project folder is
 from pathlib import Path
 from typing import Any
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
@@ -21,7 +21,7 @@ from lev import bible as B
 from lev import shots as S
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("production", instructions=(
+mcp = PluginServer("production", instructions=(
     "Production records: what every agent working in this project shares. Read them before you plan or generate "
     "shots in a project that has them: other agents may have written to them.\n"
     "The bible keeps what must look the same in every shot: people, products, places, props and visual style (and "

@@ -108,13 +108,13 @@ if ARGS.setup:
     setup(ARGS.setup)
     sys.exit(0)
 
-from mcp.server.mcpserver import MCPServer  # noqa: E402
+from lev.tool_errors import PluginServer  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
 from lev import locks, machine, works  # noqa: E402
 from lev.projects import LEV_HOME  # noqa: E402
 
-mcp = MCPServer("kits")
+mcp = PluginServer("kits")
 
 
 def _kit(kit: str) -> dict:

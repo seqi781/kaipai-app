@@ -13,12 +13,12 @@ from pathlib import Path
 from urllib.parse import quote, urlparse
 
 import httpx
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("web")
+mcp = PluginServer("web")
 
 UA = "Kaipai/0.3 (video-making agent; +https://github.com/seqi781/kaipai-app)"
 BROWSER_UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"

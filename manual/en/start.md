@@ -27,7 +27,7 @@ Kaipai Web has only the third: enter an API key; see [Kaipai Web](web.md).
 ## Your first video
 
 1. **Say what you want, add footage**: in the box on the home page, say what to make, for example “a 30-second vertical short with captions”, drag in videos, photos and music, and click “Start”. Kaipai creates a project and names it after what you said. No footage is fine too: with image and voice plugins, it finds a public-domain story for a script, then makes the pictures and the voice-over.
-2. **Watch it work**: every step it takes shows in the conversation. Things that are yours to decide, like the shape and length of the video, it asks with a card; click an answer.
+2. **Watch it work**: every step it takes shows in the conversation. Things that are yours to decide, like the shape and length of the video, it asks with a card; click an answer. Pictures, clips and voice-over it makes show in the conversation too, under the step that made them; click a picture to see it large. If a service refuses some content, it works out why and changes that before trying again; after three refusals in a row it stops and asks you.
 3. **Watch the preview, say what to change**: each cut comes with a preview you can play right in the conversation. Not right? Say so, such as “bigger captions” or “faster pace”; it changes just that and doesn't redo the rest.
 4. **Export**: when you're happy, click “Export final video” on that version, then “Download”. It also writes the post copy (title, description, tags).
 

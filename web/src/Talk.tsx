@@ -1,5 +1,5 @@
 // What the conversation shows besides words (App.tsx): each version of the cut as a player card with Export,
-// the files added as a row of thumbnails, and the background agents as progress cards. The project page is the
+// the files added as a row of thumbnails, the pictures, clips and sounds a tool made right under its call, and the background agents as progress cards. The project page is the
 // conversation alone; everything 开拍 makes appears in it, where it was made.
 import { useEffect, useRef, useState } from "react";
 import { Badge, NowLine, OPEN, elapsed, fmtClock, nowOf, statusKey, useNow, type Crew } from "./Crew";
@@ -10,7 +10,7 @@ import "./talk.css";
 export type SavedItem =
   | { kind: "text"; text: string }
   | { kind: "user"; text: string } // said mid-turn
-  | { kind: "tool"; name: string; call: string; result: string[]; error: boolean };
+  | { kind: "tool"; name: string; call: string; result: string[]; error: boolean; media?: string[] };
 export type SavedTurn = {
   n: number;
   started: string;
@@ -187,6 +187,63 @@ export function MediaStrip({
       </div>
     )}
     </>
+  );
+}
+
+const ROW = 24; // files shown before "All n files"
+
+/** Material a tool made (AI images, clips, voice-over …), right under the call that made it: one picture or clip
+ * large, several as a row (a click opens one), sounds as small players. */
+export function MadeMedia({ names, mtimes, project, t }: { names: string[]; mtimes: Map<string, number>; project: string; t: T }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [all, setAll] = useState(false);
+  // the version asks for the file again when it was made anew under the same name
+  const url = (name: string) => `${fileUrl(project, `media/${name}`)}&v=${mtimes.get(name) ?? ""}`;
+  const seen = names.filter((n) => ["image", "video"].includes(fileKind(n)));
+  const heard = names.filter((n) => fileKind(n) === "audio");
+  const full = (name: string) =>
+    fileKind(name) === "video" ? (
+      <video className="player" src={url(name)} poster={thumbUrl(project, `media/${name}`, mtimes.get(name) ?? "")} controls playsInline preload="none" />
+    ) : (
+      <a href={url(name)} target="_blank" rel="noreferrer">
+        <img src={url(name)} alt={name} />
+      </a>
+    );
+  return (
+    <div className="made">
+      {seen.length === 1 ? (
+        <figure className="made-one">
+          {full(seen[0])}
+          <figcaption className="dim small">{seen[0]}</figcaption>
+        </figure>
+      ) : seen.length > 1 ? (
+        <div className="made-row">
+          {(all ? seen : seen.slice(0, ROW)).map((name) => (
+            <button key={name} type="button" className={"made-pic" + (open === name ? " is-open" : "")} title={name} aria-label={name} aria-expanded={open === name} onClick={() => setOpen(open === name ? null : name)}>
+              <img src={thumbUrl(project, `media/${name}`, mtimes.get(name) ?? "")} alt="" onError={(e) => e.currentTarget.remove()} />
+              {fileKind(name) === "video" && <span className="made-play" aria-hidden="true">▶</span>}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {open && seen.length > 1 && (
+        <figure className="made-one" key={open}>
+          {full(open)}
+          <figcaption className="dim small">{open}</figcaption>
+        </figure>
+      )}
+      {(all ? heard : heard.slice(0, 4)).map((name) => (
+        <div key={name} className="made-sound">
+          <span className="dim small">{name}</span>
+          <audio src={url(name)} controls preload="none" />
+        </div>
+      ))}
+      {!all && (seen.length > ROW || heard.length > 4) && (
+        <button type="button" className="link" onClick={() => setAll(true)}>
+          {t("tk_allMedia", { n: names.length })}
+        </button>
+      )}
+    </div>
   );
 }
 

@@ -5,6 +5,7 @@
 """
 
 import json
+import re
 from fractions import Fraction
 
 MAX_LINES = 3
@@ -160,6 +161,37 @@ def _cut_result(tool: str, v: dict) -> list[str] | None:
     return None
 
 
+def format_error(text: str) -> list[str]:
+    """A failed tool call in a few lines for the user: why it failed, without what is meant for the agent ("What to do:
+    …", lev/tool_errors.py) and without the HTTP headers some services put in front of the reason."""
+    text = re.sub(r"headers: \{[^{}]*\},? *", "", text or "")
+    lines = []
+    for line in text.strip().splitlines():
+        if line.startswith("What to do:"):
+            break
+        if line.strip():
+            lines.append(line)
+    return lines[:MAX_LINES]
+
+
+def _failed(value) -> list[str]:
+    """Of a result with several files in it (a batch, a background job): why some weren't made."""
+    out: list[str] = []
+
+    def look(v) -> None:
+        if isinstance(v, dict):
+            if v.get("error") and isinstance(v["error"], str):
+                out.append("! " + _clip(" ".join(format_error(v["error"])), 280))
+            for x in v.values():
+                if isinstance(x, (dict, list)):
+                    look(x)
+        elif isinstance(v, list):
+            for x in v:
+                look(x)
+    look(value)
+    return out[:2] + ([f"… +{len(out) - 2} more failed"] if len(out) > 2 else [])
+
+
 def format_result(name: str, text: str) -> list[str]:
     """Return a few display lines for a tool result."""
     tool = short_tool(name)
@@ -171,7 +203,11 @@ def format_result(name: str, text: str) -> list[str]:
         if lines:
             return lines
     if isinstance(value, dict):
-        return [_clip(" · ".join(f"{k}: {v}" for k, v in value.items()), 120)]
+        return [_clip(" · ".join(f"{k}: {v}" for k, v in value.items()), 120), *_failed(value)]
+    if isinstance(value, list) and (bad := _failed(value)):
+        good = [str(v) for v in value if not (isinstance(v, dict) and v.get("error"))]
+        return [*(_clip(v, 120) for v in good[:MAX_LINES]),
+                *([f"… +{len(good) - MAX_LINES} lines"] if len(good) > MAX_LINES else []), *bad]
     if isinstance(value, list):
         value = "\n".join(str(v) for v in value)
     lines = [l for l in str(value).strip().splitlines() if l.strip()]

@@ -22,13 +22,13 @@ from pathlib import Path
 from typing import Any, Callable
 
 import httpx
-from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from lev import bible as project_bible
 from lev import jobs as project_jobs
 from lev import shots as project_shots
+from lev.tool_errors import PluginServer, Refusals, reason
 
 BASE = os.environ.get("USEHOOO_BASE_URL", "https://api.usehooo.com/v1").rstrip("/")
 RATIOS = ["16:9", "9:16", "1:1", "4:3", "3:4", "3:2", "2:3", "5:4", "4:5", "21:9", "9:21", "2:1", "1:2"]
@@ -42,7 +42,8 @@ _gen_slots: asyncio.Semaphore | None = None
 _taken: set[Path] = set()  # names given to files still being made (several calls may be at work at once)
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
 
-mcp = MCPServer("usehooo")
+mcp = PluginServer("usehooo")
+_refusals = Refusals()
 
 
 def _api() -> asyncio.Semaphore:
@@ -82,32 +83,57 @@ def _headers() -> dict:
     return {"Authorization": f"Bearer {key}"}
 
 
-def _error(r: httpx.Response) -> ToolError:
-    try:
-        e = r.json().get("error") or {}
-        code, msg = e.get("code", ""), e.get("message", "")
-    except Exception:  # noqa: BLE001
-        code, msg = "", r.text[:300]
+def _what(data: dict | None) -> str | None:
+    """What an image or clip is for: its shot, else its file name (refusals in a row are counted by it)."""
+    data = data or {}
+    return (data.get("meta") or {}).get("shot") or data.get("name")
+
+
+def _hint(code: str, msg: str, data: dict | None = None) -> str:
+    """What the agent should do about an error of the service, the same wherever it comes up: when a request is sent
+    or while it is being made. data: what was being made ({"name", "meta", "pictures"})."""
+    if code == "upstream_rejected":
+        return "\n" + _refusals.advice(msg, _what(data), (data or {}).get("pictures") or 0)
     hint = {
         "insufficient_balance": " Tell the user the usehooo balance is used up.",
         "paid_balance_required": " This model needs paid balance; tell the user.",
-        "upstream_rejected": " The generator refused it (usually content review): change the prompt or image; do not retry the same thing.",
+        "upstream_failed": " It failed on the service's side and no reason was given: send the same request once more; if it fails again, use another tool or tell the user.",
         "content_policy_violation": " The text failed the safety check. Do NOT retry automatically (repeated failures get the key banned); tell the user.",
         "invalid_api_key": " The key is wrong or disabled; ask the user to check it on the plugins page.",
         "model_unavailable": " This model is down on usehooo right now (not charged). Use another tool for the job if you have one (e.g. ElevenLabs for voice-over), otherwise tell the user to try again later.",
         "upstream_unavailable": " usehooo's generator is temporarily unavailable (not charged; already retried). Try again in a minute or tell the user.",
     }.get(code, "")
-    return ToolError(f"usehooo HTTP {r.status_code} {code}: {msg}{hint}")
+    return hint
+
+
+def _error(r: httpx.Response, data: dict | None = None) -> ToolError:
+    try:
+        e = r.json().get("error") or {}
+        code, msg = str(e.get("code") or ""), str(e.get("message") or "")
+    except Exception:  # noqa: BLE001
+        code, msg = "", r.text[:300]
+    return ToolError(f"usehooo HTTP {r.status_code} {code}: {msg}{_hint(code, msg, data)}")
 
 
 async def _post(c: httpx.AsyncClient, path: str, body: dict, idempotent: bool = True) -> httpx.Response:
     """POST, retrying what the docs say is safe to retry: 503 (temporarily unavailable, not charged) and 429
     (rate limits, wait Retry-After). Image and video posts carry one Idempotency-Key for all attempts, so a
-    retry never creates or bills a second task."""
+    retry never creates or bills a second task; so a dropped connection is retried for them too, and for the rest
+    only when the request never got there."""
     headers = {**_headers(), **({"Idempotency-Key": uuid.uuid4().hex} if idempotent else {})}
     for attempt in range(4):
-        async with _api():
-            r = await c.post(f"{BASE}{path}", json=body, headers=headers, timeout=120)
+        try:
+            async with _api():
+                r = await c.post(f"{BASE}{path}", json=body, headers=headers, timeout=120)
+        except httpx.HTTPError as e:
+            unsent = isinstance(e, (httpx.ConnectError, httpx.ConnectTimeout))
+            if attempt < 3 and (unsent or idempotent):
+                await asyncio.sleep(5 * (attempt + 1))
+                continue
+            raise ToolError(f"No answer from usehooo ({reason(e)}): a network problem, nothing is wrong with the "
+                            "request. " + ("It never got there, so nothing was charged. " if unsent else
+                                           "It may have been received and charged: check ai_balance. ")
+                            + "Try once more in a minute, or tell the user.") from None
         if r.status_code not in (429, 503) or attempt == 3:
             return r
         try:
@@ -224,7 +250,7 @@ async def _download(c: httpx.AsyncClient, url: str, dest: Path) -> None:
                     f"download it later with curl into media/: {url}")
 
 
-async def _poll(c: httpx.AsyncClient, url: str, limit: float) -> dict:
+async def _poll(c: httpx.AsyncClient, url: str, limit: float, data: dict | None = None) -> dict:
     start = time.monotonic()
     wait = 5.0
     while True:
@@ -242,13 +268,14 @@ async def _poll(c: httpx.AsyncClient, url: str, limit: float) -> dict:
             wait = min(_retry_after(r, 5), 30)
             continue
         if r.status_code != 200:
-            raise _error(r)
+            raise _error(r, data)
         task = r.json()
         if task.get("status") in ("completed", "refunded"):
             return task
         if task.get("status") == "failed":
             e = task.get("error") or {}
-            raise ToolError(f"Generation failed ({e.get('code')}): {e.get('message')} (not charged)")
+            code, msg = str(e.get("code") or "no code"), str(e.get("message") or "no reason given")
+            raise ToolError(f"Generation failed ({code}): {msg} (not charged).{_hint(code, msg, data)}")
 
 
 def _cost(task: dict) -> str | None:
@@ -315,6 +342,8 @@ async def _image(c: httpx.AsyncClient, body: dict, name: str | None, meta: dict 
                  note: Note | None = None) -> dict:
     """Generate one image and save it into media/. While usehooo's queue or the account is full (429
     capacity_full / too_many_tasks: other images of a batch, other agents), it waits its turn (up to 10 min)."""
+    data = {"kind": "image", "name": name, "meta": meta, "model": body.get("model"), "prompt": body.get("prompt"),
+            "pictures": len(body.get("images") or [])}
     async with _making():
         start = time.monotonic()
         while True:
@@ -322,11 +351,10 @@ async def _image(c: httpx.AsyncClient, body: dict, name: str | None, meta: dict 
             if r.status_code in (200, 202):
                 break
             if r.status_code != 429 or time.monotonic() - start > 10 * 60:
-                raise _error(r)
+                raise _error(r, data)
             await asyncio.sleep(_retry_after(r, 15))
         task = r.json()
-        data = {"kind": "image", "id": task.get("id"), "name": name, "meta": meta, "model": body.get("model"),
-                "prompt": body.get("prompt")}
+        data["id"] = task.get("id")
         if note and data["id"]:
             note(data)  # paid from here on: a job can fetch it later even if this process ends
         return await _image_made(c, data, task)
@@ -335,7 +363,7 @@ async def _image(c: httpx.AsyncClient, body: dict, name: str | None, meta: dict 
 async def _image_made(c: httpx.AsyncClient, data: dict, task: dict | None = None) -> dict:
     """Wait for an image usehooo is making and save it into media/."""
     if not task or task.get("status") != "completed" or not task.get("data"):
-        task = await _poll(c, f"{BASE}/images/tasks/{data['id']}", 10 * 60)
+        task = await _poll(c, f"{BASE}/images/tasks/{data['id']}", 10 * 60, data)
     url = (task.get("data") or [{}])[0].get("url") or task.get("url")
     ext = Path(url.split("?")[0]).suffix.lstrip(".") or "png"
     dest = _name(data.get("name"), "image", ext)
@@ -343,6 +371,7 @@ async def _image_made(c: httpx.AsyncClient, data: dict, task: dict | None = None
         await _download(c, url, dest)
     finally:
         _taken.discard(dest)
+    _refusals.made(_what(data))
     out = {"path": str(dest.relative_to(Path.cwd())), "model": task.get("model"), "cost": _cost(task)}
     return _record(data.get("meta"), out, data.get("model") or "ai_image", data.get("prompt") or "")
 
@@ -382,7 +411,7 @@ async def ai_images(images: list[dict[str, Any]], background: bool = False) -> s
         try:
             return {"image": i, **await _image(c, body, name, meta)}
         except Exception as e:  # noqa: BLE001  one image's trouble mustn't lose the others
-            return {"image": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
+            return {"image": i, "error": reason(e)}
 
     async with httpx.AsyncClient() as c:
         results = await asyncio.gather(*(one(c, i, body, name, meta) for i, (body, name, meta) in enumerate(todo, 1)))
@@ -433,17 +462,19 @@ def _clip(prompt: Any, duration: Any = 5, aspect_ratio: Any = "9:16", images: An
 async def _video(c: httpx.AsyncClient, clip: dict, note: Note | None = None) -> dict:
     """Generate one clip and save it into media/. While the account already has as many clips generating as it
     may (429 too_many_tasks: other clips of a batch, other agents), it waits for one to finish (up to 20 min)."""
+    body = clip["body"]
+    data = {"kind": "video", "name": clip["name"], "meta": clip.get("meta"), "model": body.get("model"),
+            "prompt": body.get("prompt"), "pictures": len(body.get("images") or [])}
     async with _making():
         start = time.monotonic()
         while True:
-            r = await _post(c, "/videos", clip["body"])
+            r = await _post(c, "/videos", body)
             if r.status_code in (200, 201, 202):
                 break
             if r.status_code != 429 or time.monotonic() - start > 20 * 60:
-                raise _error(r)
+                raise _error(r, data)
             await asyncio.sleep(_retry_after(r, 20))
-        data = {"kind": "video", "id": r.json()["id"], "name": clip["name"], "meta": clip.get("meta"),
-                "model": clip["body"].get("model"), "prompt": clip["body"].get("prompt")}
+        data["id"] = r.json()["id"]
         if note:
             note(data)  # paid from here on: a job can fetch it later even if this process ends
         return await _video_made(c, data)
@@ -451,12 +482,13 @@ async def _video(c: httpx.AsyncClient, clip: dict, note: Note | None = None) -> 
 
 async def _video_made(c: httpx.AsyncClient, data: dict) -> dict:
     """Wait for a clip usehooo is making and save it into media/."""
-    task = await _poll(c, f"{BASE}/videos/{data['id']}", 30 * 60)
+    task = await _poll(c, f"{BASE}/videos/{data['id']}", 30 * 60, data)
     dest = _name(data.get("name"), "video", "mp4")
     try:
         await _download(c, task["url"], dest)
     finally:
         _taken.discard(dest)
+    _refusals.made(_what(data))
     out = {"path": str(dest.relative_to(Path.cwd())), "seconds": task.get("duration_seconds"),
            "size": task.get("aspect_ratio"), "cost": _cost(task)}
     _record(data.get("meta"), out, data.get("model") or "ai_video", data.get("prompt") or "")
@@ -568,7 +600,7 @@ async def ai_videos(clips: list[dict[str, Any]], background: bool = False) -> st
         try:
             return {"clip": i, **await _video(c, clip)}
         except Exception as e:  # noqa: BLE001  one clip's trouble mustn't lose the others
-            return {"clip": i, "error": str(e) if isinstance(e, ToolError) else f"{type(e).__name__}: {e}"}
+            return {"clip": i, "error": reason(e)}
 
     async with httpx.AsyncClient() as c:
         results = await asyncio.gather(*(one(c, i, clip) for i, clip in enumerate(todo, 1)))

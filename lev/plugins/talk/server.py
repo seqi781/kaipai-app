@@ -9,13 +9,13 @@ puts them into cut_propose). The project folder is the working directory (开拍
 import json
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from lev import cut as cutlib
 from lev import transcript
 
-mcp = MCPServer("talk")
+mcp = PluginServer("talk")
 
 PAD_IN, PAD_OUT = 0.1, 0.15  # room kept before the first / after the last word of a piece: word times are approximate
 MAX_PIECES = 150  # well under the cut list's 200 segments; with more, only longer pauses are cut

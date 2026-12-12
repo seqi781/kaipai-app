@@ -1072,7 +1072,8 @@ def _ff(args: list[str], cwd: Path, timeout: float = 3600) -> None:
     try:
         r = machine.run(args, cwd=cwd, capture_output=True, text=True, timeout=timeout, encoding="utf-8", errors="replace")
     except subprocess.TimeoutExpired:
-        raise CutError("ffmpeg took too long and was stopped.") from None
+        raise CutError(f"ffmpeg took more than {timeout / 60:.0f} minutes and was stopped; the cut itself is fine. The "
+                       "computer may be busy: try again later, or shorten or simplify the part that renders slowly.") from None
     if r.returncode != 0:
         lines = [l for l in r.stderr.replace(str(cwd) + "/", "").splitlines() if l.strip()]
         raise CutError("ffmpeg failed: " + " | ".join(lines[-4:])[-600:])

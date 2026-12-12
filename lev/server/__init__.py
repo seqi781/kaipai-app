@@ -90,7 +90,7 @@ from .. import (cut, guide, hosted, ideas, machine, media_index, memory, plugins
 from ..naming import AutoNamer, first_words, name_from_output
 from . import update
 from ..core import ASKER, create_agent, providers
-from ..display import format_call, format_result
+from ..display import format_call, format_error, format_result
 
 class Web(StaticFiles):
     """The built web app. assets/ have their content's hash in their names: kept a year; fonts a week; the page
@@ -166,9 +166,10 @@ class Connection:
     Server -> client:
         {type:"event", kind, text, data, call?, result?}   every core Event;
               tool_call gets `call` (one-line string), tool_result gets `call` + `result` (lines)
+              and `media` when the call made material (["media/b.png"])
         {type:"approval_request", id, tool, summary, detail, reason[, question, options]}  (the last two: ask_user)
         {type:"approval_closed", id}    the request was cancelled (turn stopped / reset)
-        {type:"turn_start"} / {type:"turn_end"}
+        {type:"turn_start"} / {type:"turn_end"[, media]}    media: new material no call was found for
               a turn 开拍 starts by itself (background tasks this project started have ended: tasks.take) begins
               with an event note (text: its message to the agent); one said mid-turn comes as an event note too
         {type:"indexing", done, total}  new media being looked at before the agent starts (turn start)
@@ -297,7 +298,7 @@ class Connection:
                 self.agent.say(said)
             self.early.clear()
             async for ev in self.agent.run(text):
-                turn.event(ev)
+                made = turn.event(ev)
                 msg = {"type": "event", "kind": ev.kind, "text": ev.text, "data": ev.data}
                 if ev.kind == "tool_call":
                     args = ev.data.get("input") or {}
@@ -306,8 +307,10 @@ class Connection:
                 elif ev.kind == "tool_result":
                     name, args = calls.pop(ev.data.get("id", ""), (ev.data.get("name", ""), {}))
                     msg["call"] = format_call(name, args)
+                    if made:
+                        msg["media"] = made
                     if ev.data.get("is_error"):
-                        msg["result"] = [l for l in ev.text.strip().splitlines() if l.strip()][:3]
+                        msg["result"] = format_error(ev.text)
                     else:
                         msg["result"] = format_result(name, ev.text) if ev.text else []
                 elif ev.kind == "done" and ev.data.get("cost_usd") is not None:
@@ -333,7 +336,7 @@ class Connection:
                 self.noted = []
             turn.finish()
             self.deny_all()
-            await self.send({"type": "turn_end"})
+            await self.send({"type": "turn_end", **({"media": turn.rest} if turn.rest else {})})
         # the agent names its finished video (output/<title>.mp4); the project takes that name
         info = await asyncio.to_thread(name_from_output, self.project)
         if info:

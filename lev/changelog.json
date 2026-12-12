@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-13T01:14",
+    "date": "2026-12-13",
+    "zh": [
+      "开拍生成的图片、视频片段、配音，现在直接显示在对话里，就在生成它的那一步下面：一张图显示大图，几张排成一排、点开看大图，视频和配音能直接播放。后台智能体做的也会显示，以前的对话重新打开也能看到。",
+      "生图、生视频的服务拒绝或出错时，开拍会看清原因再改：分得清是内容不被接受、提示词自相矛盾，还是对方繁忙；连续三次被拒就停下来问你，不再一遍遍硬试。",
+      "工具出错时不再只有一句「Error executing tool …」，会写出真正的原因；一批里有几个没做成的，也会写明为什么。"
+    ],
+    "en": [
+      "Pictures, clips and voice-over that Kaipai makes now show right in the conversation, under the step that made them: one picture is shown large, several sit in a row (click one to enlarge it), clips and sounds play in place. What background agents make shows too, and so do earlier conversations when you open them again.",
+      "When an image or video service refuses something or fails, Kaipai works out why before it tries again: content the service won't take, a prompt that contradicts itself, or a service that is just busy. After three refusals in a row it stops and asks you instead of trying over and over.",
+      "A failed tool no longer says only “Error executing tool …”: it gives the real reason, and when some files of a batch weren't made, it says why."
+    ]
+  },
+  {
     "id": "2026-12-12T22:02",
     "date": "2026-12-12",
     "zh": [

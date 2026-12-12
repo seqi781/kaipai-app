@@ -1192,13 +1192,13 @@ async def drive(work: Path, request: str, lang: str, budget_usd: float, log,
     """One turn of an agent with nobody watching (workflow runs, background tasks): approvals are refused, the
     conversation is kept in the project (to look at afterwards), what it does goes to log.
     on_step gets each step as it happens, for watching live (lev/tasks.py writes them to an events file):
-    {"k": "call", "id", "name", "call"} · {"k": "result", "id", "name", "lines", "error"} ·
+    {"k": "call", "id", "name", "call"} · {"k": "result", "id", "name", "lines", "error", "media"?} ·
     {"k": "saying", "text"} (what it is writing so far, about twice a second) · {"k": "say", "text"} ·
     {"k": "end", "cost", "error"?}. The program records these; the agent doesn't write anything for it.
     Returns (cost, the last done/error event, the last thing it said)."""
     from . import sessions
     from .core import create_agent
-    from .display import format_call, format_result
+    from .display import format_call, format_error, format_result
 
     def step(d: dict) -> None:
         if on_step:
@@ -1219,7 +1219,7 @@ async def drive(work: Path, request: str, lang: str, budget_usd: float, log,
     await agent.start()
     try:
         async for ev in agent.run(request):
-            turn.event(ev)
+            made = turn.event(ev)
             if ev.kind == "text_delta":
                 text += ev.text
                 if on_step and time.time() - last_saying > 0.5 and text.strip():
@@ -1245,11 +1245,12 @@ async def drive(work: Path, request: str, lang: str, budget_usd: float, log,
                 name = names.pop(cid, "") or str(ev.data.get("name") or "")
                 bad = bool(ev.data.get("is_error"))
                 try:
-                    lines = [x for x in ev.text.strip().splitlines() if x.strip()][:3] if bad else \
+                    lines = format_error(ev.text) if bad else \
                         format_result(name, ev.text or "")[:3]
                 except Exception:  # noqa: BLE001
                     lines = [first]
-                step({"k": "result", "id": cid, "name": name, "lines": [x[:300] for x in lines], "error": bad})
+                step({"k": "result", "id": cid, "name": name, "lines": [x[:300] for x in lines], "error": bad,
+                      **({"media": made} if made else {})})
             elif ev.kind in ("done", "error"):
                 cost += ev.data.get("cost_usd") or 0
                 end = ev

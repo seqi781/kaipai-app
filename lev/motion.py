@@ -159,13 +159,18 @@ def _job(workdir, spec: dict, W: int, H: int, frames: int, transparent: bool, ou
             r = subprocess.run(machine.cmd(info["cmd"]), input=json.dumps(job, ensure_ascii=False), text=True,
                                capture_output=True, timeout=TIMEOUT, env=env, cwd=str(workdir),
                                encoding="utf-8", errors="replace")
-        except (OSError, subprocess.TimeoutExpired) as e:
+        except subprocess.TimeoutExpired:
+            raise MotionError(f"Rendering motion {spec['template']} took more than {TIMEOUT // 60} minutes and was "
+                              "stopped: make it shorter or simpler, or try again when the computer is less busy.") from None
+        except OSError as e:
             raise MotionError(f"The motion plugin {spec['plugin']} failed: {e}") from None
     last = (r.stdout.strip().splitlines() or [""])[-1]
     try:
         res = json.loads(last)
     except ValueError:
-        res = {"ok": False, "error": (r.stderr or r.stdout).strip()[-1500:] or f"exit code {r.returncode}"}
+        res = {"ok": False, "error": (r.stderr or r.stdout).strip()[-1500:] or
+               ("it was killed while rendering, most likely because the computer ran out of memory: try again when nothing "
+                "else is rendering, or make the graphic simpler" if r.returncode in (-9, 137) else f"exit code {r.returncode}")}
     if r.returncode != 0 or not res.get("ok") or not out.is_file():
         raise MotionError(f"Rendering motion {spec['template']} failed: {res.get('error') or 'no file came out'}")
 

@@ -7,14 +7,14 @@ A built-in general plugin: every kind of video uses shots, cuts and sound. Domai
 own (metadata.lev.knowledge in their manifest); they all land in one knowledge base.
 """
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from lev import knowledge as K
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("knowledge", instructions=(
+mcp = PluginServer("knowledge", instructions=(
     "The knowledge plugin holds video craft: hooks, scripts, shots, camera moves, prompts for AI images and video, "
     "editing rhythm, sound, captions, motion graphics, color, platforms, viral formats. Before you plan a video, "
     "write prompts for generated shots, or decide how to cut, caption or score it, look up the techniques that fit "

@@ -18,6 +18,7 @@ export type Step = {
   call?: string;
   lines?: string[];
   error?: boolean;
+  media?: string[]; // material this call made ("media/b.png")
   text?: string;
   phase?: string;
   cost?: number;

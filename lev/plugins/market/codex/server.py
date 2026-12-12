@@ -19,7 +19,6 @@ import tempfile
 import time
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
@@ -27,8 +26,10 @@ from lev import bible as project_bible
 from lev import jobs as project_jobs
 from lev import shots as project_shots
 from lev.system import which
+from lev.tool_errors import PluginServer, Refusals, reason
 
-mcp = MCPServer("codex")
+mcp = PluginServer("codex")
+_refusals = Refusals()
 
 CODEX_HOME = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex")
 AT_ONCE = 3  # Codex runs at the same time (about 200 MB each)
@@ -105,24 +106,27 @@ def _kill(proc) -> None:
         pass
 
 
-def _why(events: list[dict], stderr: str) -> str:
-    """Codex made no picture: its error, else what it said instead (often a refusal)."""
+def _why(events: list[dict], stderr: str, what: str, pictures: int) -> str:
+    """Codex made no picture: its error, else what it said instead (often a refusal), and what to do about it.
+    what: the shot or file name it was for; pictures: how many reference images went with it."""
     said = ""
     for e in events:
         if e.get("type") in ("error", "turn.failed"):
             err = e.get("error") or e
-            return str(err.get("message") or err)[:400]
+            said = str(err.get("message") or err)
+            hint = f"\n{_refusals.advice(said, what, pictures)}" if re.search(r"policy|safety|limit|quota", said, re.I) else ""
+            return said[:400] + hint
         item = e.get("item") or {}
         if item.get("type") == "agent_message" and item.get("text", "").strip() != "DONE":
             said = item.get("text", "")
     if said:
-        return f"Codex answered instead of drawing: {said[:400]}"
+        return f"Codex answered instead of drawing: {said[:600]}\n{_refusals.advice(said, what, pictures)}"
     tail = stderr.strip().splitlines()[-3:]
     hint = " Codex may not be logged in: run `codex login` on this computer." if "login" in stderr.lower() else ""
     return ("; ".join(tail)[:400] or "no reason given") + hint
 
 
-async def _one(codex: str, prompt: str, shape: str, refs: list[str], transparent: bool, dest: Path) -> dict:
+async def _one(codex: str, prompt: str, shape: str, refs: list[str], transparent: bool, dest: Path, what: str) -> dict:
     global _slots
     if _slots is None:
         _slots = asyncio.Semaphore(AT_ONCE)
@@ -161,11 +165,12 @@ async def _one(codex: str, prompt: str, shape: str, refs: list[str], transparent
         folder = CODEX_HOME / "generated_images" / str(thread)
         made = sorted(glob.glob(str(folder / "*")), key=os.path.getmtime) if thread else []
         if not made:
-            raise ToolError(_why(events, err.decode("utf-8", "replace")))
+            raise ToolError(_why(events, err.decode("utf-8", "replace"), what, len(refs)))
         try:
             _crop(Path(made[-1]), dest, SHAPES[shape][1])
         finally:
             shutil.rmtree(folder, ignore_errors=True)
+        _refusals.made(what)
         return {"path": str(dest.relative_to(Path.cwd())), "seconds": round(time.monotonic() - start)}
 
 
@@ -237,7 +242,7 @@ async def codex_image(
     async def make(i: int) -> dict:
         (p, r, used, sid), d = plans[i], dests[i]
         try:
-            out = await _one(codex, p, aspect_ratio, r, transparent, d)
+            out = await _one(codex, p, aspect_ratio, r, transparent, d, sid or (f"{base}-{i + 1}" if len(prompts) > 1 else base))
         except BaseException:
             d.unlink(missing_ok=True)
             raise
@@ -258,7 +263,7 @@ async def codex_image(
         jid = _jobs.start(f"{len(prompts)} images", [(d.stem, lambda note, i=i: make(i)) for i, d in enumerate(dests)])
         return _out(project_jobs.started(jid, len(prompts), "codex_wait"))
     results = await asyncio.gather(*(make(i) for i in range(len(prompts))), return_exceptions=True)
-    out = [{"prompt": p[:80], "error": str(r)} if isinstance(r, BaseException) else r for p, r in zip(prompts, results)]
+    out = [{"prompt": p[:80], "error": reason(r)} if isinstance(r, BaseException) else r for p, r in zip(prompts, results)]
     if all("error" in r for r in out):
         raise ToolError(_out(out))
     return _out(out)

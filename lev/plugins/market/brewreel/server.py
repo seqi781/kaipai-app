@@ -104,7 +104,7 @@ if "--setup" in args:
 
 # ---------- serve ----------
 
-from mcp.server.mcpserver import MCPServer  # noqa: E402
+from lev.tool_errors import PluginServer  # noqa: E402
 from mcp.types import ToolAnnotations  # noqa: E402
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
@@ -112,7 +112,7 @@ from lev import locks, machine, works  # noqa: E402
 from lev.projects import LEV_HOME  # noqa: E402
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("brewreel")
+mcp = PluginServer("brewreel")
 
 
 def _seat():

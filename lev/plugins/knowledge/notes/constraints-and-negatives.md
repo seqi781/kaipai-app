@@ -38,7 +38,7 @@ sources: [wuwangzhang1216/DirectorSKILL, masonmosen/muse-video-prompt-skill, Lea
 「限制：画面里只有她一个人；不出现文字、Logo、水印；不换脸，衣服不变；一个连续镜头。」
 
 ## 被拒绝时
-- `upstream_rejected`：生成方拒绝了（通常是内容审核）。改提示词或换图，不要原样重试。
+- `upstream_rejected`：生成方拒绝了。先看它的回复属于哪一种：说限流、繁忙的，过一两分钟原样再发；说提示词前后矛盾的，留下用户要的那一半；其余多半是内容审核，只缩短或换说法没用，要找出它不接受的是什么（它提议换的衣服、场景、主体往往就是答案，参考图也算），真的改掉再发。连续三次被拒就停下，让用户选。
 - `content_policy_violation`：文字没通过安全检查。**不要自动重试**（反复失败会让密钥被封），告诉用户。
 - 常见原因：真人照片、名人、未成年人、暴力和身体暴露的描写。
 
@@ -84,7 +84,7 @@ Exclusions must not contradict the description: "flickering neon signs" in the b
 "Constraints: she is the only person in frame; no text, logos or watermarks; same face and same clothes throughout; one continuous shot."
 
 ## When a request is refused
-- `upstream_rejected`: the generator refused it (usually content review). Change the prompt or the image; don't retry the same thing.
+- `upstream_rejected`: the generator refused it. See which kind its reply is: busy or rate-limited: send the same again in a minute or two; a contradiction in the prompt: keep the half the user asked for; anything else is usually content review, where shortening or rewording doesn't help: find what it objects to (the clothes, setting or subject it offers to change is usually it, and reference images count too), really change that, then send again. After three refusals in a row, stop and let the user choose.
 - `content_policy_violation`: the text failed the safety check. **Don't retry automatically** (repeated failures can get the key banned); tell the user.
 - Usual causes: photos of real people, celebrities, minors, violence, nudity.
 

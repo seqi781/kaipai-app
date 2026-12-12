@@ -9,7 +9,7 @@ import ModelPanel from "./ModelPanel";
 import Shelf, { type ShelfOpen } from "./Shelf";
 import { useWorks } from "./Works";
 import ModelMenu from "./ModelMenu";
-import { CrewCards, CutCard, MediaStrip, useVersions, type SavedItem, type SavedTurn, type Session, type Version } from "./Talk";
+import { CrewCards, CutCard, MadeMedia, MediaStrip, useVersions, type SavedItem, type SavedTurn, type Session, type Version } from "./Talk";
 import { PublishCopy, shortTool as toolName, useCrew } from "./Crew";
 import "./crew.css";
 import { initialLang, translator, type Lang } from "./i18n";
@@ -45,7 +45,8 @@ type Item =
   | { kind: "notice"; text: string }
   | { kind: "video"; name: string; url: string }
   | { kind: "cut"; v: string } // a version of the cut, right after the call that made it
-  | { kind: "media"; names: string[] }; // files added to the project
+  | { kind: "media"; names: string[] } // files added to the project
+  | { kind: "made"; names: string[]; agent?: boolean }; // material a tool made, right after its call (agent: a background agent's)
 
 type Status = {
   provider?: string;
@@ -73,7 +74,7 @@ type Conn = "connecting" | "open" | "closed";
 // ---- the saved conversation, as the chat shows it when the project opens: your turns in time order, each version
 // of the cut right after the call that made it, each finished video at the end of its turn ----
 
-function historyItems(sessions: Session[], project: string, outputs: Set<string>, t: T): Item[] {
+function historyItems(sessions: Session[], project: string, outputs: Set<string>, media: Set<string>, t: T): Item[] {
   const out: Item[] = [];
   const time = (x?: string | null) => Date.parse(x ?? "") || 0;
   const startsAgents = (tu: SavedTurn) => tu.items.some((it) => it.kind === "tool" && /task_start$/.test(it.name ?? ""));
@@ -98,6 +99,11 @@ function historyItems(sessions: Session[], project: string, outputs: Set<string>
       shown.add(v);
       out.push({ kind: "cut", v });
     };
+    const made = (paths?: string[]) => {
+      const names = (paths ?? []).map(mediaName).filter((n) => media.has(n) && fileKind(n) !== "other" && !shown.has(`media/${n}`));
+      names.forEach((n) => shown.add(`media/${n}`));
+      if (names.length) out.push({ kind: "made", names });
+    };
     out.push(agent ? { kind: "notice", text: t("rp_agent", { title: agent.title || agent.task || "" }) } : { kind: "user", text: turn.request });
     const cuts = new Set(turn.made?.cuts ?? []);
     const agents = (inside.get(turn) ?? []).sort(byTime);
@@ -112,8 +118,10 @@ function historyItems(sessions: Session[], project: string, outputs: Set<string>
       );
       const v = madeVersion(it);
       if (v && cuts.has(v)) cut(v);
+      if (it.kind === "tool") made(it.media);
       if (k === last) agents.forEach(play);
     });
+    made(turn.made?.media); // no call known for it (also every conversation saved before calls kept theirs)
     for (const c of cuts) cut(c); // made some other way: at the end of its turn
     for (const o of turn.made?.outputs ?? []) {
       const name = o.replace(/^output\//, "");
@@ -126,6 +134,8 @@ function historyItems(sessions: Session[], project: string, outputs: Set<string>
   [...mine, ...loose].sort(byTime).forEach(play);
   return out;
 }
+
+const mediaName = (path: string) => path.replace(/^media\//, "");
 
 /** The version a cut_propose / cut_edit call made ("v3 · 12 segs · …", the first line of its result). */
 const versionIn = (result?: string[]) => /^(v\d+) · /.exec(result?.[0] ?? "")?.[1];
@@ -194,6 +204,7 @@ export default function App() {
         clearTimeout(crewRefresh.current);
         crewRefresh.current = window.setTimeout(() => setCutsTick((n) => n + 1), 300);
       }
+      if (s.media?.length) showMade(s.media, "agent");
     },
     task: (x, before) => {
       if (before && before !== x.status && x.status !== "running") {
@@ -230,6 +241,25 @@ export default function App() {
   tRef.current = t;
 
   const push = (item: Item) => setItems((xs) => [...xs, item]);
+
+  /** Material just made, at the end of the conversation. from: a tool call, a background agent's, or what a turn left
+   * that no call was found for (shown only if it isn't there yet). Files the user added are never shown again. */
+  const showMade = (paths: string[], from: "call" | "agent" | "rest") => {
+    setItems((xs) => {
+      const there = new Set(
+        xs.flatMap((x) => (x.kind === "media" || (x.kind === "made" && (from === "rest" || x.agent)) ? x.names : [])),
+      );
+      const names = paths.map(mediaName).filter((n) => fileKind(n) !== "other" && (from === "agent" || !there.has(n)));
+      return names.length ? [...xs, { kind: "made", names, agent: from === "agent" }] : xs;
+    });
+    // their dates (a file made again under the same name); media/ only: loadFiles would take a video just exported
+    // as already shown
+    const pid = projectRef.current;
+    fetch(`/api/media?project=${encodeURIComponent(pid)}`)
+      .then((r) => r.json())
+      .then((m) => pid === projectRef.current && setMedia(m.files ?? []))
+      .catch(() => {});
+  };
 
   const loadFiles = useCallback(async (announce = false) => {
     const pid = projectRef.current;
@@ -269,11 +299,18 @@ export default function App() {
   }, []);
   loadFilesRef.current = () => loadFiles();
   const outputNames = output.map((f) => f.name).join("|");
+  const mediaNames = media.map((f) => f.name).join("|");
   const past = useMemo(
-    () => (saved ? historyItems(saved, pid, new Set(outputNames.split("|")), t) : []),
+    () => (saved ? historyItems(saved, pid, new Set(outputNames.split("|")), new Set(mediaNames.split("|")), t) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saved, pid, outputNames, lang],
+    [saved, pid, outputNames, mediaNames, lang],
   );
+  // the row at the top: what the project had when it opened, without what shows below where it was made
+  const before = useMemo(() => {
+    if (!saved || !had) return [];
+    const below = new Set(past.flatMap((x) => (x.kind === "made" ? x.names : [])));
+    return had.filter((n) => !below.has(n));
+  }, [saved, had, past]);
 
   // ---- WebSocket with auto-reconnect ----
 
@@ -327,6 +364,7 @@ export default function App() {
                   : x,
             ),
           );
+          if (msg.media?.length) showMade(msg.media, "rest");
           loadFiles(true);
           break;
         case "status":
@@ -429,6 +467,7 @@ export default function App() {
           copy[i] = { ...done, call: (copy[i] as any).call };
           return [...copy, ...card];
         });
+        if (ev.media?.length) showMade(ev.media, "call");
         break;
       case "steer": // what the user said mid-turn reached 开拍
         setItems((xs) => xs.map((x) => (x.kind === "user" && x.steer === "queued" ? { ...x, steer: "passed" } : x)));
@@ -524,6 +563,17 @@ export default function App() {
     const el = listRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [items, working, past.length, versions?.length]);
+
+  // a picture that loads late makes the conversation taller: stay at the end, unless the user scrolled up to read
+  const atEnd = useRef(true);
+  const watchEnd = () => {
+    const el = listRef.current;
+    if (el) atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  };
+  const stayAtEnd = () => {
+    const el = listRef.current;
+    if (el && atEnd.current) el.scrollTop = el.scrollHeight;
+  };
 
   // a tutorial project: what to try once the replay is over (.lev/tutorial.json)
   useEffect(() => {
@@ -823,16 +873,16 @@ export default function App() {
           }}
         />
         <main className="chat" data-guide="chat">
-          <div className="messages" ref={listRef}>
+          <div className="messages" ref={listRef} onScroll={watchEnd} onLoadCapture={stayAtEnd}>
             <div className="thread">
               {nothing && saved !== null && <p className="chat-empty">{t("chatEmpty")}</p>}
-              {had && had.length > 0 && (
+              {before.length > 0 && (
                 <>
-                  <MediaStrip names={had.slice(0, 12)} mtimes={mtimes} project={pid} t={t} />
-                  {had.length > 12 && (
+                  <MediaStrip names={before.slice(0, 12)} mtimes={mtimes} project={pid} t={t} />
+                  {before.length > 12 && (
                     <div className="up-rows">
                       <button className="link" onClick={() => (setShelfOpen(null), setShelf(true))}>
-                        {t("tk_allMedia", { n: had.length })}
+                        {t("tk_allMedia", { n: media.length })}
                       </button>
                     </div>
                   )}
@@ -964,6 +1014,8 @@ function ItemView({ item, ctx }: { item: Item; ctx: Ctx }) {
       return <CutCard v={item.v} versions={ctx.versions} project={project} t={t} busy={ctx.busy} onExport={ctx.onExport} />;
     case "media":
       return <MediaStrip names={item.names} mtimes={ctx.mtimes} project={project} t={t} />;
+    case "made":
+      return <MadeMedia names={item.names} mtimes={ctx.mtimes} project={project} t={t} />;
     case "user":
       return (
         <>
@@ -976,7 +1028,7 @@ function ItemView({ item, ctx }: { item: Item; ctx: Ctx }) {
     case "assistant":
       return (
         <div className="msg assistant">
-          <Markdown text={item.text} />
+          <Markdown text={item.text} project={project} />
         </div>
       );
     case "tool":

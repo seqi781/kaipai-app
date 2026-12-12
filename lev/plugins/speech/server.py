@@ -6,13 +6,13 @@ The project folder is the working directory (开拍 starts the agent there).
 import asyncio
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from lev import cut as cutlib
 from lev import transcript
 
-mcp = MCPServer("speech")
+mcp = PluginServer("speech")
 
 
 def _file(file: str) -> tuple[str, Path, dict]:

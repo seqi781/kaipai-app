@@ -19,7 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
@@ -27,7 +27,7 @@ from lev import cut as cutlib
 from lev import motion
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("remotion")
+mcp = PluginServer("remotion")
 
 TEMPLATES = {
     "title": {

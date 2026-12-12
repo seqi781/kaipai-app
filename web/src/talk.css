@@ -18,6 +18,21 @@
 .media-chip-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .media-chip-name { font-size: 12px; color: var(--night-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* material a tool made, under its call */
+.made { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 10px 0 16px; }
+.made-one { margin: 0; max-width: 100%; }
+.made-one img, .made-one .player { display: block; width: auto; max-width: 100%; max-height: min(56vh, 480px); border-radius: 12px; box-shadow: 0 0 0 1px var(--night-line); }
+.made-one figcaption { margin-top: 4px; overflow-wrap: anywhere; }
+.made-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.made-pic { position: relative; height: 168px; min-width: 72px; max-width: 100%; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--night-3); box-shadow: 0 0 0 1px var(--night-line); }
+.made-pic img { display: block; height: 100%; width: auto; max-width: 100%; object-fit: cover; }
+.made-pic:hover, .made-pic.is-open { box-shadow: 0 0 0 2px var(--blue-ink); }
+.made-play { position: absolute; left: 8px; bottom: 6px; color: #fff; font-size: 13px; text-shadow: 0 0 4px #000; }
+.made-sound { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; max-width: 100%; }
+.made-sound audio { height: 32px; max-width: 100%; }
+@media (max-width: 640px) { .made-pic { height: 128px; } }
+.md img { max-width: 100%; max-height: min(56vh, 480px); border-radius: 12px; }
+
 .up-rows { margin: 10px 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--night-ink); align-items: flex-end; }
 
 .crew-cards { display: flex; flex-direction: column; gap: 8px; margin: 16px 0; }

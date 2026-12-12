@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Awaitable, Callable
 
 from .locks import lock
+from .tool_errors import reason
 
 MOST_WAIT = 600  # seconds one wait may take
 
@@ -79,7 +80,7 @@ class Jobs:
             try:
                 item["result"] = await work()
             except Exception as e:  # noqa: BLE001 — one item's trouble mustn't lose the others
-                item["result"] = {"error": str(e) or type(e).__name__}
+                item["result"] = {"error": reason(e)}
             self._save(job)  # not reached when the process ends (cancelled): the item stays open, to be picked up
             self._news.set()
 

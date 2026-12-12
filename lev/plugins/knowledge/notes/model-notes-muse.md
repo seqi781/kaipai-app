@@ -45,7 +45,7 @@ sources: [masonmosen/muse-video-prompt-skill]
 - 同一个故事分几条生成时，每条开头写明「这是第几段，接上一段的结尾」，人物描述逐字相同，上一段的最后一帧做下一段的首帧。
 
 ## 错误和花费
-- `upstream_rejected`：改提示词或换图，不要原样重试。`content_policy_violation`：不要重试，告诉用户。`insufficient_balance`：余额用完了，告诉用户。
+- `upstream_rejected`：先看回复说的是限流、自相矛盾还是内容不行，再对症改（见 [[constraints-and-negatives]]）。图生视频被拒，常常是首帧的问题：2026-12-12 一条自拍，提示词改短了还是被拒，首帧换成领口更高的一张就过了。`content_policy_violation`：不要重试，告诉用户。`insufficient_balance`：余额用完了，告诉用户。
 - **包装上的字**：`muse-image` 自己有一条「画面不出字」的规矩。提示词里写「罐身印着大字『某某』」，它可能回一句「要印字和不出字冲突，你定」，然后拒绝（`upstream_rejected`，不扣费）。2026-12-10 复刻实测里被拒了 2 次。改成「参考图包装上本来就有的字原样保留、一个字都不改」，多半就能生成；同一天的第二次实测里，这样写还是被拒了 1 次，再试一次就行。字要准、要清楚（封面标题），用 `codex-image`，或者交给剪辑里的文字层。
 - `upstream_failed`：服务那边临时失败，不扣费，原样重试一次就行。
 - 大批量之前先 `ai_balance`，把预计花费告诉用户（见 [[budget-and-cost]]）。
@@ -95,7 +95,7 @@ sources: [masonmosen/muse-video-prompt-skill]
 - When one story spans several clips, open each with "part N, continuing from the end of part N−1", keep the identity string identical, and use the last frame of one part as the starting frame of the next.
 
 ## Errors and cost
-- `upstream_rejected`: change the prompt or the image; don't retry unchanged. `content_policy_violation`: don't retry; tell the user. `insufficient_balance`: the balance is used up; tell the user.
+- `upstream_rejected`: see whether the reply is about rate limits, a contradiction or the content, then fix that (see [[constraints-and-negatives]]). For image-to-video the starting frame is often the cause: on 2026-12-12 a selfie clip was refused again with a shorter prompt, and went through once the starting frame showed a higher neckline. `content_policy_violation`: don't retry; tell the user. `insufficient_balance`: the balance is used up; tell the user.
 - **Words on packaging**: `muse-image` keeps pictures free of text of its own accord. A prompt saying "the can is printed with the big words 'X'" may come back with "printed words and no text contradict each other, which do you want?" and be refused (`upstream_rejected`, not charged); this happened twice in the 2026-12-10 remake test. Rewording it as "keep the words already printed on the reference packaging exactly as they are" usually goes through; in a second run the same day it was still refused once, and trying again was enough. Where words must be exact and crisp (a cover title), use `codex-image` or the text layer of the cut.
 - `upstream_failed`: a passing failure on the service's side, not charged; retrying once as is is fine.
 - Before a big batch, check `ai_balance` and tell the user the likely cost (see [[budget-and-cost]]).

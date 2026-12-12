@@ -43,7 +43,7 @@ from prompt_toolkit.styles import Style
 from . import machine, media_index, plugins, projects, system, sessions
 from .naming import AutoNamer, first_words, name_from_output
 from .core import ASKER, create_agent
-from .display import format_call, format_result, short_tool
+from .display import format_call, format_error, format_result, short_tool
 
 DIM, CYAN, RED, YELLOW, BOLD, ORANGE, RESET = (
     "\033[2m", "\033[36m", "\033[31m", "\033[33m", "\033[1m", "\033[38;5;209m", "\033[0m",
@@ -459,7 +459,7 @@ class Session:
     def show_tool(self, name: str, args: dict, result: str, is_error) -> None:
         color = RED if is_error else DIM
         self.spinner.say(f"{CYAN}⏺{RESET} {BOLD}{format_call(name, args)}{RESET}")
-        lines = [l for l in result.strip().splitlines() if l.strip()][:3] if is_error \
+        lines = format_error(result) if is_error \
             else (format_result(name, result) if result else [])
         for i, line in enumerate(lines):
             prefix = "  ⎿  " if i == 0 else "     "

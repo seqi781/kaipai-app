@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
@@ -40,7 +40,7 @@ def _instructions() -> str | None:
 
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("workflow", instructions=_instructions())
+mcp = PluginServer("workflow", instructions=_instructions())
 
 
 def _not_in_run(what: str) -> None:

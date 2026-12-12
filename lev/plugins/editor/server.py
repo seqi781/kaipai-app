@@ -4,13 +4,13 @@ import json
 import subprocess
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.types import ToolAnnotations
 
 from lev import machine
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("editor")
+mcp = PluginServer("editor")
 
 
 def _run(cmd: list[str]) -> str:

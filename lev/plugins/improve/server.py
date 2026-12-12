@@ -20,7 +20,7 @@ import subprocess
 import time
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
@@ -29,7 +29,7 @@ from lev.projects import LEV_HOME
 # Server instructions go into the agent's system prompt (Claude core); the tool description alone wasn't enough:
 # in a test the agent worked around a missing ability with ffmpeg, said so, and never proposed it.
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("improve", instructions=(
+mcp = PluginServer("improve", instructions=(
     "Whenever 开拍's own tools can't do what the user asked and you work around it (Bash, ffmpeg, a script), or one "
     "of 开拍's tools fails or gets it wrong, call improve_propose in the same turn, before your final answer, without "
     "asking the user; then mention the link in one line. Not for problems in the user's material or taste."))

@@ -17,7 +17,7 @@ import shutil
 from datetime import datetime
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
@@ -25,7 +25,7 @@ from lev.plugins.viral import analyze as A
 from lev.plugins.viral import fetch as F
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("viral", instructions=(
+mcp = PluginServer("viral", instructions=(
     "The viral plugin breaks down videos that did well (viral_breakdown: a link or a video in media/), plans a "
     "remake of one's structure with new material (viral_plan) and compares the remake with it (viral_compare). "
     "A remake keeps the structure, pacing, shot types and techniques; everything seen and heard is new: never the "

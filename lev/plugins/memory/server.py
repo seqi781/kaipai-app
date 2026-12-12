@@ -4,14 +4,14 @@ conversation. The memories themselves reach the agent in the system prompt; thes
 A built-in general plugin: every kind of video has a user with preferences. Saved only when the user asks.
 """
 
-from mcp.server.mcpserver import MCPServer
+from lev.tool_errors import PluginServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from lev import memory as M
 
 READ = ToolAnnotations(readOnlyHint=True)  # changes nothing: both cores run such calls side by side
-mcp = MCPServer("memory", instructions=(
+mcp = PluginServer("memory", instructions=(
     "Long-term memory: what the user asked you to remember, kept for every project and every conversation (the "
     "memories are in your system prompt). Save one (memory_save) only when the user asks you to remember something "
     "(\"remember …\", \"from now on always …\", \"don't ever … again\", 「记住……」「以后都……」). Never save on your "
