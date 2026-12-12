@@ -736,7 +736,6 @@ export default function App() {
 
   const outputKey = output.map((f) => `${f.name}@${f.mtime ?? 0}`).join("|");
   const finished = useWorks(pid, outputKey);
-  const openMedia = (name: string) => (setShelfOpen({ kind: "media", name }), setShelf(true));
   const mtimes = useMemo(() => new Map(media.map((f) => [f.name, f.mtime ?? 0])), [media]);
   const ctx: Ctx = {
     t,
@@ -746,7 +745,6 @@ export default function App() {
     mtimes,
     onAnswer: answer,
     onExport: exportVersion,
-    onMedia: openMedia,
     onDetails: (name) => {
       const w = finished.works.find((x) => x.file === `output/${name}`);
       if (w) setShelfOpen({ kind: "work", id: w.id });
@@ -816,7 +814,7 @@ export default function App() {
               {nothing && saved !== null && <p className="chat-empty">{t("chatEmpty")}</p>}
               {had && had.length > 0 && (
                 <>
-                  <MediaStrip names={had.slice(0, 12)} mtimes={mtimes} project={pid} t={t} onOpen={openMedia} />
+                  <MediaStrip names={had.slice(0, 12)} mtimes={mtimes} project={pid} t={t} />
                   {had.length > 12 && (
                     <div className="up-rows">
                       <button className="link" onClick={() => (setShelfOpen(null), setShelf(true))}>
@@ -880,6 +878,15 @@ export default function App() {
                 setInput(t("sh_continueText", { title: w.title, file: w.file }));
                 requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true }));
               }}
+              onNotFinal={(w) => {
+                void fetch(`/api/works?project=${encodeURIComponent(pid)}`, {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ video: w.id, final: false }),
+                })
+                  .catch(() => null)
+                  .then(() => (setShelfOpen(null), finished.reload()));
+              }}
               upload={
                 <button className="btn btn-line btn-small" onClick={() => fileInputRef.current?.click()} disabled={!pid}>
                   ＋ {t("upload")}
@@ -912,7 +919,6 @@ type Ctx = {
   mtimes: Map<string, number>;
   onAnswer: (id: string, allow: boolean) => void;
   onExport: (v: string) => void;
-  onMedia: (name: string) => void;
   onDetails: (name: string) => void; // a finished video (its file name in output/)
 };
 
@@ -936,13 +942,14 @@ function ItemView({ item, ctx }: { item: Item; ctx: Ctx }) {
             </span>
           </div>
           <MediaView kind={fileKind(item.name)} src={item.url} />
-          <PublishCopy project={project} video={`output/${item.name}`} t={t} compact />
+          {/* looked for again when the turn ends: the copy is usually written after the export */}
+          <PublishCopy key={String(ctx.busy)} project={project} video={`output/${item.name}`} t={t} compact />
         </div>
       );
     case "cut":
       return <CutCard v={item.v} versions={ctx.versions} project={project} t={t} busy={ctx.busy} onExport={ctx.onExport} />;
     case "media":
-      return <MediaStrip names={item.names} mtimes={ctx.mtimes} project={project} t={t} onOpen={ctx.onMedia} />;
+      return <MediaStrip names={item.names} mtimes={ctx.mtimes} project={project} t={t} />;
     case "user":
       return (
         <>

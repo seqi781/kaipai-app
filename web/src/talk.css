@@ -35,3 +35,6 @@
 .talk-drawer .shelf { flex: 1; width: 100%; max-width: 1100px; margin: 0 auto; }
 .talk-drawer-x { position: absolute; top: 14px; right: 18px; z-index: 1; }
 .result-acts { display: flex; gap: 8px; flex: none; }
+.media-chip.is-open .media-chip-pic { box-shadow: 0 0 0 2px var(--blue-ink); }
+.media-open { border: 1px solid var(--night-line); border-radius: var(--r-card); background: var(--night); padding: 12px; margin: 0 0 16px; }
+.media-open .player { max-height: min(60vh, 560px); }

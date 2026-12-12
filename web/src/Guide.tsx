@@ -76,7 +76,7 @@ const STEPS: Step[] = [
     id: "ask",
     page: "home",
     text: () => "g_ask",
-    target: () => q("try-guide") ?? q("try"),
+    target: () => q("try-guide") ?? q("ask-text"),
     done: () => ((q("ask-text") as HTMLTextAreaElement | null)?.value.trim() ? "go" : null),
   },
   { id: "go", page: "home", text: () => "g_go", target: () => q("start") }, // arriving in the project moves on

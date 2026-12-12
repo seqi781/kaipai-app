@@ -1,6 +1,6 @@
 // Home page (/): the start box in the middle of the page ("what are we cutting today?", a suggestion shown as
-// "Tab → …" that Tab fills in), under it a row of settings for this video (aspect ratio, length, the model in use)
-// and example requests, then the latest finished videos. The projects are in the sidebar (Side.tsx); ideas have
+// "Tab → …" that Tab fills in), with + to add footage, the model in use and the send button inside it. Nothing
+// else: what 开拍 needs to know (aspect, length …) it asks in the conversation. The projects are in the sidebar (Side.tsx); ideas have
 // their own page (Pages.tsx), and "/?idea=<id>" arrives here with that idea chosen and its request in the box.
 // Files upload as soon as they're added (into a draft project made with the first file), while the request
 // is typed; analysing them starts on the server right away too. Start = wait for the rest of the uploads,
@@ -9,9 +9,7 @@
 import { navigate } from "./nav";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import Shell from "./Shell";
-import type { Work } from "./Stage";
 import { ideaText, useIdeas, type Idea } from "./Ideas";
-import { WorkCards } from "./Pages";
 import { initialLang, translator, type Lang } from "./i18n";
 import { PENDING_KEY, fmtSize, uploadFile } from "./common";
 import { updateGuide, useGuide } from "./guideState";
@@ -36,8 +34,6 @@ const TRIES: Record<Lang, string[]> = {
   ],
 };
 
-const ASPECTS = ["9:16", "16:9", "1:1", "4:5"];
-const LENGTHS = [15, 30, 60, 180]; // seconds
 
 export default function Home() {
   const [lang, setLang] = useState<Lang>(initialLang);
@@ -47,10 +43,7 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [dragging, setDragging] = useState(false);
-  const [works, setWorks] = useState<Work[] | null>(null);
   // settings for this video, said to 开拍 with the request ("" = it decides)
-  const [aspect, setAspect] = useState("");
-  const [length, setLength] = useState(0);
   const [model, setModel] = useState("");
   const ideas = useIdeas();
   const [chosen, setChosen] = useState<Idea | null>(null); // "Make one like this": the project remembers the idea
@@ -90,10 +83,6 @@ export default function Home() {
         if (p) setModel(`${p.name?.[lang] || p.id}${r.current?.model ? " · " + r.current.model : ""}`);
       })
       .catch(() => {});
-    fetch("/api/works")
-      .then((r) => r.json())
-      .then((r) => setWorks(r.works ?? []))
-      .catch(() => setWorks([]));
   }, []);
 
   const switchLang = (l: Lang) => {
@@ -195,9 +184,7 @@ export default function Home() {
   };
 
   const start = async () => {
-    // the settings under the box go along as a line of the request
-    const note = [aspect && t("hm_noteAspect", { x: aspect }), length && t("hm_noteLength", { x: lenLabel(length) })].filter(Boolean).join(t("hm_noteSep"));
-    const request = [text.trim(), note && (text.trim() ? t("hm_noteWrap", { x: note }) : note)].filter(Boolean).join("\n");
+    const request = text.trim();
     if (busy || (!text.trim() && !items.current.length)) return;
     if (items.current.some((x) => x.state === "error")) {
       setError(t("uploadSomeFailed"));
@@ -250,7 +237,6 @@ export default function Home() {
     },
   };
 
-  const lenLabel = (s: number) => (s < 120 ? t("hm_secs", { n: s }) : t("hm_mins", { n: s / 60 }));
 
   // the start box
   const askBox = (
@@ -326,8 +312,8 @@ export default function Home() {
                   </button>
                 </span>
               )}
-              <button type="button" className="chip-btn" data-guide="add-media" onClick={() => fileInput.current?.click()} disabled={busy}>
-                + {t("addMedia")}
+              <button type="button" className="ask-add" data-guide="add-media" onClick={() => fileInput.current?.click()} disabled={busy} aria-label={t("addMedia")} title={t("addMedia")}>
+                ＋
               </button>
               <input
                 ref={fileInput}
@@ -343,51 +329,21 @@ export default function Home() {
               <span className="sr-only" id="hm-tab-hint">
                 {t("tabHint")}
               </span>
-              <button className="btn btn-solid ask-go" data-guide="start" disabled={busy || (!text.trim() && !picked.length)}>
-                {busy ? t("starting") : t("start")}
+              <button type="button" className="ask-model" title={t("side_env")} onClick={() => window.dispatchEvent(new Event("lev:env"))}>
+                {model || t("side_env")}
+              </button>
+              <button className="send ask-go" data-guide="start" disabled={busy || (!text.trim() && !picked.length)} aria-label={busy ? t("starting") : t("start")} title={t("start")}>
+                ↑
               </button>
             </div>
           </form>
-          <div className="ask-params">
-            <label>
-              <span className="dim">{t("hm_aspect")}</span>
-              <select value={aspect} onChange={(e) => setAspect(e.target.value)} disabled={busy}>
-                <option value="">{t("hm_auto")}</option>
-                {ASPECTS.map((a) => (
-                  <option key={a} value={a}>
-                    {a}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              <span className="dim">{t("hm_length")}</span>
-              <select value={length} onChange={(e) => setLength(Number(e.target.value))} disabled={busy}>
-                <option value={0}>{t("hm_auto")}</option>
-                {LENGTHS.map((s) => (
-                  <option key={s} value={s}>
-                    {lenLabel(s)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" className="ask-model" title={t("side_env")} onClick={() => window.dispatchEvent(new Event("lev:env"))}>
-              {model || t("side_env")}
-            </button>
-          </div>
-          <div className="tries">
-            <span className="dim">{t("tryThese")}</span>
-            {guide?.samples === "ok" && (
+          {guide?.samples === "ok" && (
+            <div className="tries">
               <button type="button" data-guide="try-guide" disabled={busy} onClick={() => (setText(t("g_try")), textRef.current?.focus())}>
                 {t("g_try")}
               </button>
-            )}
-            {TRIES[lang].map((x, i) => (
-              <button key={x} type="button" data-guide={i ? undefined : "try"} disabled={busy} onClick={() => (setText(x), textRef.current?.focus())}>
-                {x}
-              </button>
-            ))}
-          </div>
+            </div>
+          )}
           {error && <p className="err-text">{error}</p>}
         </section>
   );
@@ -402,15 +358,6 @@ export default function Home() {
 
         <div className="home hm-mid">
           {askBox}
-          {works && works.length > 0 && (
-            <section className="hm-works" aria-labelledby="hm-works-h">
-              <div className="hm-works-h">
-                <h2 id="hm-works-h">{t("hm_recentWorks")}</h2>
-                <a href="/?page=works">{t("hm_seeAll")}</a>
-              </div>
-              <WorkCards works={works.slice(0, 3)} />
-            </section>
-          )}
         </div>
       </main>
     </Shell>

@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-12T10:40",
+    "date": "2026-12-12",
+    "zh": [
+      "首页只剩一个输入框：画幅、时长、「试试」和最近的成片都拿掉了。加素材点框里的「＋」，发送点右边的箭头。",
+      "输入框、卡片、按钮的圆角更大更顺。",
+      "对话里的素材缩略图点一下就在原地放大播放；成片详情里可以把一条标成「不算成片」。"
+    ],
+    "en": [
+      "The home page is just the box: aspect, length, the example requests and the recent videos are gone. Add footage with + in the box, send with the arrow on the right.",
+      "Rounder corners on the boxes, cards and buttons.",
+      "Footage thumbnails in the conversation open and play right where they are; a video's details can mark it as not a finished video."
+    ]
+  },
+  {
     "id": "2026-12-12T10:10",
     "date": "2026-12-12",
     "zh": [

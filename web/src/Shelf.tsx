@@ -29,6 +29,7 @@ export default function Shelf({
   open,
   onOpen,
   onContinue,
+  onNotFinal,
   upload,
 }: {
   t: T;
@@ -39,6 +40,7 @@ export default function Shelf({
   open: ShelfOpen;
   onOpen: (o: ShelfOpen) => void;
   onContinue: (w: ProjectWork) => void;
+  onNotFinal: (w: ProjectWork) => void; // "Not a finished video": off the shelf (the file stays)
   upload: ReactNode;
 }) {
   const work = open?.kind === "work" ? works.find((w) => w.id === open.id) : undefined;
@@ -105,6 +107,11 @@ export default function Shelf({
           <a className="btn btn-line btn-small" href={work ? fileUrl(project, work.file, true) : fileUrl(project, `media/${file!.name}`, true)}>
             ↓ {t("download")}
           </a>
+          {work && (
+            <button type="button" className="btn btn-line btn-small" onClick={() => onNotFinal(work)}>
+              {t("wk_notFinal")}
+            </button>
+          )}
           {work && <span className="dim small shelf-file">{work.file}</span>}
         </div>
         {file?.summary && <p className="shelf-summary">{file.summary}</p>}

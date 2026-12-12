@@ -133,26 +133,28 @@ export function CutCard({
   );
 }
 
-/** Files added to the project, as thumbnails; a click opens one. */
+/** Files added to the project, as thumbnails; a click plays one right under the row (another click closes it). */
 export function MediaStrip({
   names,
   mtimes,
   project,
   t,
-  onOpen,
 }: {
   names: string[];
   mtimes: Map<string, number>;
   project: string;
   t: T;
-  onOpen: (name: string) => void;
 }) {
+  const [open, setOpen] = useState<string | null>(null); // the file playing right under the row
+  const kindOpen = open ? fileKind(open) : "other";
+  const src = open ? fileUrl(project, `media/${open}`) : "";
   return (
+    <>
     <div className="media-strip" aria-label={t("media")}>
       {names.map((name) => {
         const kind = fileKind(name);
         return (
-          <button key={name} type="button" className="media-chip" title={name} onClick={() => onOpen(name)}>
+          <button key={name} type="button" className={"media-chip" + (open === name ? " is-open" : "")} title={name} aria-expanded={open === name} onClick={() => setOpen(open === name ? null : name)}>
             <span className="media-chip-pic">
               {kind === "video" || kind === "image" ? (
                 <img src={thumbUrl(project, `media/${name}`, mtimes.get(name) ?? "")} alt="" loading="lazy" onError={(e) => e.currentTarget.remove()} />
@@ -165,6 +167,26 @@ export function MediaStrip({
         );
       })}
     </div>
+    {open && (
+      <div className="media-open">
+        <div className="result-head">
+          <b>{open}</b>
+          <button type="button" className="btn btn-line btn-small" onClick={() => setOpen(null)} aria-label={t("close")}>
+            ×
+          </button>
+        </div>
+        {kindOpen === "video" ? (
+          <video className="player" src={src} controls playsInline autoPlay />
+        ) : kindOpen === "image" ? (
+          <img className="player" src={src} alt={open} />
+        ) : kindOpen === "audio" ? (
+          <audio className="player-audio" src={src} controls autoPlay />
+        ) : (
+          <a href={src} target="_blank" rel="noreferrer">{open}</a>
+        )}
+      </div>
+    )}
+    </>
   );
 }
 

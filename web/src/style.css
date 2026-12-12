@@ -721,3 +721,24 @@ img.player { object-fit: contain; }
   .mp-provs { border-right: 0; border-bottom: 1px solid var(--night-line); padding-bottom: 8px; }
   .mp-form, .mp-addm { grid-template-columns: 1fr; }
 }
+
+/* ---- rounder: the start box, the chat box, the cards ---- */
+.ask { border-radius: 24px; background: var(--night); box-shadow: 0 4px 24px -8px rgb(0 0 0 / .12); }
+.ask textarea { padding: 20px 24px 6px; min-height: 88px; resize: none; }
+.ask-files { padding: 4px 20px; }
+.ask-bar { padding: 8px 14px 14px 16px; gap: 10px; }
+.ask-add { width: 36px; height: 36px; border: 0; border-radius: 999px; background: none; color: var(--night-ink); font-size: 22px; line-height: 1; }
+.ask-add:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+.ask-bar .ask-model { margin-left: auto; border-radius: 999px; padding: 6px 12px; }
+.ask-bar .ask-go { margin-left: 0; min-width: 0; }
+.composer { border-radius: 24px; padding: 12px 12px 12px 20px; box-shadow: 0 4px 24px -8px rgb(0 0 0 / .12); }
+.composer-add { border: 0; margin-left: -8px; font-size: 22px; width: 36px; height: 36px; }
+.composer-add:hover:not(:disabled) { background: var(--hover); }
+.result-card, .media-open, .crew-card, .approval, .shelf-copy { border-radius: 16px; }
+.result-card .player, .media-open .player, .shelf-player, .shelf-pic { border-radius: 12px; }
+.media-chip-pic, .shelf-thumb-pic { border-radius: 10px; }
+.msg.user { border-radius: 18px; }
+.btn { border-radius: 10px; }
+.btn-small { border-radius: 8px; }
+.side-item, .side-proj { border-radius: 10px; }
+.side-menu { border-radius: 16px; }
