@@ -25,7 +25,7 @@ from pathlib import Path
 
 import httpx
 
-from . import accounts
+from . import accounts, settings
 
 READY_TIMEOUT = 90  # seconds for a user's 开拍 to answer after starting
 BUSY_STATES = ("queued", "running")
@@ -65,6 +65,13 @@ def working(home: Path) -> bool:
     return False
 
 
+def site_ideas() -> Path:
+    """Ideas the site's admins put up for everyone (lev/ideas.py SITE_DIR), read-only in each user's 开拍."""
+    folder = accounts.HOME / "ideas"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
 class ProcessRunner:
     name = "process"
 
@@ -77,7 +84,9 @@ class ProcessRunner:
         home = accounts.home_of(uid)
         home.mkdir(parents=True, exist_ok=True)
         port = _free_port()
-        env = {**os.environ, "LEV_HOME": str(home), "LEV_HOSTED": "1", "LEV_QUOTA_MB": str(self.quota_mb),
+        site = site_ideas()
+        env = {**os.environ, "LEV_HOME": str(home), "LEV_HOSTED": "1",
+               "LEV_QUOTA_MB": str(settings.get("quota_mb", self.quota_mb)), "LEV_SITE_IDEAS": str(site),
                "GH_CONFIG_DIR": str(home / ".gh")}  # not the gateway owner's GitHub sign-in
         env.pop("LEV_HOSTED_HOME", None)
         log = open(home / "web.log", "ab")
@@ -154,7 +163,9 @@ class DockerRunner:
                 "--memory", self.memory, "--memory-swap", self.memory, "--cpus", self.cpus,
                 "--pids-limit", str(self.pids), "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                 "--user", f"{self.user}:{self.user}", "-v", f"{home}:/data/lev",
-                "-e", "LEV_HOME=/data/lev", "-e", "LEV_HOSTED=1", "-e", f"LEV_QUOTA_MB={self.quota_mb}"]
+                "-e", "LEV_HOME=/data/lev", "-e", "LEV_HOSTED=1",
+                "-e", f"LEV_QUOTA_MB={settings.get('quota_mb', self.quota_mb)}",
+                "-v", f"{site_ideas()}:/data/site-ideas:ro", "-e", "LEV_SITE_IDEAS=/data/site-ideas"]
         if self.env_file:
             args += ["--env-file", self.env_file]
         shared = accounts.HOME / "plugins"  # market plugins everyone shares, installed by the server's owner

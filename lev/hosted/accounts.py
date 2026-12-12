@@ -1,6 +1,7 @@
 """Accounts of a hosted 开拍: who may sign in, their sign-ins, and where their 开拍 lives.
 
-    <hosted home>/accounts.json  {"version": 1, "users": {id: {name, hash, created, disabled?}}}   mode 600
+    <hosted home>/accounts.json  {"version": 1, "users": {id: {name, hash, created, disabled?, admin?,
+                                                                 last_login?}}}                     mode 600
     <hosted home>/sessions.json  {"version": 1, "sessions": {sha256(token): {user, expires}}}       mode 600
     <hosted home>/users/<id>/    that user's 开拍 home (LEV_HOME)
 
@@ -134,7 +135,7 @@ def _setup_home(uid: str) -> None:
         cfg.write_text(json.dumps({"version": 1, "plugins": {"improve": {"enabled": False}}}), encoding="utf-8")
 
 
-def create(name: str, password: str) -> str:
+def create(name: str, password: str, admin: bool = False) -> str:
     name = name.strip()
     if not NAME.fullmatch(name):
         raise AccountError("bad_name", "A name is 3-64 letters, digits or . _ @ + - (an email works).")
@@ -145,7 +146,8 @@ def create(name: str, password: str) -> str:
         if find(name):
             raise AccountError("name_taken", f"{name!r} is taken.")
         uid = "u" + secrets.token_hex(6)
-        data = {**data, "users": {**data["users"], uid: {"name": name, "hash": _hash(password), "created": _now()}}}
+        rec = {"name": name, "hash": _hash(password), "created": _now(), **({"admin": True} if admin else {})}
+        data = {**data, "users": {**data["users"], uid: rec}}
         _write(ACCOUNTS, data)
     _setup_home(uid)
     return uid
@@ -182,6 +184,16 @@ def set_disabled(name: str, disabled: bool) -> str:
     return uid
 
 
+def set_admin(name: str, admin: bool) -> str:
+    """Admins manage the site (lev hosted admin pages); they are users like the others otherwise."""
+    return _change(name, admin=bool(admin))
+
+
+def is_admin(uid: str | None) -> bool:
+    rec = users().get(uid or "")
+    return bool(rec and rec.get("admin") and not rec.get("disabled"))
+
+
 def remove(name: str, data: bool = False) -> str:
     """Remove an account (and, with data, its 开拍 home: projects and all)."""
     with _lock:
@@ -204,6 +216,9 @@ def login(uid: str) -> str:
     token = secrets.token_urlsafe(32)
     now = time.time()
     with _lock:
+        d = _read(ACCOUNTS, "users")
+        if uid in d["users"] and d.get("version", VERSION) <= VERSION:
+            _write(ACCOUNTS, {**d, "users": {**d["users"], uid: {**d["users"][uid], "last_login": _now()}}})
         d = _read(SESSIONS, "sessions")
         live = {k: v for k, v in d["sessions"].items() if v.get("expires", 0) > now}
         live[_key(token)] = {"user": uid, "expires": now + SESSION_DAYS * 86400}

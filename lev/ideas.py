@@ -9,6 +9,9 @@
   插件声明的          清单 metadata.lev.ideas（领域的玩法跟着插件走，见 lev/plugins/__init__.py declared_ideas）
   工作流              用户把存下的工作流标成玩法（mark_workflow），id 是 "workflow:<名字>"；做同款 = 跑这个工作流
   别人分享的          `lev ideas add 文件或网址` 加进来的玩法包，放在 ~/lev/ideas/<名字>/，id 是 "shared:<名字>"
+  这个开拍的站点放的   环境变量 LEV_SITE_IDEAS 指的文件夹（只读）：运行这个开拍的人（比如网页版的管理员）放给所有用户的
+                      玩法包，格式和上面一样，id 是 "site:<名字>"，排在最前面。文件夹里的 site.json =
+                      {"version": 1, "hidden": [玩法 id, …]}：不给这里的用户看的自带、插件玩法
 
 玩法和工作流是同一种东西的两个用法（2026-12-12 定）：玩法是大家共享的，拿来体验；工作流是自己的，按自己的需要改。
   试一次（start / request）  在普通对话里照着玩法的做法边聊边做，不留下工作流
@@ -24,6 +27,7 @@
 """
 
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -32,6 +36,8 @@ from .projects import LEV_HOME
 
 STATE = LEV_HOME / "ideas.json"
 IDEAS_DIR = LEV_HOME / "ideas"  # 别人分享的玩法包，一个一个文件夹
+SITE_DIR = Path(os.environ["LEV_SITE_IDEAS"]) if os.environ.get("LEV_SITE_IDEAS") else None  # 站点放的（只读）
+SITE_VERSION = 1
 SHARE_EXT = ".kaipai-idea.zip"
 SAMPLE_EXTS = {".mp4", ".mov", ".webm", ".m4v"}
 MAX_SAMPLE_BYTES = 300 << 20
@@ -143,17 +149,53 @@ def _sample_in(folder: Path) -> Path | None:
     return next((f for f in sorted(folder.glob("sample.*")) if f.suffix.lower() in SAMPLE_EXTS and f.is_file()), None)
 
 
-def _shared_ideas() -> list[dict]:
-    """~/lev/ideas/ 里别人分享的玩法包。看不懂的（更高版本写的、坏的）跳过，不动它。"""
+def site_hidden(folder: Path | None = None) -> list[str]:
+    """站点不给用户看的玩法 id（站点文件夹的 site.json）。"""
+    folder = folder or SITE_DIR
+    try:
+        data = json.loads((folder / "site.json").read_text(encoding="utf-8")) if folder else {}
+    except (OSError, ValueError):
+        data = {}
+    hidden = data.get("hidden") if isinstance(data, dict) else None
+    return [str(x) for x in hidden] if isinstance(hidden, list) else []
+
+
+def set_site_hidden(folder: Path, hidden: list[str]) -> list[str]:
+    """改站点的隐藏名单（运行站点的人用；更高版本写的 site.json 不改）。"""
+    f = folder / "site.json"
+    try:
+        data = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        data = {}
+    data = data if isinstance(data, dict) else {}
+    if int(data.get("version") or SITE_VERSION) > SITE_VERSION:
+        raise IdeaError(f"{f} was written by a newer 开拍; update 开拍 to change it.")
+    folder.mkdir(parents=True, exist_ok=True)
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps({**data, "version": SITE_VERSION, "hidden": list(dict.fromkeys(hidden))},
+                              ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.replace(f)
+    return site_hidden(folder)
+
+
+def site_packs(folder: Path | None = None) -> list[dict]:
+    """站点文件夹里放的玩法（运行站点的人看）。"""
+    folder = folder or SITE_DIR
+    return _shared_ideas(folder, "site") if folder else []
+
+
+def _shared_ideas(folder: Path | None = None, prefix: str = "shared") -> list[dict]:
+    """一个文件夹里的玩法包（默认 ~/lev/ideas/，别人分享的）。看不懂的（更高版本写的、坏的）跳过，不动它。"""
     from . import workflows
 
+    folder = folder or IDEAS_DIR
     out = []
-    for d in sorted(IDEAS_DIR.iterdir()) if IDEAS_DIR.is_dir() else []:
-        wf = workflows._read(d / "workflow.json") if d.is_dir() else None  # noqa: SLF001
+    for d in sorted(folder.iterdir()) if folder.is_dir() else []:
+        wf = workflows._read(d / "workflow.json") if d.is_dir() and not d.name.startswith(".") else None  # noqa: SLF001
         if not wf or not 1 <= workflows._version(wf) <= workflows.FORMAT_VERSION or not wf.get("name"):  # noqa: SLF001
             continue
         sample = _sample_in(d)
-        out.append({**_from_workflow(wf, f"shared:{d.name}"), "package": str(d),
+        out.append({**_from_workflow(wf, f"{prefix}:{d.name}"), "package": str(d),
                     "sample_file": str(sample) if sample else None,
                     "shared": workflows._read(d / "idea.json") or {}})  # noqa: SLF001
     return out
@@ -174,13 +216,14 @@ def _kept() -> dict[str, list[str]]:
 
 
 def list_ideas() -> list[dict]:
-    """所有玩法：自带的、插件的、别人分享的、标成玩法的工作流。每个带 source（builtin / plugin / shared / workflow）、
+    """所有玩法：站点放的、自带的、插件的、别人分享的、标成玩法的工作流（站点隐藏的自带、插件玩法不算）。
+    每个带 source（site / builtin / plugin / shared / workflow）、
     missing（这台电脑还缺的插件，「名字 (原因)」，空 = 能做）、sample（示例成片 {project, file} 或 null；分享来的
     玩法自带的示例在 sample_file，是文件的完整路径）、kept（从它收下的工作流的名字）。"""
     from . import plugins, workflows
 
     state = _load()
-    out, seen = [], set()
+    out, seen = [], set(site_hidden())
     kept = _kept()
 
     def add(idea: dict, source: str, plugin: str | None = None) -> None:
@@ -193,6 +236,8 @@ def list_ideas() -> list[dict]:
                     "missing": workflows.plugins_not_ready(needed),
                     "sample": sample if isinstance(sample, dict) else None, "kept": kept.get(idea["id"], [])})
 
+    for idea in site_packs():
+        add(idea, "site")
     for idea in BUILTIN:
         add(idea, "builtin")
     for name, ideas in plugins.declared_ideas():
@@ -413,9 +458,10 @@ def share(workflow: str, dest: str | Path | None = None, base: Path | None = Non
         raise IdeaError(str(e)) from None
 
 
-def add(source: str, base: Path | None = None, replace: bool = False, log=None) -> dict:
+def add(source: str, base: Path | None = None, replace: bool = False, log=None, into: Path | None = None) -> dict:
     """把别人分享的玩法包（.kaipai-idea.zip，分享的工作流文件也行；文件、解开的文件夹或网址）加进玩法。
-    只放进 ~/lev/ideas/<名字>/，不装插件、不变成工作流：先看、先试，想要再收下（keep）。返回这个玩法。"""
+    只放进 ~/lev/ideas/<名字>/，不装插件、不变成工作流：先看、先试，想要再收下（keep）。返回这个玩法。
+    into：放进别的文件夹（站点的玩法文件夹），返回 {"name", "path"}。"""
     import contextlib
     import tempfile
     import zipfile
@@ -427,9 +473,10 @@ def add(source: str, base: Path | None = None, replace: bool = False, log=None) 
     source = str(source or "").strip()
     if not source:
         raise IdeaError(f"source: the shared file (…{SHARE_EXT}) or a link to it.")
-    LEV_HOME.mkdir(parents=True, exist_ok=True)
+    folder = Path(into) if into else IDEAS_DIR
+    folder.mkdir(parents=True, exist_ok=True)
     try:
-        with tempfile.TemporaryDirectory(dir=LEV_HOME, prefix=".idea-") as tmp, contextlib.ExitStack() as stack:
+        with tempfile.TemporaryDirectory(dir=folder, prefix=".idea-") as tmp, contextlib.ExitStack() as stack:
             tmp = Path(tmp)
             if re.match(r"https?://", source, re.I):
                 path, origin = W._fetch(source, tmp, log), source  # noqa: SLF001
@@ -451,7 +498,7 @@ def add(source: str, base: Path | None = None, replace: bool = False, log=None) 
                 raise IdeaError(f"The file is incomplete: {', '.join(bad)} missing. Ask for it again.")
             if len(assets) > W.MAX_IMPORT_FILES or sum(files[a][0] for a in assets) > W.MAX_IMPORT_BYTES:
                 raise IdeaError("Its files are too big.")
-            dest = IDEAS_DIR / wf["name"]
+            dest = folder / wf["name"]
             if dest.exists() and not replace:
                 raise IdeaError(f"There is already a shared idea named {wf['name']!r}: remove it first, or replace it.")
             stage = tmp / "idea"
@@ -476,12 +523,11 @@ def add(source: str, base: Path | None = None, replace: bool = False, log=None) 
                                 shutil.copyfileobj(fsrc, fdst, 1 << 20)
                             break
             W._write(stage / "idea.json", {"from": origin, "added": W._now()})  # noqa: SLF001
-            IDEAS_DIR.mkdir(parents=True, exist_ok=True)
             shutil.rmtree(dest, ignore_errors=True)
             shutil.move(str(stage), str(dest))
     except (W.WorkflowError, OSError, zipfile.BadZipFile) as e:
         raise IdeaError(str(e)) from None
-    return find(f"shared:{dest.name}")
+    return {"name": dest.name, "path": str(dest)} if into else find(f"shared:{dest.name}")
 
 
 def remove(idea_id: str) -> dict:

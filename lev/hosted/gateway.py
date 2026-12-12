@@ -4,7 +4,7 @@
     GET  /signup, POST /signup    make an account (when sign-ups are open)
     GET  /logout                  sign out
     GET  /privacy                 what is kept and how to have it deleted (GDPR)
-    GET  /api/hosted/me           {name} of who is signed in (the web app shows it with "Sign out"; 401 if nobody)
+    GET  /api/hosted/me           {name, admin} of who is signed in (the web app shows it with "Sign out"; 401 if nobody)
     GET  /healthz                 {ok, running}
     anything else (pages, /api/*, files with Range, event streams, the /ws websocket): passed on unchanged to the
     signed-in user's 开拍 (lev/hosted/runner.py). Not signed in: pages go to /login, the rest gets 401.
@@ -26,7 +26,7 @@ from starlette.background import BackgroundTask
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import ConnectionClosed
 
-from . import accounts, pages
+from . import accounts, pages, settings
 from .runner import Busy, Pool, StartError
 
 COOKIE = "kaipai_session"
@@ -92,10 +92,15 @@ async def _form(request: Request) -> dict[str, str]:
 
 def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups_per_day: int = 3,
                keep_running: bool = False) -> FastAPI:
-    """keep_running: leave users' 开拍 running when the gateway stops (containers; taken over on the next start)."""
+    """keep_running: leave users' 开拍 running when the gateway stops (containers; taken over on the next start).
+    signup, max_users, signups_per_day: defaults; the site settings (settings.py) win when set."""
     proxy = httpx.AsyncClient(timeout=httpx.Timeout(10, read=None, write=None, pool=None), follow_redirects=False)
     sign_ups = Limiter(signups_per_day, 86400)
     fails = Limiter(20, 900)
+    signup_default = signup
+
+    def open_signup() -> bool:
+        return settings.get("signup", signup_default)
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
@@ -119,7 +124,7 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
 
     @app.get("/login")
     def login_page(request: Request, next: str = "/"):
-        return HTMLResponse(pages.form("login", _lang(request), next_=_next(next), signup=signup))
+        return HTMLResponse(pages.form("login", _lang(request), next_=_next(next), signup=open_signup()))
 
     @app.post("/login")
     async def login(request: Request):
@@ -127,17 +132,17 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
         lang, nxt, name = _lang(request, f.get("lang", "")), _next(f.get("next", "/")), f.get("name", "")
         addr = _addr(request)
         if fails.full(addr):
-            return HTMLResponse(pages.form("login", lang, error="too_many", name=name, next_=nxt, signup=signup), 429)
+            return HTMLResponse(pages.form("login", lang, error="too_many", name=name, next_=nxt, signup=open_signup()), 429)
         uid = accounts.verify(name, f.get("password", ""))
         if not uid:
             fails.add(addr)
-            return HTMLResponse(pages.form("login", lang, error="bad_login", name=name, next_=nxt, signup=signup), 401)
+            return HTMLResponse(pages.form("login", lang, error="bad_login", name=name, next_=nxt, signup=open_signup()), 401)
         return signed_in(RedirectResponse(nxt, 303), request, uid)
 
     @app.get("/signup")
     def signup_page(request: Request, next: str = "/"):
         lang = _lang(request)
-        if not signup:
+        if not open_signup():
             return HTMLResponse(pages.form("login", lang, error="signup_closed", next_=_next(next), signup=False))
         return HTMLResponse(pages.form("signup", lang, next_=_next(next)))
 
@@ -149,12 +154,14 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
         def again(error: str, status: int = 400):
             return HTMLResponse(pages.form("signup", lang, error=error, name=name, next_=nxt), status)
 
-        if not signup:
+        if not open_signup():
             return HTMLResponse(pages.form("login", lang, error="signup_closed", next_=nxt, signup=False), 403)
         addr = _addr(request)
+        sign_ups.n = settings.get("signups_per_day", signups_per_day)
         if sign_ups.full(addr):
             return again("too_many", 429)
-        if max_users and accounts.count() >= max_users:
+        cap = settings.get("max_users", max_users)
+        if cap and accounts.count() >= cap:
             return again("full", 403)
         if f.get("password", "") != f.get("password2", ""):
             return again("mismatch")
@@ -183,7 +190,7 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
         uid = accounts.session_user(request.cookies.get(COOKIE))
         if not uid:
             return JSONResponse({"detail": "Sign in first."}, 401)
-        return {"name": accounts.name_of(uid)}
+        return {"name": accounts.name_of(uid), "admin": accounts.is_admin(uid)}
 
     @app.get("/healthz")
     def healthz():

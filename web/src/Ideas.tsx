@@ -10,7 +10,7 @@ import "./ideas.css";
 export type Idea = {
   id: string;
   i18n: Record<string, { name: string; about?: string; needs?: string; request: string }>;
-  source: "builtin" | "plugin" | "shared" | "workflow";
+  source: "site" | "builtin" | "plugin" | "shared" | "workflow";
   plugin?: string | null;
   workflow?: string;
   missing: string[];
