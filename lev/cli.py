@@ -1203,6 +1203,7 @@ USAGE = """Usage:
   lev telemetry [show|on|off|send] usage data: show what is sent once a day, turn it on or off, send now
   lev memory [add TEXT [--name NAME] | rm NAME]    what 开拍 remembers for every project (saved only when you ask)
   lev knowledge [search|show|sources|fetch|index]  the video craft knowledge base: notes and downloaded sources
+  lev hosted serve | user …        run 开拍 as a website people sign in to (each has their own 开拍)
   lev -h, --help                   show this help
 In a session, /help lists the commands. Projects are in {projects}"""
 OPTIONS = ("-c", "--continue", "-r", "--resume")
@@ -1873,6 +1874,10 @@ def knowledge_main(args: list[str]) -> None:
 def main() -> None:
     args = sys.argv[1:]
     usage = USAGE.format(projects=projects.PROJECTS_DIR)
+    if args[:1] == ["hosted"]:  # 开拍 as a website people sign in to; a request that starts with "hosted" needs quotes
+        from .hosted.cli import main as hosted_main
+        hosted_main(args[1:])
+        return
     if args[:1] == ["run"]:  # workflows; a request that starts with "run" needs quotes: lev "run …"
         run_main(args[1:])
         return

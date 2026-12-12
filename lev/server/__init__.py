@@ -81,7 +81,7 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import starlette.websockets
 
-from .. import (cut, guide, ideas, machine, media_index, memory, plugins, projects, schedules, system, sessions, tasks,
+from .. import (cut, guide, hosted, ideas, machine, media_index, memory, plugins, projects, schedules, system, sessions, tasks,
                 telemetry, tutorial, workflows, works)
 from ..naming import AutoNamer, first_words, name_from_output
 from . import update
@@ -623,6 +623,8 @@ def _wall_videos() -> list[dict]:
 
 def create_app() -> FastAPI:
     app = FastAPI(title="开拍")
+    if hosted.ON:  # one user's 开拍 on a hosted server (lev/hosted): no updating, no setting up the computer
+        app.add_middleware(hosted.Guard)
     projects.sweep_drafts()  # home page uploads that never started
     threading.Thread(target=system.detect, daemon=True).start()  # what this computer has (lev/system.py)
     threading.Thread(target=schedules.loop, daemon=True).start()  # workflows that run every day (lev/schedules.py)

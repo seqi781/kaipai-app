@@ -1,0 +1,271 @@
+"""The gateway of hosted 开拍: signs people in and passes everything else on to their own 开拍.
+
+    GET  /login, POST /login      sign in (form: name, password, next, lang)
+    GET  /signup, POST /signup    make an account (when sign-ups are open)
+    GET  /logout                  sign out
+    GET  /healthz                 {ok, running}
+    anything else (pages, /api/*, files with Range, event streams, the /ws websocket): passed on unchanged to the
+    signed-in user's 开拍 (lev/hosted/runner.py). Not signed in: pages go to /login, the rest gets 401.
+
+Abuse limits for open sign-ups: sign-ups per address per day, a cap on accounts, failed sign-ins per address.
+Behind a reverse proxy on this computer (Caddy), the visitor's address is the last X-Forwarded-For entry.
+"""
+
+import asyncio
+import contextlib
+import time
+from collections import defaultdict, deque
+from urllib.parse import parse_qs, quote, urlsplit
+
+import httpx
+from fastapi import FastAPI, Request, WebSocket
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
+from starlette.background import BackgroundTask
+from websockets.asyncio.client import connect as ws_connect
+from websockets.exceptions import ConnectionClosed
+
+from . import accounts, pages
+from .runner import Busy, Pool, StartError
+
+COOKIE = "kaipai_session"
+HOP = {"connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "trailers",
+       "transfer-encoding", "upgrade", "host"}
+LOCAL = {"127.0.0.1", "::1"}
+
+
+class Limiter:
+    """At most `n` events per key in `window` seconds (kept in memory)."""
+
+    def __init__(self, n: int, window: float):
+        self.n, self.window = n, window
+        self.hits: dict[str, deque] = defaultdict(deque)
+
+    def full(self, key: str) -> bool:
+        q, now = self.hits[key], time.monotonic()
+        while q and now - q[0] > self.window:
+            q.popleft()
+        return len(q) >= self.n
+
+    def add(self, key: str) -> None:
+        self.hits[key].append(time.monotonic())
+
+
+def _addr(conn) -> str:
+    host = conn.client.host if conn.client else ""
+    fwd = conn.headers.get("x-forwarded-for")
+    if host in LOCAL and fwd:
+        return fwd.split(",")[-1].strip()
+    return host
+
+
+def _lang(request: Request, given: str = "") -> str:
+    lang = given or request.query_params.get("lang", "")
+    if lang in ("zh", "en"):
+        return lang
+    return "zh" if "zh" in request.headers.get("accept-language", "").lower()[:12] else "en"
+
+
+def _next(value: str) -> str:
+    """Only a path on this site (never //elsewhere)."""
+    if not value.startswith("/") or value.startswith("//") or value.startswith("/\\"):
+        return "/"
+    return value
+
+
+def _same_origin(conn) -> bool:
+    origin = conn.headers.get("origin")
+    if not origin:
+        return True
+    return urlsplit(origin).netloc == conn.headers.get("host", "")
+
+
+def _https(request: Request) -> bool:
+    return request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https"
+
+
+async def _form(request: Request) -> dict[str, str]:
+    raw = (await request.body())[:16384].decode("utf-8", "replace")
+    return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
+
+
+def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups_per_day: int = 3) -> FastAPI:
+    proxy = httpx.AsyncClient(timeout=httpx.Timeout(10, read=None, write=None, pool=None), follow_redirects=False)
+    sign_ups = Limiter(signups_per_day, 86400)
+    fails = Limiter(20, 900)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        reaper = asyncio.create_task(pool.reap_forever())
+        try:
+            yield
+        finally:
+            reaper.cancel()
+            await pool.close()
+            await proxy.aclose()
+
+    app = FastAPI(title="开拍 hosted", docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
+
+    def signed_in(response: Response, request: Request, uid: str) -> Response:
+        response.set_cookie(COOKIE, accounts.login(uid), max_age=accounts.SESSION_DAYS * 86400, httponly=True,
+                            samesite="lax", secure=_https(request), path="/")
+        return response
+
+    # ---- sign in / up / out ----
+
+    @app.get("/login")
+    def login_page(request: Request, next: str = "/"):
+        return HTMLResponse(pages.form("login", _lang(request), next_=_next(next), signup=signup))
+
+    @app.post("/login")
+    async def login(request: Request):
+        f = await _form(request)
+        lang, nxt, name = _lang(request, f.get("lang", "")), _next(f.get("next", "/")), f.get("name", "")
+        addr = _addr(request)
+        if fails.full(addr):
+            return HTMLResponse(pages.form("login", lang, error="too_many", name=name, next_=nxt, signup=signup), 429)
+        uid = accounts.verify(name, f.get("password", ""))
+        if not uid:
+            fails.add(addr)
+            return HTMLResponse(pages.form("login", lang, error="bad_login", name=name, next_=nxt, signup=signup), 401)
+        return signed_in(RedirectResponse(nxt, 303), request, uid)
+
+    @app.get("/signup")
+    def signup_page(request: Request, next: str = "/"):
+        lang = _lang(request)
+        if not signup:
+            return HTMLResponse(pages.form("login", lang, error="signup_closed", next_=_next(next), signup=False))
+        return HTMLResponse(pages.form("signup", lang, next_=_next(next)))
+
+    @app.post("/signup")
+    async def do_signup(request: Request):
+        f = await _form(request)
+        lang, nxt, name = _lang(request, f.get("lang", "")), _next(f.get("next", "/")), f.get("name", "")
+
+        def again(error: str, status: int = 400):
+            return HTMLResponse(pages.form("signup", lang, error=error, name=name, next_=nxt), status)
+
+        if not signup:
+            return HTMLResponse(pages.form("login", lang, error="signup_closed", next_=nxt, signup=False), 403)
+        addr = _addr(request)
+        if sign_ups.full(addr):
+            return again("too_many", 429)
+        if max_users and accounts.count() >= max_users:
+            return again("full", 403)
+        if f.get("password", "") != f.get("password2", ""):
+            return again("mismatch")
+        try:
+            uid = accounts.create(name, f.get("password", ""))
+        except accounts.AccountError as e:
+            return again(e.code if e.code in pages.TEXT[lang] else "bad_name")
+        sign_ups.add(addr)
+        return signed_in(RedirectResponse(nxt, 303), request, uid)
+
+    @app.get("/logout")
+    def logout(request: Request):
+        token = request.cookies.get(COOKIE)
+        if token:
+            accounts.logout(token)
+        r = RedirectResponse(f"/login?lang={_lang(request)}", 303)
+        r.delete_cookie(COOKIE, path="/")
+        return r
+
+    @app.get("/healthz")
+    def healthz():
+        return {"ok": True, "running": len(pool.live)}
+
+    # ---- everything else: the user's own 开拍 ----
+
+    @app.api_route("/{path:path}", methods=["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"])
+    async def pass_on(request: Request, path: str):
+        uid = accounts.session_user(request.cookies.get(COOKIE))
+        lang = _lang(request)
+        page = request.method == "GET" and "text/html" in request.headers.get("accept", "")
+        if not uid:
+            if page:
+                target = request.url.path + (f"?{request.url.query}" if request.url.query else "")
+                return RedirectResponse(f"/login?next={quote(_next(target), safe='/')}", 303)
+            return JSONResponse({"detail": "Sign in first."}, 401)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and not _same_origin(request):
+            return JSONResponse({"detail": "Cross-site request refused."}, 403)
+        try:
+            inst = await pool.get(uid)
+        except Busy:
+            return HTMLResponse(pages.busy(lang), 503) if page else JSONResponse({"detail": "busy"}, 503)
+        except StartError:
+            return HTMLResponse(pages.error(lang), 502) if page else JSONResponse({"detail": "not started"}, 502)
+        url = f"http://{inst.addr}/{path}" + (f"?{request.url.query}" if request.url.query else "")
+        headers = [(k, v) for k, v in request.headers.items() if k.lower() not in HOP and k.lower() != "cookie"]
+        cookies = "; ".join(f"{k}={v}" for k, v in request.cookies.items() if k != COOKIE)
+        if cookies:
+            headers.append(("cookie", cookies))
+        body = request.stream() if request.method in ("POST", "PUT", "PATCH", "DELETE") else None
+        try:
+            upstream = await proxy.send(proxy.build_request(request.method, url, headers=headers, content=body),
+                                        stream=True)
+        except httpx.HTTPError:
+            await pool.stop(uid)  # it died; the next request starts it again
+            return HTMLResponse(pages.error(lang), 502) if page else JSONResponse({"detail": "unreachable"}, 502)
+        pool.touch(uid, +1)
+
+        async def done():
+            await upstream.aclose()
+            pool.touch(uid, -1)
+
+        out = [(k, v) for k, v in upstream.headers.multi_items() if k.lower() not in HOP]
+        response = StreamingResponse(upstream.aiter_raw(), status_code=upstream.status_code, background=BackgroundTask(done))
+        response.raw_headers = [(k.encode("latin-1"), v.encode("latin-1")) for k, v in out]
+        return response
+
+    @app.websocket("/{path:path}")
+    async def pass_on_ws(ws: WebSocket, path: str):
+        uid = accounts.session_user(ws.cookies.get(COOKIE))
+        if not uid or not _same_origin(ws):
+            await ws.close(code=4401)
+            return
+        try:
+            inst = await pool.get(uid)
+        except (Busy, StartError):
+            await ws.close(code=1013)
+            return
+        url = f"ws://{inst.addr}/{path}" + (f"?{ws.url.query}" if ws.url.query else "")
+        try:
+            up = await ws_connect(url, max_size=None, ping_interval=None, open_timeout=30)
+        except (OSError, ConnectionClosed, asyncio.TimeoutError):
+            await ws.close(code=1011)
+            return
+        await ws.accept()
+        pool.touch(uid, +1)
+
+        async def to_upstream():
+            while True:
+                msg = await ws.receive()
+                if msg["type"] == "websocket.disconnect":
+                    return
+                if msg.get("text") is not None:
+                    await up.send(msg["text"])
+                elif msg.get("bytes") is not None:
+                    await up.send(msg["bytes"])
+
+        async def to_browser():
+            async for m in up:
+                if isinstance(m, str):
+                    await ws.send_text(m)
+                else:
+                    await ws.send_bytes(m)
+                pool.touch(uid)
+
+        tasks = [asyncio.create_task(to_upstream()), asyncio.create_task(to_browser())]
+        try:
+            await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            for t in tasks:
+                t.cancel()
+            for t in tasks:
+                with contextlib.suppress(BaseException):
+                    await t
+            await up.close()
+            with contextlib.suppress(Exception):
+                await ws.close()
+            pool.touch(uid, -1)
+
+    return app

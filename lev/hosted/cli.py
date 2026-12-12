@@ -1,0 +1,107 @@
+"""lev hosted: run 开拍 as a website many people sign in to (see lev/hosted/__init__.py).
+
+    lev hosted serve [--host 127.0.0.1] [--port 8791] [--max-running N] [--idle MINUTES]
+                     [--no-signup] [--max-users N] [--signups-per-day N]
+    lev hosted user list
+    lev hosted user add NAME [--password P]
+    lev hosted user passwd NAME [--password P]
+    lev hosted user disable|enable NAME
+    lev hosted user remove NAME [--data]
+
+Data: LEV_HOSTED_HOME (default ~/lev-hosted). Also: python -m lev.hosted ...
+"""
+
+import argparse
+import getpass
+import os
+import sys
+
+from . import accounts
+
+LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+
+
+def _default_running() -> int:
+    """One user's 开拍 at work takes ~2 GB (the web side, an agent and its plugins, an export); keep 1.5 GB."""
+    try:
+        total_mb = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2**20
+    except (ValueError, OSError, AttributeError):
+        return 2
+    return max(1, (total_mb - 1536) // 2048)
+
+
+def _password(given: str | None) -> str:
+    if given:
+        return given
+    a = getpass.getpass("Password: ")
+    if a != getpass.getpass("Again: "):
+        sys.exit("The passwords don't match.")
+    return a
+
+
+def serve(a) -> None:
+    import uvicorn
+
+    from .gateway import create_app
+    from .runner import Pool, ProcessRunner
+
+    if a.host not in LOOPBACK and not a.allow_unisolated:
+        sys.exit("Users' 开拍 run as plain processes here, not isolated from each other: the agent runs shell "
+                 "commands and could read every user's files. Serve on 127.0.0.1 to try it out, or pass "
+                 "--allow-unisolated if everyone who can reach it is trusted.")
+    pool = Pool(ProcessRunner(), max_running=a.max_running or _default_running(), idle=a.idle * 60)
+    print(f"开拍 hosted: http://{a.host}:{a.port}  data {accounts.HOME}  "
+          f"at most {pool.max_running} running, sign-ups {'open' if a.signup else 'closed'}", flush=True)
+    app = create_app(pool, signup=a.signup, max_users=a.max_users, signups_per_day=a.signups_per_day)
+    uvicorn.run(app, host=a.host, port=a.port, timeout_graceful_shutdown=3, proxy_headers=False)
+
+
+def user(a) -> None:
+    try:
+        if a.cmd == "list":
+            for uid, rec in sorted(accounts.users().items(), key=lambda kv: kv[1].get("created", "")):
+                flag = "  (disabled)" if rec.get("disabled") else ""
+                print(f"{rec.get('name', '?'):<32} {uid}  {rec.get('created', '')}{flag}")
+        elif a.cmd == "add":
+            uid = accounts.create(a.name, _password(a.password))
+            print(f"Added {a.name} ({uid}); 开拍 home {accounts.home_of(uid)}")
+        elif a.cmd == "passwd":
+            accounts.set_password(a.name, _password(a.password))
+            print(f"Changed {a.name}'s password and signed them out everywhere.")
+        elif a.cmd in ("disable", "enable"):
+            accounts.set_disabled(a.name, a.cmd == "disable")
+            print(f"{a.name} {a.cmd}d.")
+        elif a.cmd == "remove":
+            uid = accounts.remove(a.name, data=a.data)
+            print(f"Removed {a.name} ({uid})" + (" and their projects." if a.data else
+                                                  f"; their files stay in {accounts.home_of(uid)}."))
+    except accounts.AccountError as e:
+        sys.exit(str(e))
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(prog="lev hosted", description="Run 开拍 as a website people sign in to.")
+    sub = p.add_subparsers(dest="what", required=True)
+    s = sub.add_parser("serve", help="start the gateway")
+    s.add_argument("--host", default="127.0.0.1")
+    s.add_argument("--port", type=int, default=8791)
+    s.add_argument("--max-running", type=int, default=0, help="users' 开拍 running at once (default: by memory)")
+    s.add_argument("--idle", type=int, default=30, help="minutes before an idle user's 开拍 stops")
+    s.add_argument("--no-signup", dest="signup", action="store_false", help="only accounts made with `user add`")
+    s.add_argument("--max-users", type=int, default=200, help="no more sign-ups past this many accounts (0: no cap)")
+    s.add_argument("--signups-per-day", type=int, default=3, help="sign-ups per address per day")
+    s.add_argument("--allow-unisolated", action="store_true", help=argparse.SUPPRESS)
+    u = sub.add_parser("user", help="accounts")
+    usub = u.add_subparsers(dest="cmd", required=True)
+    usub.add_parser("list")
+    for name in ("add", "passwd"):
+        x = usub.add_parser(name)
+        x.add_argument("name")
+        x.add_argument("--password")
+    for name in ("disable", "enable"):
+        usub.add_parser(name).add_argument("name")
+    r = usub.add_parser("remove")
+    r.add_argument("name")
+    r.add_argument("--data", action="store_true", help="also delete their projects and settings")
+    a = p.parse_args(argv)
+    serve(a) if a.what == "serve" else user(a)
