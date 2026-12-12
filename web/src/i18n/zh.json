@@ -507,5 +507,8 @@
   "tk_shelf": "成片 · {n}",
   "tk_shelfTip": "这个项目的全部成片和素材",
   "tk_details": "详情",
-  "tk_allMedia": "全部 {n} 个素材"
+  "tk_allMedia": "全部 {n} 个素材",
+  "tk_askHint": "点一个，或者直接在下面输入别的",
+  "tk_answered": "你选了：{x}",
+  "tk_waiting": "等你回答"
 }

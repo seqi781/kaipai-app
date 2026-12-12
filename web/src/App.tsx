@@ -37,6 +37,9 @@ type Item =
       detail: string;
       reason: string;
       state: "pending" | "approved" | "denied" | "cancelled";
+      question?: string; // ask_user: 开拍's question, its choices, and what was answered
+      options?: string[];
+      answer?: string;
     }
   | { kind: "error"; text: string }
   | { kind: "notice"; text: string }
@@ -289,6 +292,8 @@ export default function App() {
             summary: msg.summary,
             detail: msg.detail ?? "",
             reason: msg.reason ?? "",
+            question: msg.question,
+            options: msg.options,
             state: "pending",
           });
           break;
@@ -552,7 +557,8 @@ export default function App() {
 
   const submit = () => {
     const text = input.trim();
-    if (working ? steer(text) : say(text)) setInput("");
+    // 开拍 is waiting on a question: what's typed is the answer
+    if (asked && text ? answer(asked.id, true, text) : working ? steer(text) : say(text)) setInput("");
   };
 
   // "Export" on a version's card asks 开拍 in the chat, which exports with the cut plugin
@@ -606,12 +612,17 @@ export default function App() {
     },
   };
 
-  const answer = (id: string, allow: boolean) => {
-    if (!send({ type: "approve", id, allow })) return;
+  // allow: yes / no to an approval; text: the reply to one of 开拍's questions (a choice clicked, or typed instead)
+  const answer = (id: string, allow: boolean, text?: string) => {
+    if (!send({ type: "approve", id, allow, answer: text })) return false;
     setItems((xs) =>
-      xs.map((x) => (x.kind === "approval" && x.id === id ? { ...x, state: allow ? "approved" : "denied" } : x)),
+      xs.map((x) => (x.kind === "approval" && x.id === id ? { ...x, state: allow ? "approved" : "denied", answer: text } : x)),
     );
+    return true;
   };
+  const asked = items.find((x) => x.kind === "approval" && x.tool === "ask_user" && x.state === "pending") as
+    | Extract<Item, { kind: "approval" }>
+    | undefined;
 
   // switch model or provider (the menu in the chat box, the full panel); the server answers model_done / model_error
   const switchModel = (provider: string, model: string, label: string) => {
@@ -647,8 +658,10 @@ export default function App() {
     | undefined;
   const workingLabel = indexing
     ? t("lookingAtMedia", { done: indexing.done, total: indexing.total })
-    : runningTool
-      ? t("running", { tool: shortTool(runningTool.call.split("(")[0]) })
+    : asked
+      ? t("tk_waiting")
+      : runningTool
+        ? t("running", { tool: shortTool(runningTool.call.split("(")[0]) })
       : t("working");
   const secs = Math.max(0, Math.floor((now - startedAt) / 1000));
   const workingRow = working && (
@@ -918,7 +931,7 @@ type Ctx = {
   versions: Version[] | null;
   busy: boolean;
   mtimes: Map<string, number>;
-  onAnswer: (id: string, allow: boolean) => void;
+  onAnswer: (id: string, allow: boolean, text?: string) => void;
   onExport: (v: string) => void;
   onDetails: (name: string) => void; // a finished video (its file name in output/)
 };
@@ -967,8 +980,35 @@ function ItemView({ item, ctx }: { item: Item; ctx: Ctx }) {
         </div>
       );
     case "tool":
+      // 开拍's question (ask_user): live, its card is right below; from a saved conversation, the answer is shown
+      if (/(^|[._])ask_user\(/.test(item.call)) {
+        const said = /^The user answered: ([\s\S]*)$/.exec((item.result ?? []).join("\n"))?.[1];
+        if (!item.id.startsWith("h") || !said) return null;
+        return <div className="notice">{t("tk_answered", { x: said })}</div>;
+      }
       return <ToolRow item={item} t={t} />;
     case "approval":
+      // 开拍 asks something (ask_user): the question, its choices as buttons; typing in the box answers too
+      if (item.tool === "ask_user")
+        return (
+          <div className={`approval ask-card ${item.state}`}>
+            <div className="approval-ask">{item.question}</div>
+            {item.state === "pending" ? (
+              <>
+                <div className="ask-opts">
+                  {(item.options ?? []).map((o) => (
+                    <button key={o} className="btn btn-line btn-small" onClick={() => onAnswer(item.id, true, o)}>
+                      {o}
+                    </button>
+                  ))}
+                </div>
+                <div className="dim small">{t("tk_askHint")}</div>
+              </>
+            ) : (
+              <div className="dim small">{item.answer ? t("tk_answered", { x: item.answer }) : t(item.state)}</div>
+            )}
+          </div>
+        );
       // the first time a plugin is loaded (lev/core plugin_request): a plain question, no tool name or JSON
       if (item.tool === "plugin_load")
         return (

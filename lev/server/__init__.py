@@ -85,7 +85,7 @@ from .. import (cut, guide, ideas, machine, media_index, memory, plugins, projec
                 telemetry, tutorial, workflows, works)
 from ..naming import AutoNamer, first_words, name_from_output
 from . import update
-from ..core import create_agent, providers
+from ..core import ASKER, create_agent, providers
 from ..display import format_call, format_result
 
 DIST = Path(os.environ.get("LEV_WEB_DIST") or Path(__file__).resolve().parents[2] / "web" / "dist")  # set by the desktop build
@@ -141,7 +141,7 @@ class Connection:
         {type:"user", text}            send a request; while a turn is running, it goes to the agent mid-turn
                                        (agent.say: after the current step; an "event" steer when it's passed on)
         {type:"stop"}                  stop the running turn; the conversation stays (its done event has stopped)
-        {type:"approve", id, allow}    answer an approval_request
+        {type:"approve", id, allow[, answer]}    answer an approval_request (answer: the reply to an ask_user question)
         {type:"reset"}                 new session (clears the conversation)
         {type:"lang", lang:"zh"|"en"}  switch language mode (restarts the session)
         {type:"project", id}           open a past project ("" = new project); restarts the session
@@ -150,7 +150,7 @@ class Connection:
     Server -> client:
         {type:"event", kind, text, data, call?, result?}   every core Event;
               tool_call gets `call` (one-line string), tool_result gets `call` + `result` (lines)
-        {type:"approval_request", id, tool, summary, detail, reason}
+        {type:"approval_request", id, tool, summary, detail, reason[, question, options]}  (the last two: ask_user)
         {type:"approval_closed", id}    the request was cancelled (turn stopped / reset)
         {type:"turn_start"} / {type:"turn_end"}
               a turn 开拍 starts by itself (background tasks this project started have ended: tasks.take) begins
@@ -219,14 +219,18 @@ class Connection:
 
     # ---- approvals ----
 
-    async def ask(self, tool: str, tool_input: dict, reason: str) -> bool:
+    async def ask(self, tool: str, tool_input: dict, reason: str) -> bool | str:
+        """An approval (the page answers allow: true / false) or, for ask_user, a question with choices (the page
+        answers with the text picked or typed)."""
         aid = str(next(self.ids))
         fut = asyncio.get_running_loop().create_future()
         self.approvals[aid] = fut
         detail = tool_input.get("command") or json.dumps(tool_input, ensure_ascii=False, indent=2)
         await self.send({"type": "approval_request", "id": aid, "tool": tool,
                          "summary": format_call(tool, tool_input), "detail": detail[:4000],
-                         "reason": reason})
+                         "reason": reason,
+                         **({"question": tool_input.get("question", ""), "options": tool_input.get("options") or []}
+                            if tool == ASKER else {})})
         if self.closed:
             return False
         try:
@@ -392,7 +396,8 @@ class Connection:
         elif t == "approve":
             fut = self.approvals.get(str(msg.get("id")))
             if fut and not fut.done():
-                fut.set_result(bool(msg.get("allow")))
+                answer = msg.get("answer")  # ask_user: the choice picked, or what was typed instead
+                fut.set_result(answer.strip() if isinstance(answer, str) and answer.strip() else bool(msg.get("allow")))
         elif t == "reset":
             await self.cancel_turn()
             # a fresh agent is the safest reset (a cancelled turn may leave the old one mid-stream)

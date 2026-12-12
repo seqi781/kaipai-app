@@ -42,7 +42,7 @@ from prompt_toolkit.styles import Style
 
 from . import machine, media_index, plugins, projects, system, sessions
 from .naming import AutoNamer, first_words, name_from_output
-from .core import create_agent
+from .core import ASKER, create_agent
 from .display import format_call, format_result, short_tool
 
 DIM, CYAN, RED, YELLOW, BOLD, ORANGE, RESET = (
@@ -769,12 +769,25 @@ class Session:
         print(f"Resumed project {BOLD}{project['name']}{RESET} {DIM}({project['path']}){RESET}"
               f"\n{DIM}New conversation started (past conversations are not restored yet).{RESET}")
 
-    async def ask(self, tool_name: str, tool_input: dict, reason: str) -> bool:
-        """Approval prompt for risky actions; pauses the spinner (and mid-turn typing) while waiting."""
+    async def ask(self, tool_name: str, tool_input: dict, reason: str) -> bool | str:
+        """Approval prompt for risky actions (and 开拍's own questions, ask_user); pauses the spinner (and mid-turn typing) while waiting."""
         self.spinner.stop()
         paused = bool(self.keys and self.keys.on)
         if paused:
             self.keys.stop()
+        if tool_name == ASKER:  # a question from 开拍 with a few choices: a number picks one, anything else is the answer
+            options = [str(o) for o in tool_input.get("options") or []]
+            print(f"{BOLD}? {tool_input.get('question', '')}{RESET}")
+            for i, o in enumerate(options, 1):
+                print(f"  {i}. {o}")
+            try:
+                said = (await asyncio.to_thread(input, "  Your answer (a number, or type your own): ")).strip()
+            except EOFError:
+                said = ""
+            if paused:
+                self.keys.start()
+            self.spinner.resume()
+            return options[int(said) - 1] if said.isdigit() and 0 < int(said) <= len(options) else said
         detail = tool_input.get("command") or json.dumps(tool_input, ensure_ascii=False)
         print(f"{YELLOW}⚠ Approval needed: {tool_name}{RESET}")
         print(f"  {detail[:500]}")

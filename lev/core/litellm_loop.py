@@ -21,7 +21,7 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import AsyncIterator
 
-from . import LOADER, AskFn, Event, background_denied, background_job, confirm_reason, handover, loader_description, plugin_request
+from . import ASKER, ASKER_DESCRIPTION, ASKER_SCHEMA, LOADER, AskFn, Event, background_denied, background_job, confirm_reason, handover, loader_description, plugin_request, user_question
 from .. import machine
 from ..plugins import confirm_tools, plan as plugin_plan
 from .providers import resolve
@@ -338,6 +338,8 @@ class LiteLLMAgent:
     def _rebuild(self) -> None:
         """The tool list in config order, so the list (and the prompt cache) stays stable."""
         tools, mcp, server_of = list(TOOLS), {}, {}
+        tools.append({"type": "function", "function": {"name": ASKER, "description": ASKER_DESCRIPTION,
+                                                       "parameters": ASKER_SCHEMA}})
         if getattr(self, "plan", None) and self.plan["later"]:
             tools.append({"type": "function", "function": {
                 "name": LOADER, "description": loader_description(self.plan),
@@ -720,6 +722,8 @@ class LiteLLMAgent:
                 return self._glob(args), False, None
             if name == LOADER:
                 return (*await self._load_plugin(args), None)
+            if name == ASKER:
+                return (*await user_question(args, self.ask), None)
             if name in self.mcp:
                 if name in self.confirm and not (self.ask and await self.ask(name, args, confirm_reason(self.lang))):
                     return "The user said no.", True, None

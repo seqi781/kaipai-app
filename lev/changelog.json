@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T11:20",
+    "date": "2026-12-12",
+    "zh": [
+      "开拍会用卡片问你了：没说画幅或时长、或者一句话有几种理解时，对话里出一张卡片，选项是按钮，点一下就回答；也可以不点，直接在输入框里写别的。",
+      "它最多问三次，小事不问，答过的不再问。命令行里是编号选择；后台任务和工作流没人可问，它会自己选并说明是按什么做的。"
+    ],
+    "en": [
+      "开拍 now asks with a card: when you haven't said the aspect ratio or the length, or a request can be read in different ways, a card appears in the conversation with the choices as buttons. Click one, or type something else in the box.",
+      "It asks at most three times, never about small things, and never twice about the same thing. In the CLI you pick by number; background tasks and workflow runs have nobody to ask, so it chooses itself and says what it assumed."
+    ]
+  },
+  {
     "id": "2026-12-12T14:59",
     "date": "2026-12-12",
     "zh": [

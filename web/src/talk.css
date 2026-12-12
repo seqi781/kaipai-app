@@ -38,3 +38,5 @@
 .media-chip.is-open .media-chip-pic { box-shadow: 0 0 0 2px var(--blue-ink); }
 .media-open { border: 1px solid var(--night-line); border-radius: var(--r-card); background: var(--night); padding: 12px; margin: 0 0 16px; }
 .media-open .player { max-height: min(60vh, 560px); }
+.ask-opts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+.ask-opts .btn { min-height: 36px; padding: 6px 14px; font-size: 14px; border-radius: 999px; background: var(--night); white-space: normal; text-align: left; }

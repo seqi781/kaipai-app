@@ -58,6 +58,8 @@ LEV_HOME=/tmp/kaipai-dev .venv/bin/lev-web --port 8790
 
 ### 重写内核
 
+两套实现都自带一个 `ask_user` 工具（`lev/core/__init__.py` 的 `user_question`）：智能体缺画幅、时长这类信息时问用户一个带选项的问题，走的是创建智能体时传进来的 `ask` 回调（网页是对话里的卡片，命令行是编号选择，没人可问时让智能体自己定）。
+
 想换一套智能体实现（自己的工具循环、别的 SDK 都行）：写一个满足 `lev/core/__init__.py` 里 `Agent` 协议的类，在 `create_agent()` 里接上。命令行、网页、工作流、后台任务都只认这个接口，不用改。`litellm_loop.py` 可以当参考：它就是一份完整的「自己写的工具循环」。
 
 改好了欢迎在 https://github.com/seqi781/kaipai-app 提 PR。

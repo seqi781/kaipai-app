@@ -10,7 +10,9 @@ from dataclasses import dataclass, field
 from typing import AsyncIterator, Awaitable, Callable, Protocol
 
 # 入口插件提供的「问用户」函数：(工具名, 参数, 原因) -> 是否批准
-AskFn = Callable[[str, dict, str], Awaitable[bool]]
+# Asks the user: an approval (returns a bool) or, for ask_user, a question (returns the answer as text; False or ""
+# when nobody answered).
+AskFn = Callable[[str, dict, str], Awaitable["bool | str"]]
 
 # 后台 / 并行任务：智能体结束这一轮后没人管，成片交不出来，几个一起跑还会把内存吃光（2026-12-07 实测）。
 # 先去掉 heredoc 正文和引号里的字（Python 的 a & b、文字里的「&」不算），再找 & / nohup / setsid / disown
@@ -70,6 +72,45 @@ def loader_reason(name: str, entry: dict, lang: str = "en") -> str:
     if lang == "zh":
         return f"开拍想用「{label}」插件，这是第一次用它。{about} 同意后，以后用它不再问。"
     return f"开拍wants to use the \"{label}\" plugin for the first time. {about} Say yes and it won't ask again.".replace("开拍wants", "开拍 wants")
+
+
+# ---- ask_user: a question with a few choices, shown to the user as a card (web) or a numbered list (CLI) ----
+ASKER = "ask_user"  # core A: mcp__kaipai__ask_user, core B: ask_user
+ASKER_DESCRIPTION = (
+    "Ask the user one question with 2-4 short choices; they pick one (or type something else). Use it before the "
+    "first version of a video when they haven't given the aspect ratio or the length, and when a request can be "
+    "read in clearly different ways. Put the choice you'd recommend first. Don't ask about small things, and "
+    "don't ask the same thing twice. Write the question and the choices in the user's language. Returns the user's answer; when nobody "
+    "is there to answer (a background run), it says so: then choose the most sensible option yourself and say what "
+    "you assumed.")
+ASKER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "question": {"type": "string", "description": "One short question"},
+        "options": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4,
+                    "description": "2-4 short choices, the recommended one first"},
+    },
+    "required": ["question", "options"],
+}
+_NOBODY = ("Nobody answered (no one is watching, or they closed the question). Choose the most sensible option "
+           "yourself, go on, and say in your reply what you assumed.")
+
+
+async def user_question(args: dict, ask: AskFn | None) -> tuple[str, bool]:
+    """ask_user for both cores: (what the agent reads, is it an error)."""
+    question = str(args.get("question") or "").strip()
+    options = args.get("options") or []
+    if isinstance(options, str):
+        options = [options]
+    options = [str(o).strip() for o in options if str(o).strip()][:4]
+    if not question:
+        return "Give a question.", True
+    if not ask:
+        return _NOBODY, False
+    answer = await ask(ASKER, {"question": question[:500], "options": options}, "")
+    if isinstance(answer, str) and answer.strip():
+        return f"The user answered: {answer.strip()[:2000]}", False
+    return _NOBODY, False
 
 
 async def plugin_request(name: str, plan: dict, loaded, ask: AskFn | None, lang: str = "en") -> tuple[str | None, str]:

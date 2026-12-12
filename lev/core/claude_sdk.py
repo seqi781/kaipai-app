@@ -27,7 +27,7 @@ from claude_agent_sdk import (
     query,
 )
 
-from . import LOADER, AskFn, Event, background_denied, background_job, confirm_reason, handover, loader_description, plugin_request
+from . import ASKER, ASKER_DESCRIPTION, ASKER_SCHEMA, LOADER, AskFn, Event, background_denied, background_job, confirm_reason, handover, loader_description, plugin_request, user_question
 from .. import machine
 from ..plugins import confirm_tools, plan as plugin_plan
 
@@ -36,7 +36,7 @@ warnings.filterwarnings("ignore", category=CanUseToolShadowedWarning)
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 PLUGIN_WAIT = 30  # seconds a turn waits at most for plugins still connecting
-HOST = "kaipai"  # the in-process MCP server with 开拍's own tools (plugin_load)
+HOST = "kaipai"  # the in-process MCP server with 开拍's own tools (ask_user, plugin_load)
 
 
 def system_prompt(lang: str = "en") -> str:
@@ -60,12 +60,14 @@ class ClaudeSdkAgent:
         self.always = set(servers)
         self.plugins = set(servers)  # ours only (the account's claude.ai connectors are not waited for)
         self.loaded: dict[str, dict] = {}  # plugins loaded in this session: name -> its servers
-        if self.plan["later"]:
-            from claude_agent_sdk import create_sdk_mcp_server, tool
+        from claude_agent_sdk import create_sdk_mcp_server, tool
 
-            servers[HOST] = create_sdk_mcp_server(HOST, tools=[
-                tool(LOADER, loader_description(self.plan), {"name": str})(self._load_plugin)])
+        own = [tool(ASKER, ASKER_DESCRIPTION, ASKER_SCHEMA)(self._ask_user)]
+        plugin_tools.append(f"mcp__{HOST}__{ASKER}")
+        if self.plan["later"]:
+            own.append(tool(LOADER, loader_description(self.plan), {"name": str})(self._load_plugin))
             plugin_tools.append(f"mcp__{HOST}__{LOADER}")
+        servers[HOST] = create_sdk_mcp_server(HOST, tools=own)
         self.retried: set[str] = set()  # plugins already reconnected once in this session
         self.waited = False  # only the session's first turn waits for plugins still connecting
         self.ask = ask
@@ -138,6 +140,11 @@ class ClaudeSdkAgent:
                                                confirm_reason(self.lang))
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow" if ok else "deny",
                                        "permissionDecisionReason": "" if ok else "The user said no."}}
+
+    async def _ask_user(self, args: dict) -> dict:
+        """ask_user: a question with a few choices for the user (lev/core user_question)."""
+        text, bad = await user_question(args, self.ask)
+        return {"content": [{"type": "text", "text": text}], "is_error": bad}
 
     async def _load_plugin(self, args: dict) -> dict:
         """plugin_load: start a plugin in the middle of the conversation. The CLI takes the whole set of servers

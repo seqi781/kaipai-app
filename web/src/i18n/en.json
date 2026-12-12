@@ -507,5 +507,8 @@
   "tk_shelf": "Videos · {n}",
   "tk_shelfTip": "Everything this project has made, and its footage",
   "tk_details": "Details",
-  "tk_allMedia": "All {n} files"
+  "tk_allMedia": "All {n} files",
+  "tk_askHint": "Pick one, or type something else below",
+  "tk_answered": "You answered: {x}",
+  "tk_waiting": "Waiting for your answer"
 }
