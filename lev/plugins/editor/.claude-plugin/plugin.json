@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load only for a quick probe or a plain trim of one file without making a cut.",
       "type": "capability",
       "tools": [
         { "name": "probe", "side_effect": "read" },

@@ -12,6 +12,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load to generate images, video clips or voice-overs with AI (ai_image, ai_video, ai_voice), and to check the balance left.",
       "type": "capability",
       "tools": [
         { "name": "ai_image", "side_effect": "write" },

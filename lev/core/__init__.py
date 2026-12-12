@@ -45,6 +45,67 @@ def background_denied(lang: str = "en") -> str:
             "jobs lighter first (shorter, lower resolution, fewer frames) or ask the user.")
 
 
+# ---------- 插件用到再加载（两套内核共用的规矩；怎么启动插件各自实现） ----------
+
+LOADER = "plugin_load"  # the tool the agent calls (core A: mcp__kaipai__plugin_load, core B: plugin_load)
+
+
+def loader_description(plan: dict) -> str:
+    """What the agent reads about plugin_load: the rule, and one line per plugin it can load (lev/plugins plan())."""
+    lines = [f"- {name}: {p['about']}" for name, p in plan["later"].items()]
+    off = [f"{name} ({'needs a key' if why == 'needs_key' else 'switched off'})" for name, why in plan.get("unready") or []]
+    return ("Load a plugin: its tools become yours right away, for the rest of this conversation. Only the basic "
+            "plugins (cutting, transcription, memory) are loaded at the start; everything else 开拍 can do is in the "
+            "plugins below. Load the one that fits before you do that kind of work, and always before you tell the "
+            "user something can't be done. Loading is cheap, but don't load what you won't use. The first time a "
+            "plugin is ever used the user is asked once; if they say no, do without it.\nPlugins you can load:\n"
+            + "\n".join(lines)
+            + ("\nInstalled but not usable now (the user can fix that on the plugins page): " + ", ".join(off) if off else ""))
+
+
+def loader_reason(name: str, entry: dict, lang: str = "en") -> str:
+    """What the user reads the one time 开拍 asks before it loads a plugin."""
+    i18n = (entry.get("i18n") or {}).get(lang) or (entry.get("i18n") or {}).get("en") or {}
+    label, about = i18n.get("name") or name, i18n.get("description") or ""
+    if lang == "zh":
+        return f"开拍想用「{label}」插件，这是第一次用它。{about} 同意后，以后用它不再问。"
+    return f"开拍wants to use the \"{label}\" plugin for the first time. {about} Say yes and it won't ask again.".replace("开拍wants", "开拍 wants")
+
+
+async def plugin_request(name: str, plan: dict, loaded, ask: AskFn | None, lang: str = "en") -> tuple[str | None, str]:
+    """The agent asked for a plugin. Returns (the plugin to start, "") or (None, what to tell the agent).
+    A plugin's first load ever needs the user's yes (asked here, then remembered: lev/plugins approve());
+    with nobody to ask (a workflow run, a background task) a plugin the user never OK'd isn't loaded."""
+    from ..plugins import approve
+
+    name = str(name or "").strip()
+    later = plan["later"]
+    if name not in later:
+        hit = [n for n, p in later.items() if name and (name in p["servers"] or name.lower() == n.lower())]
+        if len(hit) != 1:
+            return None, (f"No plugin named {name!r} to load. You can load: " + (", ".join(later) or "none")
+                          + ". (The basic plugins are loaded already.)")
+        name = hit[0]
+    entry = later[name]
+    if name in loaded:
+        return None, f"{name} is already loaded. Its tools: {', '.join(entry['tools'])}."
+    if not entry["approved"]:
+        ok = False
+        if ask:
+            ok = await ask(LOADER, {"name": name}, loader_reason(name, entry, lang))
+        if not ok:
+            return None, (f"The user hasn't said yes to the {name} plugin (it is asked once, the first time a plugin is "
+                          f"used), so it wasn't loaded. Do the job without it; if it can't be done without it, tell "
+                          f"the user that it needs the {name} plugin and that they can allow it by asking for it in a "
+                          f"conversation.")
+        try:
+            approve(name)
+        except Exception:  # noqa: BLE001 — couldn't write it down: asked again next time, still loads now
+            pass
+        entry["approved"] = True
+    return name, ""
+
+
 @dataclass
 class Event:
     # text: 智能体说的一整段话（没有流式时）；

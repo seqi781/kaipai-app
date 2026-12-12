@@ -12,6 +12,7 @@
   },
   "metadata": {
     "lev": {
+      "load": "always",
       "type": "capability",
       "tools": [
         { "name": "transcribe", "side_effect": "read" },

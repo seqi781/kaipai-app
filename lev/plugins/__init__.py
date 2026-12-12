@@ -11,7 +11,13 @@
   confirm: true 的反过来，每次调用前都问用户，用于往外发东西的工具，比如提 PR）、
   i18n（{en|zh: {name, description}}）、
   env（需要的密钥：[{name, url?, i18n?: {en|zh: 说明}}]，url 是去哪申请）、
-  ideas（这个插件能做的「玩法」，见 lev/ideas.py）。
+  ideas（这个插件能做的「玩法」，见 lev/ideas.py）、
+  load（什么时候加载："always" 每次对话一开始就加载，只给谁都用得上的几个：剪辑、转写、记忆；"run" 平时用到再
+  加载，工作流运行和后台任务里一开始就加载；不写 = 用到再加载）、
+  when（写给智能体看的一句英文：什么时候该加载这个插件；不写就用 description）。
+用到再加载（plan()）：对话开始时只启动 always 的插件，其余的智能体只看到一行介绍，要用时调 plugin_load（两套内核
+各自实现，规矩在 lev/core/__init__.py 的 plugin_request）。每个插件第一次加载时问用户一次，同意了记在
+plugins.json 的 approved 里，以后不再问；用户自己从市场装的算已经同意；工作流里写明要用的插件，运行时算已经同意。
 mcpServers 里的 ${...} 会被替换：
   ${LEV_PYTHON}          运行开拍的 Python
   ${CLAUDE_PLUGIN_ROOT}  插件目录（和 Claude Code 一样）
@@ -26,7 +32,8 @@ mcpServers 里的 ${...} 会被替换：
   install() 装进 ~/lev/plugins/<名字>/，uninstall() 只能删用户装的。
 
 用户的设置存在 ~/lev/plugins.json（只有自己能读，mode 600，不进仓库）：
-    {"version": 1, "plugins": {"editor": {"enabled": false}, "hooo": {"env": {"USEHOOO_API_KEY": "sk-..."}}}}
+    {"version": 1, "plugins": {"editor": {"enabled": false}, "hooo": {"env": {"USEHOOO_API_KEY": "sk-..."}},
+                               "viral": {"approved": true}}}
 密钥只在这里和传给插件进程时出现，列表里一律打码。改了之后新开的智能体会话才生效。
 """
 
@@ -158,6 +165,31 @@ def _state(m: dict, settings: dict) -> tuple[bool, str, list[dict]]:
 
 # ---------- 给核心用 ----------
 
+def _wire(m: dict, root: Path, env: list[dict], settings: dict, python: str) -> tuple[dict, list[str]]:
+    """一个插件的 (MCP 服务器配置, 免审批的工具名如 mcp__editor__probe)。"""
+    servers, tools = {}, []
+    stored = (settings["plugins"].get(m["name"]) or {}).get("env") or {}
+    ctx = {e["name"]: _value(e["name"], stored) for e in env}
+    ctx.update(LEV_PYTHON=python, CLAUDE_PLUGIN_ROOT=str(root), LEV_HOME=str(LEV_HOME), LEV_PLUGINS=str(BUILTIN_DIR))
+    plugin_servers = m.get("mcpServers") or {}
+    for sname, cfg in plugin_servers.items():
+        cfg = _sub(dict(cfg), ctx)
+        if cfg.get("type", "stdio") == "stdio":
+            if env:
+                # 声明了的密钥也直接放进插件进程的环境变量
+                cfg["env"] = {**{e["name"]: ctx[e["name"]] for e in env}, **(cfg.get("env") or {})}
+            if root.is_relative_to(BUILTIN_DIR) and os.environ.get("LEV_TASK_ID"):
+                # a background task's agent: the built-in plugins know whose work it is (lev/tasks.py)
+                cfg["env"] = {"LEV_TASK_ID": os.environ["LEV_TASK_ID"], **(cfg.get("env") or {})}
+            _fix_command(cfg)
+        servers[sname] = cfg
+    for t in ((m.get("metadata") or {}).get("lev") or {}).get("tools") or []:
+        sname = t.get("server") or next(iter(plugin_servers))
+        if not t.get("confirm"):
+            tools.append(f"mcp__{sname}__{t['name']}")
+    return servers, tools
+
+
 def load_plugins(python: str):
     """返回 (MCP 服务器配置, 免审批的工具名如 mcp__editor__probe)。只加载开着、密钥齐全的插件。"""
     settings = _load()
@@ -166,26 +198,63 @@ def load_plugins(python: str):
         _, status, env = _state(m, settings)
         if status != "ready":
             continue
-        stored = (settings["plugins"].get(m["name"]) or {}).get("env") or {}
-        ctx = {e["name"]: _value(e["name"], stored) for e in env}
-        ctx.update(LEV_PYTHON=python, CLAUDE_PLUGIN_ROOT=str(root), LEV_HOME=str(LEV_HOME), LEV_PLUGINS=str(BUILTIN_DIR))
-        plugin_servers = m.get("mcpServers") or {}
-        for sname, cfg in plugin_servers.items():
-            cfg = _sub(dict(cfg), ctx)
-            if cfg.get("type", "stdio") == "stdio":
-                if env:
-                    # 声明了的密钥也直接放进插件进程的环境变量
-                    cfg["env"] = {**{e["name"]: ctx[e["name"]] for e in env}, **(cfg.get("env") or {})}
-                if root.is_relative_to(BUILTIN_DIR) and os.environ.get("LEV_TASK_ID"):
-                    # a background task's agent: the built-in plugins know whose work it is (lev/tasks.py)
-                    cfg["env"] = {"LEV_TASK_ID": os.environ["LEV_TASK_ID"], **(cfg.get("env") or {})}
-                _fix_command(cfg)
-            servers[sname] = cfg
-        for t in ((m.get("metadata") or {}).get("lev") or {}).get("tools") or []:
-            sname = t.get("server") or next(iter(plugin_servers))
-            if not t.get("confirm"):
-                tools.append(f"mcp__{sname}__{t['name']}")
+        s, t = _wire(m, root, env, settings, python)
+        servers.update(s)
+        tools += t
     return servers, tools
+
+
+def _in_run(workdir) -> bool:
+    """Is this agent a workflow run or a background task (nobody to ask, it must deliver)?"""
+    if os.environ.get("LEV_TASK_ID"):
+        return True
+    try:
+        from .. import workflows
+
+        return bool(workdir and workflows.run_state(Path(workdir)))
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def plan(python: str, workdir=None) -> dict:
+    """What an agent's session loads and when (both cores):
+    {"always": {服务器: 配置}              对话一开始就启动的（清单 load: always；运行和后台任务里加上 load: run）
+     "tools": [免审批的工具名]              所有能用的插件的，包括还没加载的
+     "later": {插件名: {"servers": {服务器: 配置}, "tools": [这个插件的全部工具名], "about": 给智能体看的一行介绍,
+                        "i18n": 清单里的名字和介绍, "approved": 用户同意过了没有}}   用到再加载的
+     "unready": [(插件名, "needs_key" | "disabled")]}                               装了但现在用不了的"""
+    settings = _load()
+    run = _in_run(workdir)
+    out = {"always": {}, "tools": [], "later": {}, "unready": []}
+    for m, root, source in _read_manifests():
+        lev = (m.get("metadata") or {}).get("lev") or {}
+        _, status, env = _state(m, settings)
+        if status != "ready":
+            out["unready"].append((m["name"], status))
+            continue
+        servers, tools = _wire(m, root, env, settings, python)
+        out["tools"] += tools
+        if lev.get("load") == "always" or (lev.get("load") == "run" and run):
+            out["always"].update(servers)
+            continue
+        names = [f"mcp__{t.get('server') or next(iter(servers))}__{t['name']}" for t in lev.get("tools") or []]
+        about = " ".join(str(lev.get("when") or m.get("description") or "").split())
+        out["later"][m["name"]] = {
+            "servers": servers, "tools": names, "about": about[:400], "i18n": lev.get("i18n") or {},
+            "approved": source == "user" or bool((settings["plugins"].get(m["name"]) or {}).get("approved"))}
+    return out
+
+
+def approve(*names: str) -> None:
+    """The user said yes to these plugins (asked once, at the first load): never asked again."""
+    data = _load()
+    known = {m["name"] for m, _, _ in _read_manifests()}
+    todo = [n for n in names if n in known and not (data["plugins"].get(n) or {}).get("approved")]
+    if not todo:
+        return
+    for n in todo:
+        data["plugins"].setdefault(n, {})["approved"] = True
+    _save(data)
 
 
 def confirm_tools() -> set[str]:
@@ -258,6 +327,9 @@ def list_plugins() -> list[dict]:
             "enabled": enabled,
             "status": status,
             "env": env,
+            # 什么时候加载（always / run / later），第一次加载要不要问（自己装的、同意过的不问）
+            "load": lev.get("load") if lev.get("load") in ("always", "run") else "later",
+            "approved": source == "user" or bool((settings["plugins"].get(m["name"]) or {}).get("approved")),
         })
     return out
 

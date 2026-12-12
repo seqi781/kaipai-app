@@ -27,15 +27,16 @@ from claude_agent_sdk import (
     query,
 )
 
-from . import AskFn, Event, background_denied, background_job, confirm_reason, handover
+from . import LOADER, AskFn, Event, background_denied, background_job, confirm_reason, handover, loader_description, plugin_request
 from .. import machine
-from ..plugins import confirm_tools, load_plugins
+from ..plugins import confirm_tools, plan as plugin_plan
 
 # 只读工具和插件工具本来就是故意免审批的，不需要这条提醒
 warnings.filterwarnings("ignore", category=CanUseToolShadowedWarning)
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 PLUGIN_WAIT = 30  # seconds a turn waits at most for plugins still connecting
+HOST = "kaipai"  # the in-process MCP server with 开拍's own tools (plugin_load)
 
 
 def system_prompt(lang: str = "en") -> str:
@@ -52,8 +53,19 @@ def system_prompt(lang: str = "en") -> str:
 class ClaudeSdkAgent:
     def __init__(self, workdir: str, ask: AskFn | None = None, lang: str = "en", model: str = "",
                  budget_usd: float | None = None):
-        servers, plugin_tools = load_plugins(sys.executable)
+        # Plugins load when they are needed (lev/plugins plan()): the session starts with the basic ones, the rest
+        # the agent loads with plugin_load, a tool of the in-process server "kaipai" (_load_plugin below).
+        self.plan = plugin_plan(sys.executable, workdir)
+        servers, plugin_tools = dict(self.plan["always"]), list(self.plan["tools"])
+        self.always = set(servers)
         self.plugins = set(servers)  # ours only (the account's claude.ai connectors are not waited for)
+        self.loaded: dict[str, dict] = {}  # plugins loaded in this session: name -> its servers
+        if self.plan["later"]:
+            from claude_agent_sdk import create_sdk_mcp_server, tool
+
+            servers[HOST] = create_sdk_mcp_server(HOST, tools=[
+                tool(LOADER, loader_description(self.plan), {"name": str})(self._load_plugin)])
+            plugin_tools.append(f"mcp__{HOST}__{LOADER}")
         self.retried: set[str] = set()  # plugins already reconnected once in this session
         self.waited = False  # only the session's first turn waits for plugins still connecting
         self.ask = ask
@@ -127,6 +139,46 @@ class ClaudeSdkAgent:
         return {"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "allow" if ok else "deny",
                                        "permissionDecisionReason": "" if ok else "The user said no."}}
 
+    async def _load_plugin(self, args: dict) -> dict:
+        """plugin_load: start a plugin in the middle of the conversation. The CLI takes the whole set of servers
+        (mcp_set_servers: what isn't in it is dropped, what is unchanged stays connected), so the ones the session
+        started with and the ones loaded before go along. Tried 2026-12-12 with SDK 0.2.190: the new tools can be
+        called in the same turn."""
+        def say(text: str, bad: bool = False) -> dict:
+            return {"content": [{"type": "text", "text": text}], "is_error": bad}
+
+        name, why = await plugin_request(args.get("name", ""), self.plan, self.loaded, self.ask, self.lang)
+        if not name:
+            return say(why, True)
+        entry = self.plan["later"][name]
+        want = {n: cfg for n, cfg in self.options.mcp_servers.items() if n != HOST}
+        want[HOST] = {"type": "sdk", "name": HOST}
+        for servers in (*self.loaded.values(), entry["servers"]):
+            want.update(servers)
+        try:
+            r = await asyncio.wait_for(self.client._query._send_control_request(  # noqa: SLF001 — no public call yet
+                {"subtype": "mcp_set_servers", "servers": want}), 60)
+        except Exception as e:  # noqa: BLE001
+            return say(f"Couldn't load {name}: {type(e).__name__}: {str(e)[:200]}", True)
+        errors = {k: v for k, v in ((r or {}).get("errors") or {}).items() if k in entry["servers"]}
+        if errors:
+            return say(f"Couldn't load {name}: {json.dumps(errors, ensure_ascii=False)[:300]}", True)
+        self.loaded[name] = entry["servers"]
+        self.plugins |= set(entry["servers"])
+        deadline = time.monotonic() + PLUGIN_WAIT
+        while time.monotonic() < deadline:  # usually up within a second or two
+            try:
+                status = {x.get("name"): x.get("status") for x in (await self.client.get_mcp_status()).get("mcpServers") or []}
+            except Exception:  # noqa: BLE001
+                break
+            mine = [status.get(n) for n in entry["servers"]]
+            if "failed" in mine:
+                return say(f"The {name} plugin failed to start. Do without it and tell the user.", True)
+            if all(x == "connected" for x in mine):
+                break
+            await asyncio.sleep(0.3)
+        return say(f"Loaded {name}. Its tools are yours now: {', '.join(entry['tools'])}.")
+
     async def _no_background(self, input_data, tool_use_id, context):
         tool_input = input_data.get("tool_input") or {}
         if background_job(str(tool_input.get("command", "")), tool_input):
@@ -163,6 +215,7 @@ class ClaudeSdkAgent:
             pass  # 连接已经坏了（比如出错后），直接换新的
         self.client = ClaudeSDKClient(options=self.options)
         self.retried, self.waited, self.spent = set(), False, 0.0  # 新会话，累计从 0 开始
+        self.loaded, self.plugins = {}, set(self.always)  # 用到再加载的插件，新会话里重新加载
         await self.client.connect()
 
     async def run(self, request: str) -> AsyncIterator[Event]:

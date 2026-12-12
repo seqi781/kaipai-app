@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load when the video needs facts, pictures, clips or news from the web: search Wikipedia, read a web page, follow news feeds, download a file the user points to.",
       "type": "capability",
       "tools": [
         { "name": "wiki_search", "side_effect": "read" },

@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load for talking-head footage (one person speaking to the camera, a podcast, a lesson): cut by sentences, remove pauses, repeats and slips in one step.",
       "type": "capability",
       "tools": [
         { "name": "talk_cut", "side_effect": "read" }

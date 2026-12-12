@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load when 开拍 itself falls short (a missing ability, a bug, a clumsy tool) and it is worth proposing an improvement to its developers.",
       "type": "capability",
       "tools": [
         { "name": "improve_propose", "side_effect": "external" },

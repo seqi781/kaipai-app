@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load when the user gives a video (a link or a file) to learn from: break down why it works, compare it with the user's cut, plan a remake, list the breakdowns already made.",
       "type": "capability",
       "tools": [
         { "name": "viral_breakdown", "side_effect": "write" },

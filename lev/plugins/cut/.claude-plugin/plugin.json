@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "load": "always",
       "type": "capability",
       "tools": [
         { "name": "cut_read", "side_effect": "read" },

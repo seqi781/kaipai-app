@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load when the user wants the same things taken from a kind of web page again and again (product lists, rankings, articles): save how to extract them once, then rerun it.",
       "type": "capability",
       "tools": [
         { "name": "page_save", "side_effect": "write" },

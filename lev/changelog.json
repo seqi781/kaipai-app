@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T06:10",
+    "date": "2026-12-12",
+    "zh": [
+      "插件改成用到再加载：对话开始只启动剪辑、转写、记忆，其他插件开拍要用时才启动，开对话更快、更省内存。",
+      "每个插件第一次被用到时会问你一次，同意后以后不再问。你自己从市场装的插件、工作流里写明要用的插件不问。"
+    ],
+    "en": [
+      "Plugins now load when they are needed: a conversation starts with cutting, transcription and memory only, and 开拍 starts the others when it needs them. Conversations open faster and use less memory.",
+      "The first time a plugin is used you are asked once; after a yes it never asks again. Plugins you installed from the market yourself, and the ones a workflow says it uses, are not asked about."
+    ]
+  },
+  {
     "id": "2026-12-12T05:29",
     "date": "2026-12-12",
     "zh": [

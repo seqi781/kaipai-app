@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load before you generate more than a couple of AI images or video shots for one video, or when people, products, places or a look must stay the same from shot to shot: the bible (what never changes, with reference pictures) and the shot list (every shot, its takes, the one chosen). Also when the user mentions a character sheet, a storyboard or a shot list.",
       "type": "capability",
       "tools": [
         { "name": "bible_list", "side_effect": "read" },

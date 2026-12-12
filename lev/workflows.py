@@ -1283,6 +1283,12 @@ async def _run(rec: dict, log) -> None:
     _write(work / ".lev" / "run.json", {"id": rec["id"], "workflow": wf["name"], "outputs": wf["outputs"],
                                        "status": "running"})
     log(f"Project {project['name']}: {work}")
+    try:  # 工作流里写明要用的插件算用户同意过了：运行时没人可问（lev/plugins plan()，用到再加载）
+        from . import plugins as _plugins
+
+        _plugins.approve(*wf.get("plugins") or [], *wf.get("optional_plugins") or [])
+    except Exception:  # noqa: BLE001
+        pass
     await asyncio.to_thread(media_index.sync, work, lang, None)  # 和平常一样，先看一遍素材
     seen = describe_cost(work)
     request = _request(wf, given, assets, lang, rec["id"])

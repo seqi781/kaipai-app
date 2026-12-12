@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "when": "Load before you plan a video from scratch, write prompts for AI images or video, or decide how to cut, caption or score something you are unsure about: notes on hooks, scripts, shots, camera moves, prompts, rhythm, sound, captions, motion, color, platforms and viral formats, plus searchable prompt libraries.",
       "type": "capability",
       "knowledge": { "notes": "notes", "sources": "sources.json" },
       "tools": [

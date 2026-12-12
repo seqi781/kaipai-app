@@ -11,6 +11,7 @@
   },
   "metadata": {
     "lev": {
+      "load": "always",
       "type": "capability",
       "tools": [
         { "name": "memory_list", "side_effect": "read" },

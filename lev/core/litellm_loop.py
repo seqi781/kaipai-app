@@ -21,9 +21,9 @@ from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import AsyncIterator
 
-from . import AskFn, Event, background_denied, background_job, confirm_reason, handover
+from . import LOADER, AskFn, Event, background_denied, background_job, confirm_reason, handover, loader_description, plugin_request
 from .. import machine
-from ..plugins import confirm_tools, load_plugins
+from ..plugins import confirm_tools, plan as plugin_plan
 from .providers import resolve
 
 MAX_STEPS = 500  # tool rounds per request: only a guard against a model stuck in a loop (core A has no limit;
@@ -288,7 +288,11 @@ class LiteLLMAgent:
         left out. Each connection lives in its own task, so start() and stop() may be called from different
         tasks (the web server does)."""
         self._closing = asyncio.Event()
-        servers, _ = load_plugins(sys.executable)
+        # Plugins load when they are needed (lev/plugins plan()): the basic ones now, the rest when the model
+        # calls plugin_load (_load_plugin)
+        self.plan = plugin_plan(sys.executable, self.workdir)
+        self._loaded: set[str] = set()
+        servers = dict(self.plan["always"])
         self.confirm = confirm_tools()  # plugin tools the user OKs every time (manifest: confirm)
         self._order = list(servers)
         self._found: dict[str, list] = {}
@@ -334,6 +338,11 @@ class LiteLLMAgent:
     def _rebuild(self) -> None:
         """The tool list in config order, so the list (and the prompt cache) stays stable."""
         tools, mcp, server_of = list(TOOLS), {}, {}
+        if getattr(self, "plan", None) and self.plan["later"]:
+            tools.append({"type": "function", "function": {
+                "name": LOADER, "description": loader_description(self.plan),
+                "parameters": {"type": "object", "properties": {"name": {"type": "string", "description": "The plugin's name"}},
+                               "required": ["name"]}}})
         for sname in getattr(self, "_order", []):
             for tool, entry in self._found.get(sname, []):
                 tools.append(tool)
@@ -342,6 +351,38 @@ class LiteLLMAgent:
         self.tools, self.mcp, self._server_of = tools, mcp, server_of
         if self.messages and self.messages[0]["role"] == "system":  # plugin instructions arrive with the plugins
             self.messages[0]["content"] = self._system()
+
+    async def _load_plugin(self, args: dict) -> tuple[str, bool]:
+        """plugin_load: start a plugin in the middle of the conversation; its tools join the list (after the ones
+        already there, so the prompt cache holds) and its instructions join the system prompt."""
+        name, why = await plugin_request(args.get("name", ""), self.plan, self._loaded, self.ask, self.lang)
+        if not name:
+            return why, True
+        entry = self.plan["later"][name]
+        waits = []
+        for sname, cfg in entry["servers"].items():
+            if sname in self._servers:
+                continue
+            self._servers[sname] = cfg
+            self._order.append(sname)
+            ready = asyncio.Event()
+            task = asyncio.create_task(self._serve_plugin(sname, cfg, ready, self._found))
+            self._task_of[sname] = task
+            self._tasks.append(task)
+            waits.append(ready)
+        for ready in waits:
+            try:
+                await asyncio.wait_for(ready.wait(), PLUGIN_START_TIMEOUT + 5)
+            except asyncio.TimeoutError:
+                pass
+        self._rebuild()
+        down = [n for n in entry["servers"] if n not in self._found]
+        if down:
+            return f"The {name} plugin failed to start. Do without it and tell the user.", True
+        self._loaded.add(name)
+        notes = "\n\n".join(t.strip() for n in entry["servers"] if (t := self._instructions.get(n) or "").strip())
+        return (f"Loaded {name}. Its tools are yours now: {', '.join(entry['tools'])}."
+                + (f"\nHow to use it:\n{notes}" if notes else "")), False
 
     def _plugin_log(self):
         """Where a plugin's own messages (its stderr) go: .lev/plugins.log in the project, out of the terminal and
@@ -677,6 +718,8 @@ class LiteLLMAgent:
                 return self._read(args)
             if name == "Glob":
                 return self._glob(args), False, None
+            if name == LOADER:
+                return (*await self._load_plugin(args), None)
             if name in self.mcp:
                 if name in self.confirm and not (self.ask and await self.ask(name, args, confirm_reason(self.lang))):
                     return "The user said no.", True, None
