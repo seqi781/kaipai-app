@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T15:36",
+    "date": "2026-12-12",
+    "zh": [
+      "项目可以删了：鼠标移到侧边栏的项目上，点右边的垃圾桶。素材、成片和对话会一起删掉。",
+      "网页版：每人有存储上限，左下角设置里显示已用多少；满了会提示删掉不要的项目。"
+    ],
+    "en": [
+      "Projects can be deleted: hover over one in the sidebar and click the bin on the right. Its media, finished videos and conversations go with it.",
+      "Web version: everyone has a storage cap, shown in the settings menu at the bottom left; when it's full you're asked to delete projects you don't need."
+    ]
+  },
+  {
     "id": "2026-12-12T11:40",
     "date": "2026-12-12",
     "zh": [

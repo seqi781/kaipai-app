@@ -26,6 +26,7 @@ const D = {
   fold: "M4 5h16v14H4zM9.5 5v14",
   memory: "M6 4h9l3 3v13H6zM9 9h6M9 13h6M9 17h3",
   log: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2",
+  trash: "M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5",
 };
 
 // kept between pages (each page draws its own sidebar): the list shows at once and stays scrolled where it was
@@ -79,6 +80,7 @@ export default function Side({
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
   const [me, setMe] = useState(""); // hosted 开拍: who is signed in (the gateway answers /api/hosted/me)
+  const [storage, setStorage] = useState<{ used_mb: number | null; limit_mb: number } | null>(null); // hosted: the cap
   const foot = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const params = new URLSearchParams(location.search);
@@ -125,6 +127,24 @@ export default function Side({
   useEffect(() => {
     if (searching) searchBox.current?.focus();
   }, [searching, open]);
+
+  // the storage cap (hosted 开拍), fresh each time the settings menu opens
+  useEffect(() => {
+    if (!menu || !me) return;
+    fetch("/api/storage")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => r && setStorage(r))
+      .catch(() => {});
+  }, [menu, me]);
+
+  const remove = async (p: Project) => {
+    if (!confirm(t("side_deleteConfirm", { name: p.name }))) return;
+    const r = await fetch(`/api/projects/${encodeURIComponent(p.id)}`, { method: "DELETE" }).catch(() => null);
+    if (!r?.ok) return alert(t("side_deleteFailed"));
+    if (p.id === pid) return void (location.href = "/");
+    setList((xs) => (cache = (xs ?? []).filter((x) => x.id !== p.id)));
+  };
+  const size = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`);
 
   // the settings menu: a click outside or Escape closes it
   useEffect(() => {
@@ -221,6 +241,9 @@ export default function Side({
                   </span>
                 )}
               </a>
+              <button type="button" className="side-del" onClick={() => remove(p)} aria-label={t("side_delete") + " " + p.name} title={t("side_delete")}>
+                <Icon d={D.trash} />
+              </button>
             </li>
           ))}
         </ul>
@@ -277,8 +300,15 @@ export default function Side({
             </div>
             {me && (
               <div className="side-menu-row">
-                <span className="dim small" title={t("side_account")}>
-                  {me}
+                <span className="side-me">
+                  <span className="small" title={t("side_account")}>
+                    {me}
+                  </span>
+                  {storage && storage.limit_mb > 0 && storage.used_mb !== null && (
+                    <span className={"dim small" + (storage.used_mb >= storage.limit_mb ? " err-text" : "")}>
+                      {t("side_storage", { used: size(storage.used_mb), limit: size(storage.limit_mb) })}
+                    </span>
+                  )}
                 </span>
                 <button type="button" className="btn btn-line btn-small" onClick={() => (location.href = `/logout?lang=${lang}`)}>
                   {t("side_logout")}
