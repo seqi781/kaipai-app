@@ -1,5 +1,17 @@
 [
   {
+    "id": "2026-12-12T22:02",
+    "date": "2026-12-12",
+    "zh": [
+      "网页版：新账号有一笔试用额度，不用先填 Key 就能做片（网站提供了共用 Key 时）。左下角「设置」里能看到用了多少；用完后填自己的模型 Key 接着用，或者在自己电脑上运行开拍。用自己的 Key 不受这个限制。",
+      "管理网页版的人：`lev hosted serve --trial 1.5` 定每人的额度（美元，0 是不限），也可以在管理后台的网站设置里改；管理员不受限。"
+    ],
+    "en": [
+      "Kaipai Web: a new account comes with a trial allowance, so you can make a video before entering a key (when the site provides a shared key). Settings at the bottom left shows how much is used; once it runs out, enter a model key of your own to go on, or run Kaipai on your own computer. Your own key is never limited.",
+      "For whoever runs a Kaipai Web site: `lev hosted serve --trial 1.5` sets each user's allowance (dollars, 0 for no limit), and the admin pages' site settings can change it; admins have no limit."
+    ]
+  },
+  {
     "id": "2026-12-12T16:23",
     "date": "2026-12-12",
     "zh": [

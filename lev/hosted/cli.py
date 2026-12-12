@@ -3,14 +3,14 @@
     lev hosted serve [--host 127.0.0.1] [--port 8791] [--max-running N] [--idle MINUTES]
                      [--no-signup] [--max-users N] [--signups-per-day N]
                      [--runner process|docker] [--image kaipai-user:latest] [--memory 3g] [--cpus 2]
-                     [--env-file FILE] [--quota 10g]
+                     [--env-file FILE] [--quota 10g] [--trial 1.5]
     lev hosted user list
     lev hosted user add NAME [--password P] [--admin]
     lev hosted user passwd NAME [--password P]
     lev hosted user disable|enable NAME
     lev hosted user admin NAME [--off]          admins manage the site
     lev hosted user remove NAME [--data]
-    lev hosted settings [signup on|off] [max-users N] [signups-per-day N] [quota 10g] [reset KEY]
+    lev hosted settings [signup on|off] [max-users N] [signups-per-day N] [quota 10g] [trial 1.5] [reset KEY]
     lev hosted ideas list                       the ideas everyone sees (put up here) and the hidden ones
     lev hosted ideas publish FILE|LINK [--replace]       a shared idea (.kaipai-idea.zip) for everyone
     lev hosted ideas publish --from USER WORKFLOW [--replace]   one of a user's workflows, with its example video
@@ -66,9 +66,9 @@ def serve(a) -> None:
 
     if a.runner == "docker":
         runner = DockerRunner(image=a.image, memory=a.memory, cpus=a.cpus, env_file=a.env_file,
-                              quota_mb=_mb(a.quota))
+                              quota_mb=_mb(a.quota), trial_cents=_cents(a.trial))
     else:
-        runner = ProcessRunner(quota_mb=_mb(a.quota))
+        runner = ProcessRunner(quota_mb=_mb(a.quota), trial_cents=_cents(a.trial))
     if a.runner == "process" and a.host not in LOOPBACK and not a.allow_unisolated:
         sys.exit("Users' 开拍 run as plain processes here, not isolated from each other: the agent runs shell "
                  "commands and could read every user's files. Serve on 127.0.0.1 to try it out, or pass "
@@ -109,7 +109,15 @@ def user(a) -> None:
 
 
 SETTING_NAMES = {"signup": "signup", "max-users": "max_users", "signups-per-day": "signups_per_day",
-                 "quota": "quota_mb"}
+                 "quota": "quota_mb", "trial": "trial_cents"}
+
+
+def _cents(text) -> int:
+    """Dollars as typed (1.5, $2) → whole cents; 0: no allowance."""
+    cents = round(float(str(text).strip().lstrip("$") or 0) * 100)
+    if cents < 0:
+        raise ValueError("trial: dollars, 0 or more")
+    return cents
 
 
 def _show_settings() -> None:
@@ -117,7 +125,8 @@ def _show_settings() -> None:
     for flag, key in SETTING_NAMES.items():
         v = now.get(key)
         shown = ("on" if v else "off") if key == "signup" and v is not None else (
-            f"{v / 1024:g}g" if key == "quota_mb" and v is not None else v)
+            f"{v / 1024:g}g" if key == "quota_mb" and v is not None else
+            f"${v / 100:g}" if key == "trial_cents" and v is not None else v)
         print(f"{flag:<16} {shown if v is not None else '(not set: the serve flag decides)'}")
 
 
@@ -142,13 +151,14 @@ def site_settings(a) -> None:
                     sys.exit("signup on|off")
                 changes[key] = value == "on"
             else:
-                changes[key] = _mb(value) if key == "quota_mb" else int(value)
+                changes[key] = (_mb(value) if key == "quota_mb" else _cents(value) if key == "trial_cents"
+                                else int(value))
         settings.change(**changes)
     except (ValueError, settings.SettingsError) as e:
         sys.exit(str(e))
     _show_settings()
-    if "quota_mb" in changes:
-        print("The storage cap applies when each user's 开拍 next starts.")
+    if "quota_mb" in changes or "trial_cents" in changes:
+        print("The storage cap and the trial allowance apply when each user's 开拍 next starts.")
 
 
 def site_ideas(a) -> None:
@@ -206,6 +216,8 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--env-file", default="", help="docker: shared model keys for every user (LEV_CLAUDE_API_KEY=…, "
                    "LEV_OPENROUTER_API_KEY=…); the agent can read them")
     s.add_argument("--quota", default="10g", help="storage per user (projects, uploads, settings); 0: no cap")
+    s.add_argument("--trial", default="1.5", help="dollars each user may spend on the shared model keys before "
+                   "needing a key of their own (admins: no limit); 0: shared keys used freely")
     s.add_argument("--allow-unisolated", action="store_true", help=argparse.SUPPRESS)
     u = sub.add_parser("user", help="accounts")
     usub = u.add_subparsers(dest="cmd", required=True)
@@ -225,7 +237,7 @@ def main(argv: list[str] | None = None) -> None:
     r.add_argument("name")
     r.add_argument("--data", action="store_true", help="also delete their projects and settings")
     st = sub.add_parser("settings", help="site settings, changed while it runs")
-    st.add_argument("words", nargs="*", help="signup on|off, max-users N, signups-per-day N, quota 10g, reset NAME")
+    st.add_argument("words", nargs="*", help="signup on|off, max-users N, signups-per-day N, quota 10g, trial 1.5, reset NAME")
     i = sub.add_parser("ideas", help="ideas put up for everyone")
     isub = i.add_subparsers(dest="cmd", required=True)
     isub.add_parser("list")

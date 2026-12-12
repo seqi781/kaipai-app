@@ -11,7 +11,14 @@ Kaipai Web is Kaipai with nothing to install: open the address, sign up, and say
 
 ## Connect an AI model
 
-Kaipai Web needs a model key of your own: click “Settings” at the bottom left, then “Setup and models”, pick a provider (Anthropic, OpenAI, DeepSeek, OpenRouter …) and enter an API key. If the server's admin has provided a shared key, the key box says so and you can leave it empty.
+If the site provides a shared key, a new account can start without entering one: each account has a **trial allowance** (the site decides how much; usually enough for a few videos), and “Settings” at the bottom left shows how much of it is used. The model's key box then says it is using the key the server provides.
+
+When the allowance runs out, Kaipai tells you, and there are two ways to go on:
+
+- Enter a model key of your own: click “Settings” at the bottom left, then “Setup and models”, pick a provider (Anthropic, OpenAI, DeepSeek, OpenRouter …) and enter an API key. Your own key has no allowance; you pay the model provider.
+- Run Kaipai on your own computer; see [Install](install.md).
+
+If the site provides no shared key, you enter your own from the start.
 
 ## Making a video
 

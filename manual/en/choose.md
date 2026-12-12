@@ -9,13 +9,13 @@ There are two ways to use Kaipai, both from the same code: **Kaipai Web**, where
 | For | People who'd rather not install anything or use a command line | People who have used a terminal, or have an AI assistant to install it |
 | Getting started | Sign up for an account | [Install it](install.md), a few minutes |
 | Where footage and videos are | On Kaipai Web's server, with a storage limit per person (10 GB by default) | On your own computer, no limit |
-| AI model | Enter an API key in Settings | Claude Code signed in on your computer uses your subscription; or enter an API key |
+| AI model | A trial allowance for a new account (when the site provides a shared key), then your own API key in Settings | Claude Code signed in on your computer uses your subscription; or enter an API key |
 | One sentence to a video, your videos, ideas, memory | Yes | Yes |
 | Workflows, batches in the background, schedules | Admins only | Yes |
 | Installing and removing plugins | No; it uses what the server has | Yes, and you can write your own |
 | Command line | No | Yes |
 | Changing Kaipai itself | No | Yes: open source (MIT), down to rewriting the core |
-| Price | Kaipai is free; what you pay for is the model | The same |
+| Price | Kaipai is free; beyond the trial allowance you pay for your own model key | Kaipai is free; what you pay for is the model |
 
 ## Which one
 

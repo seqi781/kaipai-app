@@ -83,6 +83,7 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 import starlette.websockets
 
+from ..core import allowance
 from ..hosted import quota
 from .. import (cut, guide, hosted, ideas, machine, media_index, memory, plugins, projects, schedules, system, sessions, tasks,
                 telemetry, tutorial, workflows, works)
@@ -289,6 +290,7 @@ class Connection:
                 asyncio.run_coroutine_threadsafe(self.send({"type": "indexing", "done": done, "total": total}), loop)
 
             await asyncio.to_thread(quota.check, self.lang)  # hosted 开拍: no new turn when the storage is full
+            allowance.check(self.lang)  # … nor when the trial allowance on the shared key is used up
             await asyncio.to_thread(media_index.sync, self.workdir, self.lang, progress)
             self.in_agent = True
             for said in self.early:
@@ -316,7 +318,7 @@ class Connection:
         except asyncio.CancelledError:
             turn.finish(stopped=True)
             raise
-        except quota.QuotaError as e:
+        except (quota.QuotaError, allowance.AllowanceError) as e:
             turn.finish(error=str(e))
             await self.send({"type": "event", "kind": "error", "text": str(e), "data": {}})
         except Exception as e:
@@ -1119,6 +1121,11 @@ def create_app() -> FastAPI:
     @app.get("/api/storage")
     def storage():
         return quota.status()
+
+    @app.get("/api/allowance")
+    def trial_allowance():
+        """{limit_usd, spent_usd, shared}: the trial allowance on the server's shared key (limit_usd 0: none)."""
+        return allowance.status()
 
     @app.post("/api/projects")
     def project_new(draft: bool = False):

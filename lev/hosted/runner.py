@@ -72,12 +72,21 @@ def site_ideas() -> Path:
     return folder
 
 
+def trial_usd(uid: str, default_cents: int) -> str:
+    """LEV_TRIAL_USD for this user's 开拍: the site's trial allowance on the shared keys (lev/core/allowance.py);
+    admins have none (0: shared keys used freely)."""
+    if accounts.is_admin(uid):
+        return "0"
+    return f"{settings.get('trial_cents', default_cents) / 100:g}"
+
+
 class ProcessRunner:
     name = "process"
 
-    def __init__(self, python: str = sys.executable, quota_mb: int = 0):
+    def __init__(self, python: str = sys.executable, quota_mb: int = 0, trial_cents: int = 0):
         self.python = python
         self.quota_mb = quota_mb
+        self.trial_cents = trial_cents
         self.procs: dict[str, asyncio.subprocess.Process] = {}
 
     async def start(self, uid: str) -> str:
@@ -87,6 +96,7 @@ class ProcessRunner:
         site = site_ideas()
         env = {**os.environ, "LEV_HOME": str(home), "LEV_HOSTED": "1",
                "LEV_QUOTA_MB": str(settings.get("quota_mb", self.quota_mb)), "LEV_SITE_IDEAS": str(site),
+               "LEV_TRIAL_USD": trial_usd(uid, self.trial_cents),
                "GH_CONFIG_DIR": str(home / ".gh")}  # not the gateway owner's GitHub sign-in
         env.pop("LEV_HOSTED_HOME", None)
         log = open(home / "web.log", "ab")
@@ -122,8 +132,9 @@ class DockerRunner:
 
     def __init__(self, image: str = "kaipai-user:latest", memory: str = "3g", cpus: str = "2",
                  network: str = "kaipai", user: int = 1000, pids: int = 1024, env_file: str = "",
-                 quota_mb: int = 0):
+                 quota_mb: int = 0, trial_cents: int = 0):
         self.quota_mb = quota_mb  # storage cap of each user's 开拍 (lev/hosted/quota.py)
+        self.trial_cents = trial_cents  # trial allowance on the shared keys (lev/core/allowance.py)
         self.image, self.memory, self.cpus, self.network, self.user, self.pids = image, memory, cpus, network, user, pids
         self.env_file = env_file  # the server's shared model keys (LEV_<PROVIDER>_API_KEY …), given to every user
         self.running: set[str] = set()
@@ -165,6 +176,7 @@ class DockerRunner:
                 "--user", f"{self.user}:{self.user}", "-v", f"{home}:/data/lev",
                 "-e", "LEV_HOME=/data/lev", "-e", "LEV_HOSTED=1",
                 "-e", f"LEV_QUOTA_MB={settings.get('quota_mb', self.quota_mb)}",
+                "-e", f"LEV_TRIAL_USD={trial_usd(uid, self.trial_cents)}",
                 "-v", f"{site_ideas()}:/data/site-ideas:ro", "-e", "LEV_SITE_IDEAS=/data/site-ideas"]
         if self.env_file:
             args += ["--env-file", self.env_file]

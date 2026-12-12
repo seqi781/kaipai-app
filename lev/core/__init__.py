@@ -197,6 +197,8 @@ def create_agent(workdir: str, ask: AskFn | None = None, lang: str = "en",
     provider / model：用哪个服务商、哪个模型（providers.py）；不给就用当前选中的。
     claude 类型走核心 A（Claude Agent SDK），openai 类型走核心 B（LiteLLM + 自己的循环）。
     同一服务商里换模型用 agent.set_model()，对话接着；换服务商要新建智能体（对话重新开始）。
+    设了试用额度（LEV_TRIAL_USD，allowance.py）时，返回的智能体每一轮的花费记进额度；额度用完后，用共用 Key 的
+    那一轮直接以 error 结束（data.subtype 是 allowance_used_up）。两套核心一样。
     budget_usd：这个会话最多花多少钱（工作流运行用）。核心 A 花到了就停，这一轮以 error 结束（data.subtype 是
     error_max_budget_usd）；核心 B 一样，按模型价格算（不知道价格时按一个保守的替代价估）。"""
     import sys
@@ -223,10 +225,16 @@ def create_agent(workdir: str, ask: AskFn | None = None, lang: str = "en",
     if choice["type"] == "claude":
         from .claude_sdk import ClaudeSdkAgent
 
-        return ClaudeSdkAgent(workdir, ask, lang, choice["model"], budget_usd)
-    from .litellm_loop import LiteLLMAgent
+        agent = ClaudeSdkAgent(workdir, ask, lang, choice["model"], budget_usd)
+    else:
+        from .litellm_loop import LiteLLMAgent
 
-    return LiteLLMAgent(workdir, ask, lang, choice, budget_usd)
+        agent = LiteLLMAgent(workdir, ask, lang, choice, budget_usd)
+    from . import allowance
+
+    if allowance.limit():  # a hosted 开拍 with a trial allowance: runs on the server's shared key count against it
+        return allowance.Metered(agent, choice["provider"], lang)
+    return agent
 
 
 def _side_model(vision: bool = False) -> dict | None:
@@ -251,10 +259,18 @@ async def name_project(request: str, files: list[str], lang: str = "en") -> dict
     if cfg:
         from .litellm_loop import name_project as impl_b
 
-        return await impl_b(cfg, request, files, lang)
+        return _charged(cfg["provider"], await impl_b(cfg, request, files, lang))
     from .claude_sdk import name_project as impl
 
-    return await impl(request, files, lang)
+    return _charged("claude", await impl(request, files, lang))
+
+
+def _charged(provider: str, result: dict) -> dict:
+    """A side call's cost counts against the trial allowance too (allowance.py), when it ran on a shared key."""
+    from . import allowance
+
+    allowance.charge(provider, (result or {}).get("cost_usd"))
+    return result
 
 
 
@@ -266,7 +282,7 @@ async def describe_media(header: str, frames: list[tuple[float, str]], lang: str
     if cfg:
         from .litellm_loop import describe_media as impl_b
 
-        return await impl_b(cfg, header, frames, lang)
+        return _charged(cfg["provider"], await impl_b(cfg, header, frames, lang))
     from .claude_sdk import describe_media as impl
 
-    return await impl(header, frames, lang)
+    return _charged("claude", await impl(header, frames, lang))

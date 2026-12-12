@@ -3,7 +3,7 @@
     GET  /admin                      overview, users, site settings, ideas put up for everyone (one page)
     POST /admin/user                 {action, name, password?}  disable / enable / admin / unadmin / password /
                                      stop (their 开拍, to free memory) / remove (with their projects)
-    POST /admin/settings             {signup, max_users, signups_per_day, quota_gb}
+    POST /admin/settings             {signup, max_users, signups_per_day, quota_gb, trial_usd}
     POST /admin/ideas                {action, workflow | name | id}  publish (one of the admin's own workflows) /
                                      unpublish / hide / unhide
     POST /admin/ideas/upload         the body is a shared idea file (.kaipai-idea.zip)
@@ -42,6 +42,7 @@ TEXT = {
         "confirm_remove": "删除账户「{name}」和他的全部项目？删了找不回来。",
         "signup": "开放注册", "max_users": "最多多少个账户（0 = 不限）", "per_day": "每个地址每天能注册几个",
         "quota": "每人存储空间（GB，0 = 不限；各人下次启动时生效）", "save": "保存",
+        "trial": "每人试用额度（美元，花在共用 Key 上；0 = 不限；管理员不限；各人下次启动时生效）",
         "put_up": "已上线", "none_up": "还没有上线的玩法。", "with_sample": "有示例成片", "no_sample": "没有示例成片",
         "unpublish": "下线", "confirm_unpublish": "下线「{name}」？已经收下的人，工作流还在。",
         "from_mine": "从我的工作流上线", "no_workflows": "你还没有存下的工作流：先在开拍里做好一个、存成工作流（设好示例成片更好），再回来上线。",
@@ -68,6 +69,8 @@ TEXT = {
         "confirm_remove": "Delete the account “{name}” and all their projects? This can't be undone.",
         "signup": "Open sign-ups", "max_users": "Most accounts (0 = no cap)", "per_day": "Sign-ups per address per day",
         "quota": "Storage per user (GB, 0 = no cap; applies when each user's 开拍 next starts)", "save": "Save",
+        "trial": "Trial allowance per user (dollars, spent on the shared keys; 0 = no limit; admins have none; "
+                 "applies when each user's 开拍 next starts)",
         "put_up": "Put up", "none_up": "Nothing is put up yet.", "with_sample": "with an example video",
         "no_sample": "no example video",
         "unpublish": "Take down", "confirm_unpublish": "Take down “{name}”? Workflows people kept from it stay theirs.",
@@ -226,7 +229,9 @@ def page(lang: str, me: str, pool, defaults: dict, builtin: list[dict] | None, m
             f'<div class="field"><label for="pd">{t["per_day"]}</label><input id="pd" type="number" min="0" '
             f'name="signups_per_day" value="{int(s.get("signups_per_day", 0))}"></div>'
             f'<div class="field"><label for="qg">{t["quota"]}</label><input id="qg" type="number" min="0" step="0.5" '
-            f'name="quota_gb" value="{quota_gb:g}"></div><p><button class="solid">{t["save"]}</button></p></form>')
+            f'name="quota_gb" value="{quota_gb:g}"></div>'
+            f'<div class="field"><label for="tr">{t["trial"]}</label><input id="tr" type="number" min="0" step="0.5" '
+            f'name="trial_usd" value="{s.get("trial_cents", 0) / 100:g}"></div><p><button class="solid">{t["save"]}</button></p></form>')
 
     packs = site.packs()
     up = "".join(
@@ -367,8 +372,9 @@ def mount(app, pool, *, cookie: str, form, same_origin, defaults: dict) -> None:
         try:
             values = {"signup": f.get("signup") == "on", "max_users": int(f.get("max_users") or 0),
                       "signups_per_day": int(f.get("signups_per_day") or 0),
-                      "quota_mb": int(round(float(f.get("quota_gb") or 0) * 1024))}
-            if min(values["max_users"], values["signups_per_day"], values["quota_mb"]) < 0:
+                      "quota_mb": int(round(float(f.get("quota_gb") or 0) * 1024)),
+                      "trial_cents": int(round(float(f.get("trial_usd") or 0) * 100))}
+            if min(v for k, v in values.items() if k != "signup") < 0:
                 raise ValueError
             settings.change(**values)
         except ValueError:

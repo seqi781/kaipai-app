@@ -3,7 +3,8 @@
 Kaipai itself is free, on Kaipai Web and Kaipai Local alike. What you pay for is the AI model:
 
 - Kaipai Local: with Claude Code signed in on your computer, it uses your Claude subscription;
-- Kaipai Local and Kaipai Web: enter an API key (Anthropic, OpenAI, DeepSeek, OpenRouter …) and pay the model provider for what you use.
+- Kaipai Local and Kaipai Web: enter an API key (Anthropic, OpenAI, DeepSeek, OpenRouter …) and pay the model provider for what you use;
+- Kaipai Web: when the site provides a shared key, a new account has a trial allowance that costs you nothing; after it, enter your own key. See [Kaipai Web](web.md).
 
 Some numbers to go by: the 35 short videos made in one night cost about $0.30 each (Claude Sonnet). What each video cost is on the [Videos page](https://seqi.usehooo.com/en/works/).
 

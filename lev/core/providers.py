@@ -176,7 +176,7 @@ def current() -> dict:
 
 
 def resolve(provider: str | None = None, model: str | None = None) -> dict:
-    """Everything a core needs to run: {provider, type, model, base_url, api_key, vision, context}.
+    """Everything a core needs to run: {provider, type, model, base_url, api_key, vision, context, shared_key}.
     Defaults to the current selection. Raises ProviderError if the provider can't be used yet."""
     sel = current()
     pid = provider or sel["provider"]
@@ -195,7 +195,8 @@ def resolve(provider: str | None = None, model: str | None = None) -> dict:
     info = next((m for m in p["models"] if m["id"] == model), {})
     return {"provider": pid, "type": p["type"], "model": model, "base_url": p.get("base_url", ""),
             "api_key": p.get("api_key", ""), "vision": info.get("vision", True),
-            "context": int(info.get("context") or p.get("context") or CONTEXT), "price": info.get("price")}
+            "context": int(info.get("context") or p.get("context") or CONTEXT), "price": info.get("price"),
+            "shared_key": bool(p.get("shared_key"))}
 
 
 # ---------- changing ----------

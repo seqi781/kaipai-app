@@ -462,6 +462,7 @@
   "side_deleteConfirm": "Delete “{name}”? Its media, finished videos and conversations go too, for good.",
   "side_deleteFailed": "It wasn't deleted. Please try again.",
   "side_storage": "{used} of {limit} used",
+  "side_trial": "Trial allowance: ${used} of ${limit} used",
   "pl_hostedMore": "The web version uses the plugins installed on its server. To add more, or change 开拍 itself, run it free on your own computer if you're comfortable with a command line.",
   "wel_selfHost": "Comfortable with a command line? 开拍 is open source: you can also run it free on your own computer.",
   "sh_title": "Not in the web version",

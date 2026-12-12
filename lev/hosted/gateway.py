@@ -264,7 +264,8 @@ def create_app(pool: Pool, *, signup: bool = True, max_users: int = 200, signups
 
     admin.mount(app, pool, cookie=COOKIE, form=_form, same_origin=_same_origin,
                 defaults={"signup": signup, "max_users": max_users, "signups_per_day": signups_per_day,
-                          "quota_mb": getattr(pool.runner, "quota_mb", 0)})
+                          "quota_mb": getattr(pool.runner, "quota_mb", 0),
+                          "trial_cents": getattr(pool.runner, "trial_cents", 0)})
 
     # ---- everything else: the user's own 开拍 ----
 

@@ -84,6 +84,7 @@ export default function Side({
   const [admin, setAdmin] = useState(false); // … and whether they manage the site (/admin)
   const [selfHost, setSelfHost] = useState(false); // hosted, not an admin: plugins and workflows aren't offered
   const [storage, setStorage] = useState<{ used_mb: number | null; limit_mb: number } | null>(null); // hosted: the cap
+  const [trial, setTrial] = useState<{ limit_usd: number; spent_usd: number; shared: boolean } | null>(null); // hosted: allowance
   const foot = useRef<HTMLDivElement>(null);
   const searchBox = useRef<HTMLInputElement>(null);
   const params = new URLSearchParams(location.search);
@@ -141,6 +142,10 @@ export default function Side({
     fetch("/api/storage")
       .then((r) => (r.ok ? r.json() : null))
       .then((r) => r && setStorage(r))
+      .catch(() => {});
+    fetch("/api/allowance")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => r && setTrial(r))
       .catch(() => {});
   }, [menu, me]);
 
@@ -327,6 +332,11 @@ export default function Side({
                   {storage && storage.limit_mb > 0 && storage.used_mb !== null && (
                     <span className={"dim small" + (storage.used_mb >= storage.limit_mb ? " err-text" : "")}>
                       {t("side_storage", { used: size(storage.used_mb), limit: size(storage.limit_mb) })}
+                    </span>
+                  )}
+                  {trial && trial.limit_usd > 0 && trial.shared && (
+                    <span className={"dim small" + (trial.spent_usd >= trial.limit_usd ? " err-text" : "")}>
+                      {t("side_trial", { used: trial.spent_usd.toFixed(2), limit: trial.limit_usd.toFixed(2) })}
                     </span>
                   )}
                 </span>

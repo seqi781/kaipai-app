@@ -462,6 +462,7 @@
   "side_deleteConfirm": "删除「{name}」？里面的素材、成片和对话都会删掉，不能恢复。",
   "side_deleteFailed": "没删掉，请再试一次。",
   "side_storage": "已用 {used} / {limit}",
+  "side_trial": "试用额度：已用 ${used} / ${limit}",
   "pl_hostedMore": "网页版用的是服务器上装好的插件。想装更多插件、改开拍本身？会用命令行的话，可以在自己电脑上免费运行开拍。",
   "wel_selfHost": "会用命令行？开拍是开源的，也可以在自己电脑上免费运行。",
   "sh_title": "网页版没有这个功能",

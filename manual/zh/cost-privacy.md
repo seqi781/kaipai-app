@@ -3,7 +3,8 @@
 开拍本身不收钱，网页版、本地版都一样。钱花在 AI 模型上：
 
 - 本地版：电脑上登录了 Claude Code，用的就是你的 Claude 订阅额度；
-- 本地版、网页版：填一个 API Key（Anthropic、OpenAI、DeepSeek、OpenRouter 等），按用量付给模型服务商。
+- 本地版、网页版：填一个 API Key（Anthropic、OpenAI、DeepSeek、OpenRouter 等），按用量付给模型服务商；
+- 网页版：网站提供共用 Key 时，新账号有一笔试用额度，这部分不用你花钱，用完再填自己的 Key，见[网页版](web.md)。
 
 可以参考这几个数：一个晚上做的 35 条短视频，平均每条约 0.3 美元（Claude Sonnet）。每条花了多少，见[作品页](https://seqi.usehooo.com/works/)。
 
