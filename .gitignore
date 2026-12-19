@@ -3,9 +3,11 @@ __pycache__/
 *.egg-info/
 media/
 output/
-web/node_modules/
+web/node_modules
 web/dist/
 *.tsbuildinfo
 web/.cache/
 build/
 !lev/tutorial/builtin/*/media/
+# 样片库：软链接到 /root/kaipai-samples（不属于任何分支，删分支不会丢）
+docs/motion-preview
