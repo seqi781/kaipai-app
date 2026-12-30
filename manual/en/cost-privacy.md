@@ -10,7 +10,7 @@ Some numbers to go by: the 35 short videos made in one night cost about $0.30 ea
 
 Every turn of the conversation shows what it cost. Workflows and background tasks can have a spending limit ($2 per run by default) and stop when they reach it.
 
-Some plugins charge separately: “AI images, video & voice” charges per image, per second and per character, and ElevenLabs by usage; the prices are in the plugin descriptions. Local voice-over (Kokoro, Piper) is free, and Codex images use the ChatGPT plan Codex is signed in with, so nothing is billed on Kaipai's side.
+Some plugins charge separately: “AI images & video” charges per image and per second, and ElevenLabs by usage; the prices are in the plugin descriptions. Local voice-over (Kokoro, Piper) is free, and Codex images use the ChatGPT plan Codex is signed in with, so nothing is billed on Kaipai's side.
 
 ## Privacy: Kaipai Local
 

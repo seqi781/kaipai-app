@@ -38,7 +38,7 @@ AI 短片是用生成的镜头拍出来的 1~3 分钟小电影。它成不成立
 - 技巧堆太多，没有结尾。
 
 ## 在开拍里
-- 首帧用 `ai_image`（`muse-image` ¥0.03，画幅和成片一致），角色参考放 `reference_images`。
+- 首帧用 `ai_image`（`muse-image` ¥0.05，画幅和成片一致），角色参考放 `reference_images`。
 - 镜头用 `ai_videos` 批量（一次最多 12 条），先 `ai_balance` 并告诉用户花费：15 个镜头各 4 秒约 ¥3 一遍，加上重做和首帧大约 ¥6~10（经验值）。
 - 最后一帧可以用 Bash 里的 ffmpeg 截出来存进 `media/`，当下一个镜头的首帧。
 - 剪辑：整条片子的 `look`（如 `"film"`），环境声和音效放 `sounds`，片名用 Remotion 的 `title`，片尾字幕用 `ending`。
@@ -77,7 +77,7 @@ Generated clips usually come with sound, but every clip's is different. Lay an a
 - Too many devices and no ending.
 
 ## In 开拍
-- Starting frames with `ai_image` (`muse-image` ¥0.03, the same aspect ratio as the film), character references in `reference_images`.
+- Starting frames with `ai_image` (`muse-image` ¥0.05, the same aspect ratio as the film), character references in `reference_images`.
 - Shots in batches with `ai_videos` (up to 12 per call); check `ai_balance` first and tell the user the cost: fifteen 4-second shots are about ¥3 per pass, about ¥6–10 with retakes and frames (a rule of thumb).
 - A last frame can be grabbed with ffmpeg in Bash and saved in `media/` as the next shot's starting frame.
 - Editing: one `look` for the whole film (e.g. `"film"`), ambience and effects in `sounds`, the title with Remotion's `title`, credits with `ending`.

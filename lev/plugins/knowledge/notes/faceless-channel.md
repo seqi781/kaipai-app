@@ -38,7 +38,7 @@ sources: [trustfuture/simon-skills, rediumvex/ai-video-generator-claude]
 
 ## 在开拍里
 - 配音：`ai_voice`（讲解用 Elias、Neil，故事用 Ryan、Serena，方言账号用 Dylan、Sunny 等；每万字 ¥3），或者免费的本地 `kokoro_speak`。整个账号固定用一个声音。配音后 `transcript_fix(script=稿子)`，字幕和稿子一字不差。
-- 画面：`ai_image` 静图加 `move` 做主体（¥0.03 一张），关键画面用 `ai_video`。每个提示词带同一段风格描述。
+- 画面：`ai_image` 静图加 `move` 做主体（¥0.05 一张），关键画面用 `ai_video`。每个提示词带同一段风格描述。
 - 动效：Remotion 模板，整个账号用同一个 `theme`。
 - 一集 60 秒的大致花费：12 张图 ¥0.36 + 4 段 5 秒视频 ¥1 + 配音约 ¥0.1，约 ¥1.5（经验值，见 [[budget-and-cost]]）。
 - 封面：`works_update` 的 `cover` 指定第几秒做封面；导出后写同名 `.md` 发布文案。
@@ -77,7 +77,7 @@ Six to eight scenes of 15–20 s each; a script of about 300–400 English words
 
 ## In 开拍
 - Voice: `ai_voice` (Elias or Neil for explaining, Ryan or Serena for stories, Jennifer or Aiden for American English; ¥3 per 10,000 characters), or the free local `kokoro_speak`. Use one voice for the whole channel. After voicing, run `transcript_fix(script=<the script>)` so the captions match the script word for word.
-- Pictures: `ai_image` stills with a `move` carry most of it (¥0.03 each), `ai_video` for the key moments. Every prompt carries the same style paragraph.
+- Pictures: `ai_image` stills with a `move` carry most of it (¥0.05 each), `ai_video` for the key moments. Every prompt carries the same style paragraph.
 - Motion: Remotion templates, one `theme` for the whole channel.
 - Rough cost of a 60-second episode: 12 images ¥0.36 + four 5-second clips ¥1 + voice about ¥0.1, about ¥1.5 in all (a rule of thumb; see [[budget-and-cost]]).
 - Cover: `works_update`'s `cover` picks the second used as the cover; after exporting, write the publishing copy as a `.md` with the same name.

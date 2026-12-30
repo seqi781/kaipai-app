@@ -47,7 +47,7 @@ sources: [HeyChengC/vibe-knowledge-film, BusyBee3333/animated-explainer-skills, 
 
 ## 在开拍里
 - 开拍有现成的玩法「网页内容做成视频」：`web_read` 或 `wiki_search` 读资料 → 写稿 → `ai_voice` 配音（讲解可选 Elias、Maia、Neil；免费的本地配音用 `kokoro_speak`）→ `transcribe` 后 `transcript_fix(script=稿子)` 让字幕和稿子一致 → 配画面 → `captions: "auto"`。
-- 画面：`ai_image`（每张 ¥0.03）加 `move` 是主力；需要真的动起来的再用 `ai_video`。
+- 画面：`ai_image`（每张 ¥0.05）加 `move` 是主力；需要真的动起来的再用 `ai_video`。
 - 动效：Remotion 的 `key-points`（要点）、`data-bars`（数字）、`compare-card`（对比）、`chapter-card`（分章）、`title`（标题），整条用一个 `theme`（见 [[explainer-animation]]、[[data-visualization]]）。
 - 旁白放在 `sounds` 里，配乐 `music` 设 `duck: true`。
 
@@ -93,6 +93,6 @@ An explainer answers one question so that viewers come away understanding it. Th
 
 ## In 开拍
 - 开拍 has a ready-made idea for this, a web page made into a video: read with `web_read` or `wiki_search` → write the script → voice it with `ai_voice` (Elias, Maia and Neil suit explaining; `kokoro_speak` is a free local voice) → `transcribe`, then `transcript_fix(script=<the script>)` so the captions match it → add pictures → `captions: "auto"`.
-- Pictures: `ai_image` (¥0.03 each) with a `move` does most of the work; use `ai_video` where something really has to move.
+- Pictures: `ai_image` (¥0.05 each) with a `move` does most of the work; use `ai_video` where something really has to move.
 - Motion: Remotion's `key-points`, `data-bars` (numbers), `compare-card` (contrast), `chapter-card` (chapters) and `title`, one `theme` for the whole video (see [[explainer-animation]] and [[data-visualization]]).
 - The voice-over goes in `sounds`; the music gets `duck: true`.

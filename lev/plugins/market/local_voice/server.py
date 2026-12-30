@@ -145,13 +145,13 @@ def _save(name: str | None, default: str, samples, rate: int) -> Path:
 
 
 def serve(engine: str) -> None:
-    from lev.tool_errors import PluginServer
+    from mcp.server.mcpserver import MCPServer  # not lev's PluginServer: 开拍 isn't in this plugin's virtualenv
     from mcp.server.mcpserver.exceptions import ToolError
 
     if hasattr(os, "nice"):
         os.nice(10)  # the web page and the terminal come first
     eng = Engine(engine)
-    mcp = PluginServer(engine)
+    mcp = MCPServer(engine)
 
     async def speak(key: str, text: str, sid: int, speed: float, name: str | None, default: str) -> str:
         text = (text or "").strip()

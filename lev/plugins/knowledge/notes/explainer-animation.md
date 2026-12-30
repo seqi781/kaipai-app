@@ -55,7 +55,7 @@ sources: [iart-ai/motion-skills, Alisa0808/vox-director, BusyBee3333/animated-ex
 
 ## 在开拍里
 1. 先写旁白（见 [[voiceover-writing]]），用 `ai_voice` 或本地的 `kokoro_speak`、`piper_speak` 配音，再 `transcribe` 拿到每句话的时间。
-2. 定画风：一句固定的风格描述放进每条 `ai_image` 提示词；有吉祥物就用 `reference_images` 保持长相一致。先出全部静帧，看过再用 `ai_video`（2~10 秒，`images` 第一张是起始画面，每秒 ¥0.05）让需要动的镜头动起来。
+2. 定画风：一句固定的风格描述放进每条 `ai_image` 提示词；有吉祥物就用 `reference_images` 保持长相一致。先出全部静帧，看过再用 `ai_video`（2~10 秒，`images` 第一张是起始画面，每秒 ¥0.10）让需要动的镜头动起来。
 3. 剪辑单：每句话一段，照片段用 `move`（in、out 交替）加运镜；旁白放 `sounds`；`"captions": "auto"` 自动出字幕。
 4. 结构和数据：`chapter-card` 分段，`key-points` 列要点，`data-bars` 放数字，`compare-card` 做对比；同一个主题（人文话题用 paper，科普用 dark 或 light）。复杂图解写自己的 Remotion 组件。
 
@@ -109,6 +109,6 @@ Remaking a 3D body explainer with 5.8M views as a Chinese short on why cutting o
 
 ## In 开拍
 1. Write the voice-over first (see [[voiceover-writing]]); voice it with `ai_voice` or the local `kokoro_speak` / `piper_speak`, then `transcribe` it to get each line's timing.
-2. Set the style: one fixed style sentence in every `ai_image` prompt; for a mascot, keep it consistent with `reference_images`. Make all the stills first, review them, then bring the shots that need to move to life with `ai_video` (2–10 s; the first of `images` is the starting frame; ¥0.05 a second).
+2. Set the style: one fixed style sentence in every `ai_image` prompt; for a mascot, keep it consistent with `reference_images`. Make all the stills first, review them, then bring the shots that need to move to life with `ai_video` (2–10 s; the first of `images` is the starting frame; ¥0.10 a second).
 3. The cut: one segment per line; photo segments get `move` (alternate `in` and `out`); the voice goes in `sounds`; `"captions": "auto"` adds subtitles.
 4. Structure and data: `chapter-card` between sections, `key-points` for lists, `data-bars` for numbers, `compare-card` for comparisons, all in one theme (paper for culture and history, dark or light for science). Write your own Remotion component for complex diagrams.

@@ -38,7 +38,7 @@ sources: [wuwangzhang1216/DirectorSKILL, Emily2040/seedance-2.0, masonmosen/muse
 
 ## 省钱
 - 先用 3~5 秒的短片段试动作（¥0.15~0.25），行了再做 10 秒的。
-- 先修首帧再修视频：图 ¥0.03，视频 ¥0.25 起（见 [[starting-frame-first]]）。
+- 先修首帧再修视频：图 ¥0.05，视频 ¥0.50 起（见 [[starting-frame-first]]）。
 - 每个镜头记一行：第几次、改了什么、结果、结论。用户问花了多少，也能答上来（见 [[budget-and-cost]]）。
 
 ## 在开拍里
@@ -79,7 +79,7 @@ Change one thing per attempt and write down what changed, or you won't know what
 
 ## Saving money
 - Test an action with a 3–5 s clip first (¥0.15–0.25); make the 10 s version once it works.
-- Fix the starting frame before the video: a still costs ¥0.03, a clip from ¥0.25 (see [[starting-frame-first]]).
+- Fix the starting frame before the video: a still costs ¥0.05, a clip from ¥0.50 (see [[starting-frame-first]]).
 - Keep one line per attempt: which try, what changed, the result, the verdict. When the user asks what it cost, you can answer (see [[budget-and-cost]]).
 
 ## In 开拍

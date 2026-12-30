@@ -46,7 +46,7 @@ sources: [JuneYaooo/social-account-doctor, wuwangzhang1216/DirectorSKILL, OpenMo
 - 适合生成的：环境、背景、光扫过静止产品、质感微距、热气烟雾、没露脸的使用氛围。少生成的：手拿着产品操作、倒液体、开合机构（拆成切点两边的两个状态），包装上的字（转开或者后期叠字）。
 - 产品照抠成透明 PNG 后，可以用 Remotion 的 `product-3d` 做底座旋转展示；片尾用 `ending` 模板写价格和行动号召。
 - 剪辑单：开头片段 `dur` 1~1.5 秒；卖点用片段 `text` 配 `text_style: "title"`（居中大字；会压住产品时改用叠加层文字，用 `x`/`y` 放进产品上方的留白）；产品声音放 `sounds`。
-- 成本：6 个镜头各 4 秒约 ¥1.2，加首帧和重做，按经验一条 15 秒广告约 ¥3（见 [[budget-and-cost]]）。
+- 成本：6 个镜头各 4 秒约 ¥2.4，加首帧和重做，按经验一条 15 秒广告约 ¥6（见 [[budget-and-cost]]）。
 
 <!-- en -->
 A product ad does one job: make people remember **one claim** and see with their own eyes that it is true. Beautiful shots are not an ad; if the viewer can't repeat the claim afterwards, it failed.
@@ -89,4 +89,4 @@ Hero (the whole silhouette), texture macro, use (hands), before/after (same came
 - Good to generate: environments, backdrops, light sweeping across a still product, texture macros, steam and smoke, faceless moments of use. Avoid generating: hands operating the product, pours, hinges and lids (show two states on either side of a cut), packaging text (turn it away or add the text in the cut).
 - A product photo cut out as a transparent PNG can stand on Remotion's `product-3d` pedestal; the `ending` template carries price and CTA.
 - In the cut: the first segment `dur` 1–1.5 s; the claim as the segment's `text` with `text_style: "title"` (large and centred; if it would cover the product, use a text overlay placed with `x`/`y` in the empty space above it); product sounds in `sounds`.
-- Cost: six 4-second shots are about ¥1.2; with starting frames and retakes a 15-second ad comes to about ¥3 as a rule of thumb (see [[budget-and-cost]]).
+- Cost: six 4-second shots are about ¥2.4; with starting frames and retakes a 15-second ad comes to about ¥6 as a rule of thumb (see [[budget-and-cost]]).

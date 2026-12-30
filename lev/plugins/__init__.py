@@ -188,6 +188,7 @@ def _wire(m: dict, root: Path, env: list[dict], settings: dict, python: str) -> 
     for sname, cfg in plugin_servers.items():
         cfg = _sub(dict(cfg), ctx)
         if cfg.get("type", "stdio") == "stdio":
+            cfg.setdefault("args", [])  # a server added mid-conversation without it fails in the Claude CLI
             if env:
                 # 声明了的密钥也直接放进插件进程的环境变量
                 cfg["env"] = {**{e["name"]: ctx[e["name"]] for e in env}, **(cfg.get("env") or {})}

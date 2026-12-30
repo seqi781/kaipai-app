@@ -48,7 +48,7 @@ _KINDS = [
     ("content", r"违反|违规|敏感|不适宜|内容政策|内容审核|安全审核|色情|裸露|性暗示|content polic|polic(y|ies)|guideline|"
                 r"safety (system|check|filter)|inappropriate|sexual|nudity|violen(t|ce)"),
     ("busy", r"限流|繁忙|排队已满|rate.?limit|too many requests|overloaded|temporarily"),
-    ("missing", r"usage limit|limit reached|quota|(image_gen|image generation|tool)\b.{0,40}(not available|unavailable|"
+    ("missing", r"usage limit|limit reached|quota|数量上限|周上限|日上限|额度|(image_gen|image generation|tool)\b.{0,40}(not available|unavailable|"
                 r"isn't available|not enabled)|\blog ?in\b"),
     ("conflict", r"冲突|矛盾|对不上|两个说法|contradict|conflict"),
 ]

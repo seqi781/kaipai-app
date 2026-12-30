@@ -37,7 +37,7 @@ sources: [wuwangzhang1216/DirectorSKILL, YouMind-OpenLab/awesome-nano-banana-pro
 - 一张图里放太多人：人越多，脸和手越容易坏。
 
 ## 在开拍里
-- `ai_image(prompt, aspect_ratio, reference_images, name)`：默认 `model: "muse-image"`（¥0.03 一张，约 2K，13 种画幅）；`"codex-image"`（¥0.10，只有 1:1、3:2、2:3）写字更好，一般只用在需要字的封面上。
+- `ai_image(prompt, aspect_ratio, reference_images, name)`：默认 `model: "muse-image"`（¥0.05 一张，约 2K，13 种画幅）；`"codex-image"`（¥0.10，只有 1:1、3:2、2:3）写字更好，一般只用在需要字的封面上。
 - 同一个人物的镜头，把定妆图放进 `reference_images`，并在提示词里写清这张图管什么（见 [[reference-images]]）。
 - 出完先看再做视频（见 [[starting-frame-first]]）；一组分镜图的做法见 [[storyboard]]。
 
@@ -73,6 +73,6 @@ In 开拍, image prompts are mostly for **starting frames** and storyboard frame
 - Too many people in one image: the more people, the more faces and hands break.
 
 ## In 开拍
-- `ai_image(prompt, aspect_ratio, reference_images, name)`: the default `model: "muse-image"` costs ¥0.03 a picture, about 2K, 13 ratios; `"codex-image"` (¥0.10, only 1:1, 3:2, 2:3) handles text better and is mainly for covers that need words.
+- `ai_image(prompt, aspect_ratio, reference_images, name)`: the default `model: "muse-image"` costs ¥0.05 a picture, about 2K, 13 ratios; `"codex-image"` (¥0.10, only 1:1, 3:2, 2:3) handles text better and is mainly for covers that need words.
 - For shots of a recurring character, put the character sheet in `reference_images` and say in the prompt what that image is for (see [[reference-images]]).
 - Look at the result before making video from it (see [[starting-frame-first]]); for a set of storyboard frames, see [[storyboard]].

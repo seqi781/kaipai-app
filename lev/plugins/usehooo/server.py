@@ -73,6 +73,13 @@ def _out(data: Any) -> str:
     return json.dumps(data, ensure_ascii=False, indent=1)
 
 
+class NotMade(ToolError):
+    """The generator failed without a reason (upstream_failed, not charged): the same request may well work later."""
+
+
+RETRY_WAITS = (15, 30, 60, 90, 120)  # seconds before sending a request again that the generator failed on
+RETRY_FOR = 10 * 60  # ... unless it has been at it for this long already
+
 Note = Callable[[dict], None]  # lev/jobs.py: keeps what is needed to fetch the result later
 
 
@@ -97,8 +104,9 @@ def _hint(code: str, msg: str, data: dict | None = None) -> str:
     hint = {
         "insufficient_balance": " Tell the user the usehooo balance is used up.",
         "paid_balance_required": " This model needs paid balance; tell the user.",
-        "upstream_failed": " It failed on the service's side and no reason was given: send the same request once more; if it fails again, use another tool or tell the user.",
+        "upstream_failed": " usehooo's generator failed and gave no reason; the same request was already sent again a few times, with pauses. The prompt is most likely fine: don't rewrite it and don't send it again right away. Use another tool for the job if you have one (codex_image for pictures), go on with what is made, or tell the user the service is having trouble and to try later.",
         "content_policy_violation": " The text failed the safety check. Do NOT retry automatically (repeated failures get the key banned); tell the user.",
+        "model_not_found": " usehooo has taken this model down: other voices or prompts won't help. For voice-over load the kokoro plugin (free, on this computer) or elevenlabs; otherwise tell the user.",
         "invalid_api_key": " The key is wrong or disabled; ask the user to check it on the plugins page.",
         "model_unavailable": " This model is down on usehooo right now (not charged). Use another tool for the job if you have one (e.g. ElevenLabs for voice-over), otherwise tell the user to try again later.",
         "upstream_unavailable": " usehooo's generator is temporarily unavailable (not charged; already retried). Try again in a minute or tell the user.",
@@ -275,7 +283,21 @@ async def _poll(c: httpx.AsyncClient, url: str, limit: float, data: dict | None 
         if task.get("status") == "failed":
             e = task.get("error") or {}
             code, msg = str(e.get("code") or "no code"), str(e.get("message") or "no reason given")
-            raise ToolError(f"Generation failed ({code}): {msg} (not charged).{_hint(code, msg, data)}")
+            raise (NotMade if code == "upstream_failed" else ToolError)(f"Generation failed ({code}): {msg} (not charged).{_hint(code, msg, data)}")
+
+
+async def _again(make: Callable[[], Any]) -> dict:
+    """Run make() (send a request and wait for its file); when the generator fails without a reason, which isn't
+    charged and often passes, send it again after a pause."""
+    start = time.monotonic()
+    for wait in (*RETRY_WAITS, None):
+        try:
+            return await make()
+        except NotMade:
+            if wait is None or time.monotonic() - start > RETRY_FOR:
+                raise
+            await asyncio.sleep(wait)
+    raise AssertionError("unreachable")
 
 
 def _cost(task: dict) -> str | None:
@@ -294,13 +316,13 @@ async def ai_image(
     shot: str | None = None,
     background: bool = False,
 ) -> str:
-    """Generate one AI image and save it into media/ (takes 30 s to 2 min; costs money, ¥0.03 per image with
+    """Generate one AI image and save it into media/ (takes 30 s to 2 min; costs money, ¥0.05 per image with
     muse-image). Use it for shots the user has no footage for: illustrations, backgrounds, covers, scenes.
     prompt: a detailed description of the picture (subject, setting, light, style, composition); it may be
     in any language. aspect_ratio: match the video (9:16 vertical, 16:9 landscape, 1:1 …).
     reference_images: up to 10 project files (media/...) or https links, for keeping a person, product or
     style consistent. name: a short file name without extension. model: "muse-image" (about 2K, 13 aspect
-    ratios) or "codex-image" (¥0.10, only 1:1, 3:2, 2:3; better at text in images).
+    ratios) or "codex-image" (only when ai_balance lists it; 1:1, 3:2, 2:3; better at text in images).
     Returns the saved path and the cost. Never put real people into fake news-like scenes.
     Several images (a set of starting frames): ai_images makes them at the same time.
     A product whose packaging carries words (a brand name on a can): muse-image keeps pictures free of text of its
@@ -344,7 +366,7 @@ async def _image(c: httpx.AsyncClient, body: dict, name: str | None, meta: dict 
     capacity_full / too_many_tasks: other images of a batch, other agents), it waits its turn (up to 10 min)."""
     data = {"kind": "image", "name": name, "meta": meta, "model": body.get("model"), "prompt": body.get("prompt"),
             "pictures": len(body.get("images") or [])}
-    async with _making():
+    async def make() -> dict:
         start = time.monotonic()
         while True:
             r = await _post(c, "/images/generations", body)
@@ -358,6 +380,9 @@ async def _image(c: httpx.AsyncClient, body: dict, name: str | None, meta: dict 
         if note and data["id"]:
             note(data)  # paid from here on: a job can fetch it later even if this process ends
         return await _image_made(c, data, task)
+
+    async with _making():
+        return await _again(make)
 
 
 async def _image_made(c: httpx.AsyncClient, data: dict, task: dict | None = None) -> dict:
@@ -382,7 +407,7 @@ async def ai_images(images: list[dict[str, Any]], background: bool = False) -> s
     once; past the account's limit an image waits its turn), so a set (the starting frames of a video's clips,
     covers to choose from) takes about as long as its slowest images instead of a minute each, one after another. images: a list of {"prompt", "aspect_ratio" (default "9:16"),
     "reference_images", "name", "model", "bible", "shot"}, each the same as in ai_image (the project's bible is
-    followed too) (¥0.03 per image with muse-image). Every
+    followed too) (¥0.05 per image with muse-image). Every
     image gets its own result (path, cost, or its error); one failing doesn't stop the others. An image that
     needs another as its reference (a product shot made first, then the scenes with it) has to exist first:
     make that one with ai_image, then the rest here.
@@ -465,7 +490,7 @@ async def _video(c: httpx.AsyncClient, clip: dict, note: Note | None = None) -> 
     body = clip["body"]
     data = {"kind": "video", "name": clip["name"], "meta": clip.get("meta"), "model": body.get("model"),
             "prompt": body.get("prompt"), "pictures": len(body.get("images") or [])}
-    async with _making():
+    async def make() -> dict:
         start = time.monotonic()
         while True:
             r = await _post(c, "/videos", body)
@@ -478,6 +503,9 @@ async def _video(c: httpx.AsyncClient, clip: dict, note: Note | None = None) -> 
         if note:
             note(data)  # paid from here on: a job can fetch it later even if this process ends
         return await _video_made(c, data)
+
+    async with _making():
+        return await _again(make)
 
 
 async def _video_made(c: httpx.AsyncClient, data: dict) -> dict:
@@ -535,7 +563,7 @@ async def ai_video(
     background: bool = False,
 ) -> str:
     """Generate one AI video clip (720p MP4, 24 fps, usually with sound) and save it into media/. Takes about
-    1 to 3 minutes; costs ¥0.05 per second. Several clips: ai_videos makes them at the same time.
+    1 to 3 minutes; costs ¥0.10 per second. Several clips: ai_videos makes them at the same time.
     duration: 2 to 10 seconds. aspect_ratio: 16:9, 9:16, 1:1, 4:3, 3:4, 3:2, 2:3, 5:4, 4:5, 21:9, 9:21, 2:1 or
     1:2; if the prompt names a ratio it must be this one (a prompt that says another gets refused).
     prompt: what happens, second by second if needed (action, camera movement, mood, sound); keep it consistent
@@ -572,7 +600,7 @@ async def ai_videos(clips: list[dict[str, Any]], background: bool = False) -> st
     generating at once, so a batch takes about as long as its slowest clip instead of one after another (several
     minutes; with more than 8, or other agents generating too, some wait their turn). clips: a list of
     {"prompt", "duration" (2-10, default 5), "aspect_ratio" (default "9:16"), "images", "name", "bible", "shot"}, each the
-    same as in ai_video (read its notes on how the generator behaves; the project's bible is followed too). Costs ¥0.05 per second of every clip made; before
+    same as in ai_video (read its notes on how the generator behaves; the project's bible is followed too). Costs ¥0.10 per second of every clip made; before
     a big batch, check ai_balance and tell the user what it may cost. Every clip gets its own result (path,
     seconds, cost, or its error); one failing doesn't stop the others. Make the starting frames first, then send
     all the clips here.
@@ -642,7 +670,9 @@ def _chunks(text: str) -> list[str]:
 
 @mcp.tool(structured_output=False)
 async def ai_voice(text: str, voice: str = "Cherry", name: str | None = None, shot: str | None = None) -> str:
-    """Read text aloud (voice-over) and save a WAV into media/. Costs ¥3 per 10,000 characters; long text is
+    """Read text aloud (voice-over) and save a WAV into media/. Since December 2026 usehooo has this voice model
+    taken down (model_not_found): for voice-over load the kokoro plugin (free, on this computer) or elevenlabs
+    first, and use this one only when the user asks for it. Costs ¥3 per 10,000 characters; long text is
     split and joined automatically. Speaks Chinese, English, Japanese, Korean, French, German, Spanish,
     Italian, Portuguese, Russian. voice (write it exactly):
     women: Cherry (sunny, default), Serena (gentle), Maia (calm, intelligent), Elias (lecturer, explainer),
@@ -695,16 +725,21 @@ async def ai_voice(text: str, voice: str = "Cherry", name: str | None = None, sh
 
 @mcp.tool(structured_output=False, annotations=READ)
 async def ai_balance() -> str:
-    """How much money is left on the usehooo account (CNY). Check it before a big batch of images or
+    """How much money is left on the usehooo account (CNY), and which models it offers now at what price. Check it before a big batch of images or
     videos, and tell the user the estimated cost first."""
     async with httpx.AsyncClient() as c:
-        r = await c.get(f"{BASE}/account", headers=_headers(), timeout=30)
+        r, m = await asyncio.gather(*(c.get(f"{BASE}/{p}", headers=_headers(), timeout=30) for p in ("account", "models")))
     if r.status_code != 200:
         raise _error(r)
     a = r.json()
+    models = [x for x in (m.json().get("data") or []) if not x.get("alias_of")] if m.status_code == 200 else []
+    unit = {"per_second": "per second", "per_request": "each"}
+    prices = {x["id"]: f"¥{p.get('unit_price')} {unit.get(p.get('billing_mode'), p.get('billing_mode') or '')}".strip()
+              + ("" if x.get("available", True) else " (down right now)")
+              + ("" if x.get("gift_allowed", True) else " (paid balance only)")
+              for x in models if (p := x.get("pricing") or {})}
     return _out({"balance": a.get("balance"), "gift": a.get("gift_balance"), "paid": a.get("paid_balance"),
-                 "frozen": a.get("frozen"), "prices": "image ¥0.03 (muse-image) / ¥0.10 (codex-image); "
-                 "video ¥0.05 per second; voice ¥3 per 10,000 characters"})
+                 "frozen": a.get("frozen"), "models_now": prices or "couldn't be read; see the tools' notes"})
 
 
 if __name__ == "__main__":

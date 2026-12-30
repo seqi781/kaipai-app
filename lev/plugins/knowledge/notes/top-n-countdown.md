@@ -42,7 +42,7 @@ sources: [vyralcontent/content-skills, kelano86/reverse-video]
 
 ## 在开拍里
 - 资料：`wiki_search`、`web_read` 查事实，数字记下出处。
-- 每条的画面：用户素材，或者 `ai_image` 静图加 `move`（每张 ¥0.03，最省），重要的条目再用 `ai_video` 生成 3~5 秒（5 条各 4 秒约 ¥1）。
+- 每条的画面：用户素材，或者 `ai_image` 静图加 `move`（每张 ¥0.05，最省），重要的条目再用 `ai_video` 生成 3~5 秒（5 条各 4 秒约 ¥2）。
 - 编号用叠加层文字，每条一个，位置固定：`{"kind": "text", "text": "No.3 折叠桌", "style": "title", "x": 0.5, "y": 0.2, "start": 这一条开始的秒数, "dur": 这一条的长度}`；每条最后一段设 `trans: "white"`、`trans_dur` 0.2 左右（转场写在转出的那一段上），音效放 `sounds`，每条同一个。
 - 有数字的排名用 Remotion 的 `data-bars`（最多 8 项，`highlight` 标第 1 名）；结尾回顾用 `key-points`。同一条片子用同一个 `theme`。
 - 旁白用 `ai_voice` 或本地的 `kokoro_speak`，`captions: "auto"`。
@@ -84,7 +84,7 @@ A countdown makes a promise with a number: "5 things…" tells viewers how much 
 
 ## In 开拍
 - Research: `wiki_search` and `web_read` for facts; note where each number comes from.
-- Pictures for each item: the user's footage, or `ai_image` stills with a `move` (¥0.03 each, the cheapest), and `ai_video` 3–5 s clips for the important items (five 4-second clips are about ¥1).
+- Pictures for each item: the user's footage, or `ai_image` stills with a `move` (¥0.05 each, the cheapest), and `ai_video` 3–5 s clips for the important items (five 4-second clips are about ¥2).
 - Numbers as text overlays, one per item, always in the same place: `{"kind": "text", "text": "No.3 Folding desk", "style": "title", "x": 0.5, "y": 0.2, "start": <item start>, "dur": <item length>}`; the last segment of each item gets `trans: "white"` with `trans_dur` about 0.2 (a transition is set on the segment it leaves), and the same sound goes in `sounds` every time.
 - Numeric rankings with Remotion's `data-bars` (up to 8 items, `highlight` on number one); a closing recap with `key-points`. One `theme` for the whole video.
 - Voice-over with `ai_voice` or the local `kokoro_speak`, and `captions: "auto"`.

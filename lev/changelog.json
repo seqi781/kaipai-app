@@ -1,5 +1,19 @@
 [
   {
+    "id": "2026-12-30T01:00",
+    "date": "2026-12-30",
+    "zh": [
+      "修好了本机配音 Kokoro、Piper 和 ElevenLabs：前一阵子它们在对话里加载不了，现在又能用了。",
+      "usehooo 生图、生视频失败时（对方没说原因、也不扣费的那种），开拍会隔一会儿自动重试，最多 5 次，不用你再叫它重来。对方额度用完时，会直接说是额度问题，不再去改你的提示词。",
+      "usehooo 的配音模型已被服务方下架，开拍会改用 Kokoro 或 ElevenLabs。插件说明里的价格也更新了：图片每张 ¥0.05，视频每秒 ¥0.10。"
+    ],
+    "en": [
+      "Voice-over on your own computer (Kokoro, Piper) and ElevenLabs work again: for a while they couldn't be loaded in a conversation.",
+      "When usehooo fails to make an image or a clip without giving a reason (you aren't charged for those), Kaipai now tries again by itself after a pause, up to 5 times. When the service has run out of quota, it says so instead of changing your prompt.",
+      "usehooo has taken its voice-over model down, so Kaipai uses Kokoro or ElevenLabs instead. Prices in the plugin's description are up to date: ¥0.05 per image, ¥0.10 per second of video."
+    ]
+  },
+  {
     "id": "2026-12-13T01:14",
     "date": "2026-12-13",
     "zh": [

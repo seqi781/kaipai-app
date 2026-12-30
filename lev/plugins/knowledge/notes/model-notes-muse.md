@@ -14,7 +14,7 @@ sources: [masonmosen/muse-video-prompt-skill]
 | 时长 | 2~10 秒，整数，默认 5 |
 | 画幅 | 13 种：16:9、9:16、1:1、4:3、3:4、3:2、2:3、5:4、4:5、21:9、9:21、2:1、1:2 |
 | 输出 | 720p、24 帧的 MP4，通常带声音 |
-| 价格和用时 | ¥0.05/秒（5 秒 ¥0.25，10 秒 ¥0.50），一条 1~3 分钟；图片 ¥0.03 一张 |
+| 价格和用时 | ¥0.10/秒（5 秒 ¥0.50，10 秒 ¥1.00），一条 1~3 分钟；图片 ¥0.05 一张 |
 | 输入 | 文字，加最多 4 张图：第一张是首帧，其余是人物、场景、风格参考；不接受视频和音频 |
 | 批量 | `ai_videos` 一次最多 12 条，同时生成 8 条 |
 
@@ -64,7 +64,7 @@ sources: [masonmosen/muse-video-prompt-skill]
 | Duration | 2–10 s, whole seconds, default 5 |
 | Ratios | 13: 16:9, 9:16, 1:1, 4:3, 3:4, 3:2, 2:3, 5:4, 4:5, 21:9, 9:21, 2:1, 1:2 |
 | Output | 720p MP4 at 24 fps, usually with sound |
-| Price and time | ¥0.05 per second (¥0.25 for 5 s, ¥0.50 for 10 s), 1–3 minutes per clip; stills ¥0.03 each |
+| Price and time | ¥0.10 per second (¥0.50 for 5 s, ¥1.00 for 10 s), 1–3 minutes per clip; stills ¥0.05 each |
 | Input | Text plus up to 4 images: the first is the starting frame, the rest are references for people, place and style; no video or audio input |
 | Batches | `ai_videos`: up to 12 clips per call, 8 generating at once |
 

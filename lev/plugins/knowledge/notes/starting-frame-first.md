@@ -6,7 +6,7 @@ topic: prompt
 tags: [首帧, 图生视频, 流程]
 sources: [masonmosen/muse-video-prompt-skill, wuwangzhang1216/DirectorSKILL, Emily2040/seedance-2.0, zenstory-ai/drama-skills, liangdabiao/make-prompt-seedance2]
 ---
-先用 `ai_image` 出一张和视频同画幅的**首帧**，看过没问题，再把它作为第一张图交给视频模型。首帧决定人物长相、衣服、构图和光，视频模型只负责让它动起来。一张图 ¥0.03，一条 5 秒视频 ¥0.25、10 秒 ¥0.50：问题在图上发现，比在视频上发现便宜得多。
+先用 `ai_image` 出一张和视频同画幅的**首帧**，看过没问题，再把它作为第一张图交给视频模型。首帧决定人物长相、衣服、构图和光，视频模型只负责让它动起来。一张图 ¥0.05，一条 5 秒视频 ¥0.50、10 秒 ¥1.00：问题在图上发现，比在视频上发现便宜得多。
 
 ## 什么时候用
 - 必须用：同一个人物出现在两个以上镜头；产品要和实物一样；第一人称镜头（见 [[pov-shot]]）；构图有讲究（主体位置、给字幕留空）。
@@ -48,7 +48,7 @@ sources: [masonmosen/muse-video-prompt-skill, wuwangzhang1216/DirectorSKILL, Emi
 - 整个流程见 [[ai-generation-pipeline]]，花费估算见 [[budget-and-cost]]，Muse 对首帧的反应见 [[model-notes-muse]]。
 
 <!-- en -->
-Make a **starting frame** with `ai_image` at the video's aspect ratio, check it, then give it to the video model as the first image. The frame sets the face, the clothes, the composition and the light; the video model only has to make it move. A frame costs ¥0.03, a 5 s clip ¥0.25 and a 10 s clip ¥0.50: a problem caught in the still is far cheaper than one caught in the video.
+Make a **starting frame** with `ai_image` at the video's aspect ratio, check it, then give it to the video model as the first image. The frame sets the face, the clothes, the composition and the light; the video model only has to make it move. A frame costs ¥0.05, a 5 s clip ¥0.50 and a 10 s clip ¥1.00: a problem caught in the still is far cheaper than one caught in the video.
 
 ## When to use it
 - Always: a character who appears in two or more shots; a product that must look like the real one; first-person shots (see [[pov-shot]]); any shot whose composition matters (where the subject sits, room for captions).

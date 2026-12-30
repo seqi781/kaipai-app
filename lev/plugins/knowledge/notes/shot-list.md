@@ -30,7 +30,7 @@ sources: [wuwangzhang1216/DirectorSKILL, eternityspring/shuohao-skills, lemomo-a
 - **相邻两行景别至少差两级，或者角度差 30 度以上**；别让两个同景别的固定镜头挨着。
 - **先处理高风险的行**：复杂的手部动作、人群、360 度环绕、希区柯克变焦，在纸上就拆开或换个拍法；静物、航拍、细节最稳（见 [[insert-and-detail-shots]]）。
 - **时长要加得起来**：短视频的镜头大多 1 到 3 秒。生成的片段是 2 到 10 秒，动作常比写的早一点发生，所以每条比镜头多生成 1 到 2 秒，剪的时候挑最好的那段。
-- **算一算钱**：`ai_video` 每秒 ¥0.05（2026 年的价格），十条 5 秒的片段一轮约 ¥2.5；高风险的行按两三轮算（见 [[budget-and-cost]]）。
+- **算一算钱**：`ai_video` 每秒 ¥0.10（2026 年的价格），十条 5 秒的片段一轮约 ¥5；高风险的行按两三轮算（见 [[budget-and-cost]]）。
 
 ## 例：30 秒竖屏《凌晨四点的面包店》（9:16）
 | 号 | 秒 | 作用 | 景别 / 角度 | 运镜 | 画面（开始 → 结束） | 声音 |
@@ -79,7 +79,7 @@ The compact version has three columns: number, picture, and action from start to
 - **Adjacent rows differ by at least two sizes or 30 degrees of angle.** Don't put two locked shots of the same size side by side.
 - **Deal with high-risk rows first.** Complex hand work, crowds, 360-degree orbits and dolly zooms get split or restaged on paper; still objects, aerials and details are the safest (see [[insert-and-detail-shots]]).
 - **Make the times add up.** Most short-form shots run 1 to 3 seconds. Generated clips run 2 to 10 seconds and actions tend to happen a little earlier than written, so generate each clip 1 to 2 seconds longer than its shot and pick the best stretch in the edit.
-- **Do the sums.** `ai_video` costs ¥0.05 per second (as of 2026), so ten 5-second clips cost about ¥2.5 a round; budget two or three rounds for high-risk rows (see [[budget-and-cost]]).
+- **Do the sums.** `ai_video` costs ¥0.10 per second (as of 2026), so ten 5-second clips cost about ¥5 a round; budget two or three rounds for high-risk rows (see [[budget-and-cost]]).
 
 ## Example: a 30-second vertical "The bakery at 4 a.m." (9:16)
 | No. | Sec | Function | Size / angle | Move | Picture (start → end) | Sound |

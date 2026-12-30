@@ -1,7 +1,7 @@
 {
   "name": "usehooo",
   "version": "0.1.0",
-  "description": "AI images, AI video clips and voice-over (48 voices, Chinese dialects) via usehooo; results are saved into media/.",
+  "description": "AI images and AI video clips via usehooo; results are saved into media/. (Its voice-over model is taken down for now.)",
   "homepage": "https://api.usehooo.com/docs",
   "mcpServers": {
     "usehooo": {
@@ -12,7 +12,7 @@
   },
   "metadata": {
     "lev": {
-      "when": "Load to generate images, video clips or voice-overs with AI (ai_image, ai_video, ai_voice), and to check the balance left.",
+      "when": "Load to generate images or video clips with AI (ai_image, ai_video), and to check the balance left. Not for voice-overs: its voice model is taken down, load kokoro or elevenlabs for those.",
       "type": "capability",
       "tools": [
         { "name": "ai_image", "side_effect": "write" },
@@ -31,8 +31,8 @@
         }
       ],
       "i18n": {
-        "en": { "name": "AI images, video & voice", "description": "Generate images (¥0.03 each), video clips up to 10 s (¥0.05/s) and voice-over in 48 voices incl. Chinese dialects (¥3 per 10,000 characters). Everything lands in the project's material." },
-        "zh": { "name": "AI 生图、生视频、配音", "description": "生成图片（每张 ¥0.03）、最长 10 秒的视频片段（每秒 ¥0.05），以及 48 种音色的配音、含多种方言（每万字 ¥3）。生成的文件直接放进项目素材。" }
+        "en": { "name": "AI images & video", "description": "Generate images (¥0.05 each) and video clips up to 10 s (¥0.10/s). Everything lands in the project's material. The service has taken its voice-over down for now; use Kokoro or ElevenLabs." },
+        "zh": { "name": "AI 生图、生视频", "description": "生成图片（每张 ¥0.05）、最长 10 秒的视频片段（每秒 ¥0.10）。生成的文件直接放进项目素材。配音目前被服务方下架，请用 Kokoro 或 ElevenLabs。" }
       }
     }
   }

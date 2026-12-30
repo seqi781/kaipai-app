@@ -10,7 +10,7 @@ sources: [wuwangzhang1216/DirectorSKILL, Emily2040/seedance-2.0, OpenMontageInc/
 
 ## 七步
 1. **锁定参考**：角色、产品、场景各一张定稿的参考图。用户的产品照、人像直接用。
-2. **出首帧**：每个镜头一张，画幅和成片一致，参考图带上。看脸、手、产品、构图、有没有乱字；不对就重出，一张才 ¥0.03（见 [[starting-frame-first]]）。
+2. **出首帧**：每个镜头一张，画幅和成片一致，参考图带上。看脸、手、产品、构图、有没有乱字；不对就重出，一张才 ¥0.05（见 [[starting-frame-first]]）。
 3. **先试最难的**：最难的那个镜头先出一条短的（2~4 秒）试试动作能不能成，别等全部做完才发现它出不来。
 4. **分批出片段**：一个镜头一条，按镜头写提示词（见 [[video-prompt-anatomy]]）：一条里只有一个镜头、10 秒内 3~5 个动作、物体会怎样按顺序写清、写出声音；提示词里不要写和设置冲突的画幅。
 5. **逐条看**：动作对不对、脸和衣服有没有变、结尾有没有提前做完（模型常常比提示词快一点，尾巴要剪）、有没有声音。每条记一行：哪条 / 能不能用 / 好在哪 / 坏在哪 / 下次只改什么。
@@ -31,8 +31,8 @@ sources: [wuwangzhang1216/DirectorSKILL, Emily2040/seedance-2.0, OpenMontageInc/
 - 拍出来并采用了的状态（衣服湿了、杯子换了手）优先于计划，后面的镜头跟着它写（见 [[character-consistency]]）。
 
 ## 在开拍里
-- 首帧：`ai_image(prompt, aspect_ratio, reference_images, name)`，`muse-image` ¥0.03 一张；一组首帧用 `ai_images` 一次做完（最多 12 张，同时生成，不用一张一张等）。
-- 片段：`ai_videos(clips)` 一次最多 12 条、同时生成 8 条，一条失败不影响别的；单条用 `ai_video(prompt, duration 2~10, aspect_ratio, images)`，`images` 第一张是首帧（画幅相同），其余是参考。720p、24 帧，¥0.05/秒，每条 1~3 分钟。
+- 首帧：`ai_image(prompt, aspect_ratio, reference_images, name)`，`muse-image` ¥0.05 一张；一组首帧用 `ai_images` 一次做完（最多 12 张，同时生成，不用一张一张等）。
+- 片段：`ai_videos(clips)` 一次最多 12 条、同时生成 8 条，一条失败不影响别的；单条用 `ai_video(prompt, duration 2~10, aspect_ratio, images)`，`images` 第一张是首帧（画幅相同），其余是参考。720p、24 帧，¥0.10/秒，每条 1~3 分钟。
 - 动手前先 `ai_balance`，把预计花费告诉用户（见 [[budget-and-cost]]）。
 - 返回 `"sound": false` 的片段没有声音：要声音就重出或配音效。
 - 最后一帧用 Bash 里的 ffmpeg 截出来存进 `media/`。
@@ -44,7 +44,7 @@ Generated shots always go in the same order: **starting frames → check → cli
 
 ## Seven steps
 1. **Lock the references**: one approved reference image each for characters, products and locations. Use the user's product photos and portraits as they are.
-2. **Make starting frames**: one per shot, in the video's aspect ratio, with the references attached. Check faces, hands, product, composition, stray lettering; regenerate if anything is off, since a frame costs only ¥0.03 (see [[starting-frame-first]]).
+2. **Make starting frames**: one per shot, in the video's aspect ratio, with the references attached. Check faces, hands, product, composition, stray lettering; regenerate if anything is off, since a frame costs only ¥0.05 (see [[starting-frame-first]]).
 3. **Test the hardest shot first**: make a short clip (2–4 s) of the hardest shot to see whether the action is possible at all, rather than discovering at the end that it can't be done.
 4. **Generate clips in batches**: one clip per shot, the prompt written per shot (see [[video-prompt-anatomy]]): one shot per clip, 3–5 actions per 10 s, what happens to objects spelled out in order, the sound described; never name an aspect ratio in the prompt that contradicts the setting.
 5. **Review every clip**: is the action right, did faces or clothes change, did it finish early (models tend to run a little ahead of the prompt, so the tail needs trimming), is there sound? Write one line per clip: which take / usable or not / what worked / what broke / the one thing to change next.
@@ -65,8 +65,8 @@ Scoring difficulty is described in [[pre-production]]. Plan a 20-shot medium-dif
 - A state that was shot and accepted (wet clothes, the cup in the other hand) overrides the plan; write the following shots to match it (see [[character-consistency]]).
 
 ## In 开拍
-- Starting frames: `ai_image(prompt, aspect_ratio, reference_images, name)`, `muse-image` ¥0.03 each; a set goes to `ai_images` in one call (up to 12, made at the same time instead of one by one).
-- Clips: `ai_videos(clips)` takes up to 12 per call and generates 8 at a time; one failure doesn't stop the others. A single clip is `ai_video(prompt, duration 2–10, aspect_ratio, images)`, where the first image is the starting frame (same aspect ratio) and the rest are references. 720p, 24 fps, ¥0.05 per second, 1–3 minutes each.
+- Starting frames: `ai_image(prompt, aspect_ratio, reference_images, name)`, `muse-image` ¥0.05 each; a set goes to `ai_images` in one call (up to 12, made at the same time instead of one by one).
+- Clips: `ai_videos(clips)` takes up to 12 per call and generates 8 at a time; one failure doesn't stop the others. A single clip is `ai_video(prompt, duration 2–10, aspect_ratio, images)`, where the first image is the starting frame (same aspect ratio) and the rest are references. 720p, 24 fps, ¥0.10 per second, 1–3 minutes each.
 - Check `ai_balance` first and tell the user the estimated cost (see [[budget-and-cost]]).
 - A clip that returns `"sound": false` has no audio: regenerate it or add effects if it needs sound.
 - Grab last frames with ffmpeg in Bash and save them in `media/`.

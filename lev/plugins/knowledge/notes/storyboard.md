@@ -9,7 +9,7 @@ sources: [wuwangzhang1216/DirectorSKILL, eternityspring/shuohao-skills, lemomo-a
 故事板是一格一格的画面，一个镜头一格，在拍之前就让人看到这条视频：构图、景别、角度、谁在哪。用 AI 做视频时，它不只是计划：每一格可以直接当视频的首帧，故事板做完，生成就完成了一半。
 
 ## 为什么先画再生成
-- **便宜**：一张图 ¥0.03，一条 5 秒的视频 ¥0.25（2026 年的价格）。构图、人物、连贯性的问题，在图上改最省钱。
+- **便宜**：一张图 ¥0.05，一条 5 秒的视频 ¥0.50（2026 年的价格）。构图、人物、连贯性的问题，在图上改最省钱。
 - **视频修不好首帧的错**：首帧里的手多了一根指头、人站错了边，生成的视频只会让这个错误动起来。图不对，就别往下走。
 - **一眼看完整条**：把所有格子排在一起，景别是否单调、方向是否连得上、颜色是否统一，比读文字清楚得多。
 
@@ -48,7 +48,7 @@ sources: [wuwangzhang1216/DirectorSKILL, eternityspring/shuohao-skills, lemomo-a
 A storyboard is a run of frames, one per shot, that lets people see the video before it is made: composition, size, angle, who is where. When making video with AI it is more than a plan: each frame can serve directly as a clip's starting frame, so a finished storyboard is half the generation done.
 
 ## Why draw before generating
-- **It's cheap.** An image costs ¥0.03, a 5-second clip ¥0.25 (as of 2026). Problems with composition, characters and continuity are cheapest to fix on an image.
+- **It's cheap.** An image costs ¥0.05, a 5-second clip ¥0.50 (as of 2026). Problems with composition, characters and continuity are cheapest to fix on an image.
 - **Video can't fix a bad starting frame.** If the first frame has an extra finger or someone on the wrong side, the video just animates the mistake. If the frame is wrong, don't go on.
 - **You see the whole video at once.** Laid side by side, frames show whether sizes are monotonous, directions connect and colours agree far more clearly than text.
 

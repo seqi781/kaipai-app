@@ -46,7 +46,7 @@ sources: [lixiaoxiao9888-create/short-drama-factory, zenstory-ai/drama-skills, e
 - 钩子含糊（「事情没那么简单」），或者在本集里就把悬念全解了。
 
 ## 在开拍里
-- 角色：`ai_image`（`muse-image`，¥0.03）出每个角色的定妆图，之后每个镜头的首帧都把定妆图放进 `reference_images`。
+- 角色：`ai_image`（`muse-image`，¥0.05）出每个角色的定妆图，之后每个镜头的首帧都把定妆图放进 `reference_images`。
 - 每个镜头：首帧 → 看过没问题 → `ai_video`（`images` 第一张是首帧，后面放角色参考），2~10 秒，一条只拍一个镜头。台词写进提示词让人物开口（见 [[dialogue-and-lipsync]]），或者用 `ai_voice` 给每个角色固定一个声音（如 Ryan、Serena、Ethan）配音。
 - 批量：`ai_videos` 一次最多 12 条，先 `ai_balance` 并告诉用户大概花费。一集 18 个镜头各 5 秒约 ¥4.5 一遍，算上重做通常要两三倍（经验值，见 [[ai-generation-pipeline]]）。
 - 剪辑：`captions: "auto"`，结尾最后一段 `trans: "black"`；每集导出后用 `works_update` 的 `group`（「第 3 集」）归到一起。
@@ -92,7 +92,7 @@ Script → visual settings (reference images for every character and location, p
 - Vague hooks ("it's not that simple"), or resolving all the suspense inside the episode.
 
 ## In 开拍
-- Characters: one look image per character with `ai_image` (`muse-image`, ¥0.03); then put it in `reference_images` for every shot's starting frame.
+- Characters: one look image per character with `ai_image` (`muse-image`, ¥0.05); then put it in `reference_images` for every shot's starting frame.
 - Each shot: starting frame → checked → `ai_video` (`images`: the starting frame first, then character references), 2–10 s, one shot per clip. Put the line in the prompt to have the character speak (see [[dialogue-and-lipsync]]), or voice it with `ai_voice` using one fixed voice per character (Ryan, Serena, Ethan…).
 - Batches: `ai_videos` takes up to 12 clips per call; check `ai_balance` first and tell the user the rough cost. Eighteen 5-second shots are about ¥4.5 per pass, and retakes usually make it two or three times that (a rule of thumb; see [[ai-generation-pipeline]]).
 - Editing: `captions: "auto"`, the last segment `trans: "black"`; after each export, group the episodes with `works_update`'s `group` ("Episode 3").
